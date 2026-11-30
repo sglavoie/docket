@@ -548,15 +548,6 @@ func (m *Model) paneHeader(w int, ruler string) string {
 			summary = state
 		}
 	}
-	allDone := false
-	if done := m.paneTotal.done; m.at.list == kindToday && done > 0 {
-		// Today is the list that is finished, so it says how far along it is.
-		if summary == "" {
-			summary, allDone = "all "+strconv.Itoa(done)+" done", true
-		} else {
-			summary += " · " + strconv.Itoa(done) + " done"
-		}
-	}
 	if m.at.list == kindReview && len(m.vis) > 0 {
 		// A review is walked project by project, so it says how many there are.
 		summary = strconv.Itoa(len(m.vis)) + " projects"
@@ -564,62 +555,22 @@ func (m *Model) paneHeader(w int, ruler string) string {
 			summary = "1 project"
 		}
 	}
-	if m.at.list == kindToday && m.unsized > 0 {
-		// A pick with no estimate and no step under it has no defined size.
-		if summary != "" {
-			summary += " · "
-		}
-		summary += strconv.Itoa(m.unsized) + " unsized"
-	}
-	tail := ""
-	switch {
-	case allDone:
-		// A finished day is the one thing the header says in the accent.
-		tail += c.dim + "  · " + sgrReset + c.accent + summary + sgrReset
-	case summary != "":
-		tail += c.dim + "  · " + summary + sgrReset
-	}
-	if usual := m.usualDay; m.at.list == kindToday && usual > 0 {
-		// The day planned beside the day the outline's own record holds,
-		// warned of while what is left to do is more than that.
-		said, color := "usually "+strconv.Itoa(usual)+" a day", c.dim
-		if m.picksLeft() > usual {
-			color = c.warn
-		}
-		if summary != "" {
-			tail += c.dim + " · " + sgrReset + color + said + sgrReset
-		} else {
-			tail += c.dim + "  · " + sgrReset + color + said + sgrReset
-		}
-	}
-	// Deliveries that compete are named with the soonest of them. It is
-	// given up on a narrow line after the week's bars.
-	at, collide := len(tail), ""
-	if due := m.colliding(); due != "" {
-		lead := " · "
-		if tail == "" {
-			lead = "  · "
-		}
-		collide = c.dim + lead + due + sgrReset
-	}
-	// The week's bars follow, and a narrow line gives them up before the
-	// deliveries.
-	week := ""
-	if bars := m.weekBars(); bars != "" && m.at.list == kindToday {
-		lead := " · "
-		if tail == "" && collide == "" {
-			lead = "  · "
-		}
-		week = c.dim + lead + sgrReset + bars
-	}
+	suffix := ""
 	if m.at.query != "" {
-		tail += "  " + c.accent + "/ " + m.at.query + sgrReset
+		suffix = "  " + c.accent + "/ " + m.at.query + sgrReset
 		if m.at.flat {
-			tail += c.dim + "  (flat)" + sgrReset
+			suffix += c.dim + "  (flat)" + sgrReset
 		}
 	} else if m.hideClosed && m.at.list == "" {
-		tail += c.dim + "  · closed hidden" + sgrReset
+		suffix = c.dim + "  · closed hidden" + sgrReset
 	}
+	tail := ""
+	if m.at.list == kindToday {
+		tail = m.todaySummary(w - ansi.StringWidth(parts[0]+suffix))
+	} else if summary != "" {
+		tail = c.dim + "  · " + summary + sgrReset
+	}
+	tail += suffix
 	// The project, first of the parts, is named in its colour.
 	color := ""
 	if m.at.list == "" {
@@ -647,18 +598,6 @@ func (m *Model) paneHeader(w int, ruler string) string {
 		return above + place + tail
 	}
 	header := line(0)
-	for _, more := range []string{collide + week, collide} {
-		if more == "" {
-			continue
-		}
-		held := tail
-		tail = tail[:at] + more + tail[at:]
-		if full := line(0); ansi.StringWidth(full) <= w {
-			header = full
-			break
-		}
-		tail = held
-	}
 	if gap := w - ansi.StringWidth(header) - ansi.StringWidth(ruler); ruler != "" && gap >= 2 {
 		return header + strings.Repeat(" ", gap) + c.dim + ruler + sgrReset
 	}
@@ -666,6 +605,72 @@ func (m *Model) paneHeader(w int, ruler string) string {
 		header = line(cut)
 	}
 	return ansi.Truncate(header, w, "…") + sgrReset
+}
+
+// todaySummary keeps the remaining work and the cue for the next decision
+// at the front. Each secondary detail has to fit on the line in full.
+func (m *Model) todaySummary(w int) string {
+	c := m.colors()
+	t := m.paneTotal
+	tail := ""
+	switch {
+	case t.todo > 0:
+		tail = c.dim + "  · " + sgrReset + strconv.Itoa(t.todo) + " left"
+	case t.done > 0:
+		tail = c.dim + "  · " + c.accent + "all " + strconv.Itoa(t.done) + " done" + sgrReset
+	}
+	room := w - ansi.StringWidth(tail)
+	add := func(text, color string) {
+		if text == "" {
+			return
+		}
+		gap := " · "
+		if tail == "" {
+			gap = "  · "
+		}
+		if used := ansi.StringWidth(gap + text); used <= room {
+			tail += c.dim + gap + sgrReset + color + text + sgrReset
+			room -= used
+		}
+	}
+
+	usual := ""
+	if m.usualDay > 0 {
+		usual = "usually " + strconv.Itoa(m.usualDay) + " a day"
+	}
+	overloaded := usual != "" && m.picksLeft() > m.usualDay
+	deadline, deadlineColor, urgent := "", c.warn, false
+	if len(m.near) > 0 {
+		day := byDay(m.tree.Row(m.near[0]).Fields[sigil.FieldDue], m.today())
+		deadline, urgent = "next due "+day, day == "today"
+		if m.overdue > 0 {
+			deadline, deadlineColor = strconv.Itoa(m.overdue)+" overdue", c.alert
+		}
+	}
+	if urgent {
+		add(deadline, deadlineColor)
+	}
+	if overloaded {
+		add(usual, c.warn)
+	}
+	if !urgent {
+		add(deadline, deadlineColor)
+	}
+	if t.todo > 0 && t.done > 0 {
+		add(strconv.Itoa(t.done)+" done", c.dim)
+	}
+	if t.estimated {
+		add(duration(t.minutes), c.dim)
+	}
+	if m.unsized > 0 {
+		add(strconv.Itoa(m.unsized)+" unsized", c.dim)
+	}
+	add(m.colliding(), c.dim)
+	if !overloaded {
+		add(usual, c.dim)
+	}
+	add(m.weekBars(), c.dim)
+	return tail
 }
 
 // ruler is where the pane is among its rows, as Vim's ruler says it, given
@@ -741,8 +746,9 @@ func days(ms int64) string {
 	return strconv.FormatInt(ms/(24*time.Hour).Milliseconds(), 10) + "d"
 }
 
-// statusLine is the bottom row, and the caret's column when it is asking.
-func (m *Model) statusLine(w int) (string, int) {
+// statusLine is the bottom row, the prompt's caret column, and any capture
+// preview that needs the row above it.
+func (m *Model) statusLine(w int) (string, int, string) {
 	if a := m.ask; a != nil {
 		label := askLabels[a.kind]
 		lw := ansi.StringWidth(label)
@@ -758,6 +764,31 @@ func (m *Model) statusLine(w int) (string, int) {
 		if names, _, _ := m.valueList(&a.ed, a.kind); len(names) > 0 {
 			tags = "" // the list over the rows names them, with their counts
 		}
+		if a.kind == askCapture && len(a.ed.buf) > 0 && m.msg == "" {
+			to, _, unmatched := m.route(string(a.ed.buf))
+			note := to.label
+			if unmatched != "" {
+				note += m.colors().warn + " · " + unmatched + " didn’t match" + m.colors().dim
+			}
+			picked := ""
+			if m.at.list == kindToday {
+				picked = " · picked for Today"
+			}
+			if preview := "files in " + note + picked; ansi.StringWidth(preview) <= room {
+				if tags != "" {
+					preview += " · " + tags
+				}
+				return line + "   " + m.colors().dim + ansi.Truncate(preview, room, "…") + sgrReset, lw + col, ""
+			}
+			if tags != "" && room > 3 {
+				line += "   " + m.colors().dim + ansi.Truncate(tags, room, "…") + sgrReset
+			}
+			above := "→ " + note
+			if paneW, _ := m.paneSize(); ansi.StringWidth(above+picked) <= paneW-2 {
+				above += picked
+			}
+			return line, lw + col, above
+		}
 		switch {
 		case room <= 3:
 		case m.msg != "":
@@ -771,18 +802,6 @@ func (m *Model) statusLine(w int) (string, int) {
 		case a.kind == askCapture && len(a.ed.buf) == 0:
 			// The one word this line reads that no other does.
 			line += "   " + m.colors().dim + ansi.Truncate("%name files it in a project or heading", room, "…") + sgrReset
-		case a.kind == askCapture:
-			// Where the line will land, so a %name is seen to have worked.
-			to, _ := m.route(string(a.ed.buf))
-			note := "files in " + to.label
-			if m.at.list == kindToday {
-				// Typed in Today, the line is a pick for the day too.
-				note += " · picked for Today"
-			}
-			if tags != "" {
-				note += " · " + tags
-			}
-			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
 		case a.kind == askFilter:
 			shape := "in context"
 			if m.at.flat {
@@ -857,7 +876,7 @@ func (m *Model) statusLine(w int) (string, int) {
 			}
 			line += "   " + ansi.Truncate(offer, room, "…") + sgrReset
 		}
-		return line, lw + col
+		return line, lw + col, ""
 	}
 
 	left, right := m.msg, ":help"
@@ -942,9 +961,9 @@ func (m *Model) statusLine(w int) (string, int) {
 		left = ansi.Truncate(left, w, "…")
 		gap := w - ansi.StringWidth(left) - ansi.StringWidth(right)
 		if gap < 1 {
-			return left, -1
+			return left, -1, ""
 		}
-		return left + strings.Repeat(" ", gap) + m.colors().dim + right + sgrReset, -1
+		return left + strings.Repeat(" ", gap) + m.colors().dim + right + sgrReset, -1, ""
 	}
 	pw := ansi.StringWidth(pend)
 	tail := ""
@@ -953,7 +972,7 @@ func (m *Model) statusLine(w int) (string, int) {
 	}
 	left = ansi.Truncate(left, max(w-pw-1-ansi.StringWidth(tail), 0), "…")
 	gap := max(w-ansi.StringWidth(left)-pw-ansi.StringWidth(tail), 0)
-	return left + strings.Repeat(" ", gap) + sgrBold + pend + sgrReset + tail, -1
+	return left + strings.Repeat(" ", gap) + sgrBold + pend + sgrReset + tail, -1, ""
 }
 
 // stuckPick is how many days ago the cursor's row was picked, when Today
@@ -1419,7 +1438,7 @@ func (m *Model) View() tea.View {
 		m.fadeLines(lines, m.reveal())
 	}
 
-	status, col := m.statusLine(w)
+	status, col, capturePreview := m.statusLine(w)
 	if col >= 0 {
 		caret = tea.NewCursor(col, len(lines))
 		caret.Shape = tea.CursorBar
@@ -1430,8 +1449,15 @@ func (m *Model) View() tea.View {
 		m.listOver(lines, a.menu, a.choice-1, col-ansi.StringWidth(string(a.ed.buf[from:])), w)
 	} else if a != nil && col >= 0 {
 		// The values a sigil could become, over the rows above the line.
+		completions := lines
+		if capturePreview != "" {
+			paneW, _ := m.paneSize()
+			item := ansi.Truncate(capturePreview, max(paneW-2, 1), "…")
+			m.listOver(lines, []string{item}, -1, 1, w)
+			completions = lines[:len(lines)-1]
+		}
 		if names, from, at := m.valueList(&a.ed, a.kind); len(names) > 0 {
-			m.listOver(lines, m.valueItems(&a.ed, names), at, col-ansi.StringWidth(string(a.ed.buf[min(from, len(a.ed.buf)):])), w)
+			m.listOver(completions, m.valueItems(&a.ed, names), at, col-ansi.StringWidth(string(a.ed.buf[min(from, len(a.ed.buf)):])), w)
 		}
 	} else if e := m.edit; e != nil && caret != nil {
 		// On a row, in the pane or the sidebar, they hang under the word,

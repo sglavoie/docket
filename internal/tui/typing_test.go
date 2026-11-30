@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sglavoie/docket/internal/outline"
 	"github.com/sglavoie/docket/internal/sigil"
@@ -184,10 +185,54 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 		t.Fatalf("capture line = %q", h.bottom())
 	}
 	h.press(`"x"`)
-	if !strings.HasSuffix(h.bottom(), "files in Inbox") || !strings.Contains(h.m.View().Content, darkPalette.warn+"%alpx"+sgrReset) {
+	if !strings.HasSuffix(h.bottom(), "files in Inbox · %alpx didn’t match") || !strings.Contains(h.m.View().Content, darkPalette.warn+"%alpx"+sgrReset) {
 		t.Fatalf("capture line = %q", h.bottom())
 	}
 	h.press("backspace", "backspace", "backspace", "backspace", "backspace", "esc")
+}
+
+func TestLongCaptureKeepsItsDestinationAndCompletionsVisible(t *testing.T) {
+	h := start(t)
+	h.pasteText("Docket\n\tLaunch:\n\t\tExisting #docs")
+	draft := strings.Repeat("Café release details ", 6)
+	h.press("a").pasteText(draft + "%launch #do")
+	for _, width := range []int{40, 76, 100} {
+		h.m.Update(tea.WindowSizeMsg{Width: width, Height: 12})
+		lines := h.lines()
+		popup := len(lines) - 2
+		if strings.Contains(lines[popup], "→ Docket › Launch") {
+			popup--
+		} else if width == 40 || !strings.Contains(lines[len(lines)-1], "files in Docket › Launch") {
+			t.Fatalf("no destination at %d columns:\n%s", width, strings.Join(lines, "\n"))
+		}
+		if !strings.Contains(lines[popup], "docs") {
+			t.Fatalf("capture at %d columns:\n%s", width, strings.Join(lines, "\n"))
+		}
+		caret := h.m.View().Cursor
+		if caret == nil || caret.Y != len(lines)-1 || caret.X >= width {
+			t.Fatalf("caret at %d columns = %+v", width, caret)
+		}
+		for _, line := range lines {
+			if ansi.StringWidth(line) > width {
+				t.Fatalf("capture exceeds %d columns: %q", width, line)
+			}
+		}
+	}
+	h.press("tab", "enter")
+	if got := h.bottom(); !strings.HasSuffix(got, "added to Docket › Launch") {
+		t.Fatalf("capture receipt = %q", got)
+	}
+
+	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 12})
+	h.pasteText(draft + "%launhc")
+	lines := h.lines()
+	if got := lines[len(lines)-2]; !strings.Contains(got, "→ Inbox · %launhc didn’t match") {
+		t.Fatalf("unmatched destination = %q", got)
+	}
+	h.press("enter", "esc", "f", "enter")
+	if got := h.on(); got != draft+"%launhc" {
+		t.Fatalf("captured text = %q", got)
+	}
 }
 
 func TestEnterSplitsAndBackspaceJoins(t *testing.T) {

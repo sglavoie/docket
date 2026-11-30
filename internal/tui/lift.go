@@ -196,11 +196,35 @@ func (m *Model) found(query string) []string {
 	return ids
 }
 
-// sayOpening is what the outline says when it is opened: after days away,
-// how long and what slipped meanwhile; then what was left doing, or, with
-// nothing in hand, where to start.
+// resumeToday lands on the only work in hand if it is already in Today.
+// At launch the cursor can go straight there without changing the list.
+func (m *Model) resumeToday() string {
+	if m.at.list != kindToday || m.doing != 1 {
+		return ""
+	}
+	for i, v := range m.vis {
+		r := m.tree.Row(v.id)
+		if r.Fields[sigil.FieldState] == sigil.Doing {
+			m.cursor = i
+			m.land()
+			if note := r.Fields[fieldResume]; note != "" {
+				return "Left off · " + note
+			}
+			break
+		}
+	}
+	return ""
+}
+
+// sayOpening leads with the note on the resumed row, when there is one.
+// It also says what slipped while away and what to take up when the
+// cursor's row has no note.
 func (m *Model) sayOpening() {
 	var said []string
+	note := m.resumeToday()
+	if note != "" {
+		said = append(said, note)
+	}
 	if back := m.lookBack(); back != "" {
 		said = append(said, back)
 	}
@@ -216,10 +240,12 @@ func (m *Model) sayOpening() {
 			said = append(said, strconv.Itoa(n)+" slipping: /slipping lists them")
 		}
 	}
-	if doing := m.doingSays("left doing"); doing != "" {
-		said = append(said, doing)
-	} else if start := m.startHere(days >= awayFrom); start != "" {
-		said = append(said, start)
+	if note == "" {
+		if doing := m.doingSays("left doing"); doing != "" {
+			said = append(said, doing)
+		} else if start := m.startHere(days >= awayFrom); start != "" {
+			said = append(said, start)
+		}
 	}
 	m.msg = strings.Join(said, " · ")
 	m.markSeen()

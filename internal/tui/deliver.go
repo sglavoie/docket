@@ -55,13 +55,11 @@ func byDay(due string, today time.Time) string {
 	return s
 }
 
-// nearBy is the day the last of the near deliveries is due by.
+// nearBy is the day the last of the near deliveries is due by. Callers
+// have at least one delivery, and scan keeps them ordered by deadline.
 func (m *Model) nearBy() string {
-	last := ""
-	for _, id := range m.near {
-		last = max(last, m.tree.Row(id).Fields[sigil.FieldDue])
-	}
-	return byDay(last, m.today())
+	last := m.tree.Row(m.near[len(m.near)-1])
+	return byDay(last.Fields[sigil.FieldDue], m.today())
 }
 
 // colliding is what Today's header says while two or more deliveries are

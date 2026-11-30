@@ -1235,27 +1235,32 @@ func (m *Model) create(parent, line string, extra map[string]string) string {
 }
 
 // route reads where a captured line goes: the project or heading a %name
-// word matches, else the Inbox. An unmatched %name stays in the text.
-func (m *Model) route(line string) (entry, []string) {
+// word matches, else the Inbox. The first unmatched %name is reported for
+// the preview, and every unmatched word stays in the text.
+func (m *Model) route(line string) (entry, []string, string) {
 	target := entry{kind: kindInbox, label: "Inbox"}
 	var words []string
+	var unmatched string
 	for _, w := range strings.Fields(line) {
 		if name, ok := strings.CutPrefix(w, "%"); ok && name != "" {
 			if hits := match(name, 2, m.targets(askMove)); len(hits) > 0 {
 				target = hits[0]
 				continue
 			}
+			if unmatched == "" {
+				unmatched = w
+			}
 		}
 		words = append(words, w)
 	}
-	return target, words
+	return target, words, unmatched
 }
 
 // capture files a typed line where route says. Opened from Today, the line
 // is a pick for the day as well, placed after the day's own picks, since
 // the place it was typed in says what it is for.
 func (m *Model) capture(line string) {
-	target, words := m.route(line)
+	target, words, _ := m.route(line)
 	if len(words) == 0 {
 		return
 	}
@@ -1286,16 +1291,18 @@ func (m *Model) capture(line string) {
 // are no projects and no Inbox rows. Capture and List never seed it.
 func Launch(tree *outline.Tree, backend Backend, folds map[string]bool, now func() int64) *Model {
 	m := newModel(tree, backend, folds, now)
+	if len(tree.Children(inboxID)) > 0 {
+		m.sayOpening()
+		return m
+	}
 	for _, id := range tree.Children("") {
 		if !hiddenTop(id) {
 			m.sayOpening()
 			return m
 		}
 	}
-	if len(tree.Children(inboxID)) == 0 {
-		m.tutor()
-		m.starterFilters()
-	}
+	m.tutor()
+	m.starterFilters()
 	return m
 }
 
@@ -1310,7 +1317,7 @@ func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int
 			continue
 		}
 		m.msg = ""
-		target, words := m.route(line)
+		target, words, _ := m.route(line)
 		if len(words) == 0 || m.create(target.rowID(), strings.Join(words, " "), nil) == "" {
 			if m.msg == "" {
 				m.msg = "nothing to add"

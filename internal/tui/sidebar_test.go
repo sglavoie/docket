@@ -150,14 +150,14 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	again := resume(t, h.path, st, h.clock).wide()
-	if again.header() != "Today  · 1 to do · 1 done · 1 unsized" {
+	if again.header() != "Today  · 1 left · next due tomorrow · 1 done · 1 unsized" {
 		t.Fatalf("launched on %q", again.header())
 	}
 
 	// The next morning the pick left undone is still in Today and says
 	// since when; the one closed yesterday is not. Nothing was written.
 	next := resume(t, h.path, st, h.clock.Add(24*time.Hour)).wide()
-	if next.header() != "Today  · 1 to do · 1 unsized" {
+	if next.header() != "Today  · 1 left · next due today · 1 unsized" {
 		t.Fatalf("launched on %q", next.header())
 	}
 	next.want("▌ ○ One @today · picked Nov 15 · Alpha")

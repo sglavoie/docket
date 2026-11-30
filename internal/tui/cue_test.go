@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 // doingProject is one project holding a doing row with an estimate and a
@@ -149,14 +151,14 @@ func TestTodayNamesTheUsualDay(t *testing.T) {
 	h.doneOn(3, 4)
 	h.doneOn(4, 4)
 	h.press("gg", "t", "j", "t", "f", `"Today"`, "enter")
-	if got := h.header(); got != "Today  · 2 to do · 2 unsized" {
+	if got := h.header(); got != "Today  · 2 left · 2 unsized" {
 		t.Fatalf("too little history: %q", got)
 	}
 	// A fifth day: the median of 1, 2, 2, 4, 4.
 	h.press("f", `"Projects"`, "enter")
 	h.doneOn(28, 1)
 	h.press("f", `"Today"`, "enter")
-	if got := h.header(); got != "Today  · 2 to do · 2 unsized · usually 2 a day · 7d   ██▄▄" {
+	if got := h.header(); got != "Today  · 2 left · 2 unsized · usually 2 a day · 7d   ██▄▄" {
 		t.Fatalf("five days: %q", got)
 	}
 	if raw := h.raw(); !strings.Contains(raw, darkPalette.dim+"usually 2 a day") {
@@ -164,7 +166,7 @@ func TestTodayNamesTheUsualDay(t *testing.T) {
 	}
 	// More picked than a day usually holds is said in the warning colour.
 	h.press("f", `"Projects"`, "enter", "gg", "j", "j", "j", "t", "j", "t", "j", "t", "f", `"Today"`, "enter")
-	if got := h.header(); got != "Today  · 5 to do · 5 unsized · usually 2 a day · 7d   ██▄▄" {
+	if got := h.header(); got != "Today  · 5 left · usually 2 a day · 5 unsized · 7d   ██▄▄" {
 		t.Fatalf("over: %q", got)
 	}
 	if raw := h.raw(); !strings.Contains(raw, darkPalette.warn+"usually 2 a day") {
@@ -172,7 +174,7 @@ func TestTodayNamesTheUsualDay(t *testing.T) {
 	}
 	// Closing picks brings it back under.
 	h.press("gg", "x", "j", "x", "j", "x")
-	if got := h.header(); got != "Today  · 2 to do · 3 done · 2 unsized · usually 2 a day · 7d   ██▄▄▆" {
+	if got := h.header(); got != "Today  · 2 left · 3 done · 2 unsized · usually 2 a day · 7d   ██▄▄▆" {
 		t.Fatalf("under again: %q", got)
 	}
 	if raw := h.raw(); !strings.Contains(raw, darkPalette.dim+"usually 2 a day") {
@@ -182,8 +184,30 @@ func TestTodayNamesTheUsualDay(t *testing.T) {
 	h.clock = h.clock.AddDate(0, 0, 1)
 	h.tick()
 	h.press("f", `"Today"`, "enter")
-	if got := h.header(); got != "Today  · 2 to do · 2 unsized · usually 3 a day · 7d  ██▄▄▆" {
+	if got := h.header(); got != "Today  · 2 left · 2 unsized · usually 3 a day · 7d  ██▄▄▆" {
 		t.Fatalf("the next day: %q", got)
+	}
+}
+
+func TestTodayKeepsTheMostUrgentCueAtNarrowWidths(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Docket\n\tPaper @wed #est=1h\n\tRead $open")
+	for day := 1; day <= 5; day++ {
+		h.doneOn(day, 1)
+	}
+	h.press("f", `"Docket"`, "enter", "gg", "t", "j", "t", "f", `"Today"`, "enter")
+	h.m.Update(tea.WindowSizeMsg{Width: 34, Height: 12})
+	if got := h.header(); got != "Today  · 2 left · usually 1 a day" {
+		t.Fatalf("overloaded header = %q", got)
+	}
+	h.press("gg", "@", `"today"`, "enter")
+	if got := h.header(); got != "Today  · 2 left · next due today" {
+		t.Fatalf("urgent header = %q", got)
+	}
+	h.press("@", `"2020-01-01"`, "enter")
+	if got := h.header(); !strings.HasPrefix(got, "Today  · 2 left · 1 overdue") ||
+		!strings.Contains(h.raw(), darkPalette.alert+"1 overdue") {
+		t.Fatalf("overdue header = %q", got)
 	}
 }
 

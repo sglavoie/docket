@@ -85,12 +85,12 @@ func TestTodayCountsItsUnsizedPicks(t *testing.T) {
 	h.press("o", `"Third #est=1h"`, "enter", `"Fourth"`, "enter", "tab", `"A step"`, "esc")
 	h.press("gg", "j", "V", "G", "t", "f", `"Today"`, "enter")
 	// First and Second have neither an estimate nor a step; the step has none.
-	if got := h.header(); got != "Today  · 5 to do · 1h · 3 unsized" {
+	if got := h.header(); got != "Today  · 5 left · 1h · 3 unsized" {
 		t.Fatalf("header = %q", got)
 	}
 	// A closed pick is not counted, and an estimate sizes one.
 	h.press("gg", "x", "j", "#", `"est=30m"`, "enter")
-	if got := h.header(); got != "Today  · 4 to do · 1h30m · 1 done · 1 unsized" {
+	if got := h.header(); got != "Today  · 4 left · 1 done · 1h30m · 1 unsized" {
 		t.Fatalf("header = %q", got)
 	}
 }
@@ -105,18 +105,18 @@ func deliveries(t *testing.T) *harness {
 func TestTodayNamesCompetingDeliveries(t *testing.T) {
 	h := deliveries(t)
 	h.press("t", "f", `"Today"`, "enter")
-	if got := h.header(); got != "Today  · 1 to do · 1 unsized · 2 due by Wed · first: Slides" {
+	if got := h.header(); got != "Today  · 1 left · next due Tue · 1 unsized · 2 due by Wed · first: Slides" {
 		t.Fatalf("header = %q", got)
 	}
-	// It is the first thing a narrow line gives up.
+	// A narrow line gives up the group detail and keeps the deadline.
 	h.m.Update(tea.WindowSizeMsg{Width: 76, Height: 16})
-	if got := h.header(); got != "Today  · 1 to do · 1 unsized" {
+	if got := h.header(); got != "Today  · 1 left · next due Tue · 1 unsized" {
 		t.Fatalf("narrow header = %q", got)
 	}
 	h.wide()
-	// One delivery competes with nothing; a parked one is not to be ordered.
+	// A lone deadline still shows; a parked one is not to be ordered.
 	h.press("f", `"Projects"`, "enter", "gg", "j", "$", `"parked"`, "enter", "f", `"Today"`, "enter")
-	if got := h.header(); got != "Today  · 1 to do · 1 unsized" {
+	if got := h.header(); got != "Today  · 1 left · next due Tue · 1 unsized" {
 		t.Fatalf("one delivery left: %q", got)
 	}
 	// Nowhere else is it said.

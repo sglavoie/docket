@@ -496,7 +496,7 @@ func TestFilterPhraseNotStyledAsSigils(t *testing.T) {
 		for _, r := range `"a very long phrase with a price of $5 and state $open` {
 			h.press(string(r))
 		}
-		line, _ := h.m.statusLine(28)
+		line, _, _ := h.m.statusLine(28)
 		text := strings.TrimPrefix(line, darkPalette.accent+"Filter › "+sgrReset)
 		if !strings.Contains(text, "$open") || strings.Contains(text, darkPalette.accent) || strings.Contains(text, darkPalette.warn) {
 			t.Fatalf("scrolled phrase = %q", text)
@@ -783,7 +783,7 @@ func TestHeaderCountsAndSums(t *testing.T) {
 		h := start(t).wide()
 		h.pasteText("Parent #est=1 $open\n\tChild #est=30m $open")
 		h.press("g", "g", "t", "f", `"Today"`, "enter")
-		if got := h.header(); got != "Today  · 1 to do · 1h" {
+		if got := h.header(); got != "Today  · 1 left · 1h" {
 			t.Fatalf("list counted descendants: %q", got)
 		}
 		h.press("f", `"Projects"`, "enter", "/", `"Child"`, "enter")
@@ -824,9 +824,9 @@ func TestHeaderCountsAndSums(t *testing.T) {
 	h.press("enter")
 	wantHeader("Project › Storage  · 5 to do · 20h")
 	h.press("g", "g", "t", "j", "t", "f", `"Today"`, "enter")
-	wantHeader("Today  · 2 to do · 2h")
+	wantHeader("Today  · 2 left · 2h")
 	h.press("g", "g", "x")
-	wantHeader("Today  · 1 to do · 30m · 1 done")
+	wantHeader("Today  · 1 left · 1 done · 30m")
 	h.press("j", "x")
 	wantHeader("Today  · all 2 done") // Held closed rows add no estimate; Today counts them as done.
 	h.press("f", `"Projects"`, "enter", "/", `"#est"`, "enter")

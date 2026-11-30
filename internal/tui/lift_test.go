@@ -1,11 +1,14 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/sglavoie/docket/internal/sigil"
 )
 
 // lit turns the light on finished rows on for one test.
@@ -57,7 +60,7 @@ func TestAFinishedDayIsSaidInTheAccent(t *testing.T) {
 		t.Fatalf("a finished day is not in the accent:\n%q", raw)
 	}
 	h.press("x")
-	if raw := h.raw(); strings.Contains(raw, darkPalette.accent+"1 to do") {
+	if raw := h.raw(); strings.Contains(raw, darkPalette.accent+"1 left") {
 		t.Fatalf("a day still to do is in the accent:\n%q", raw)
 	}
 }
@@ -193,6 +196,56 @@ func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
 	h.tick()
 	if got := launch(); strings.Contains(got, "away") {
 		t.Fatalf("a session open through the days said %q", got)
+	}
+}
+
+func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
+	for _, tc := range []struct {
+		name, place, extraDoing string
+		pickDoing               bool
+		wantRow, wantStatus     string
+	}{
+		{"project", "Docket", "", true, "Draft", "Left off · Write the upgrade paragraph"},
+		{"inbox only", "Inbox", "", true, "Draft", "Left off · Write the upgrade paragraph"},
+		{"doing outside Today", "Docket", "", false, "Send", "left doing: Draft"},
+		{"another row doing outside Today", "Docket", " $doing", true, "Send", "2 rows left doing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := start(t).wide()
+			if tc.place == "Docket" {
+				h.pasteText("Docket\n\tSend $open\n\tDraft $doing\n\tReview $open" + tc.extraDoing)
+			} else {
+				h.press("a", `"Send"`, "enter", `"Draft $doing"`, "enter", `"Review"`, "enter", "esc")
+			}
+			h.press("f", `"`+tc.place+`"`, "enter", "gg", "t", "j", "R", `"Write the upgrade paragraph"`, "enter")
+			first, draft := h.m.vis[0].id, h.m.current()
+			if tc.pickDoing {
+				h.press("t")
+			}
+			order := slices.Clone(h.m.lists[kindToday])
+			tree, err := h.st.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.m = Launch(tree, h.st, nil, h.now)
+			h.wide()
+			if got := h.on(); got != tc.wantRow || h.m.at.list != kindToday || !slices.Equal(h.m.at.rows, order) {
+				t.Fatalf("launched on %q in %q, rows %v, want %q in Today, rows %v", got, h.m.at.list, h.m.at.rows, tc.wantRow, order)
+			}
+			if got := h.status(); !strings.HasPrefix(got, tc.wantStatus) {
+				t.Fatalf("opening cue = %q, want prefix %q", got, tc.wantStatus)
+			}
+			if tc.wantRow == "Draft" {
+				h.press("x")
+				if h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Done || h.m.tree.Row(first).Fields[sigil.FieldState] != sigil.Open {
+					t.Fatal("x did not close only the resumed row")
+				}
+				h.press("u")
+				if h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Doing || h.m.current() != draft {
+					t.Fatal("undo did not restore the resumed row and keep the cursor there")
+				}
+			}
+		})
 	}
 }
 

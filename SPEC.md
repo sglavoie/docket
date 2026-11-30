@@ -254,27 +254,28 @@ After the place’s name, the header states the open, doing and waiting tasks
 as `14 to do`, followed by their readable `#est` sum, as `14 to do · 6h30m`.
 An outline counts every such row under its root, folded or not; a list counts
 its held rows and a filter its held matches, excluding context ancestors.
-Zero tasks says nothing. Today is the list that gets finished, so it alone
-goes on to count its done rows, as `3 to do · 2 done`, and says `all 5 done`
-when nothing is left, in the accent colour, since a finished day is worth
-seeing. Beside that, Today names the usual day, read from the
-outline's own record: the median of the rows done on each of the 28 days
-before today that finished anything, by the day `changed` names, the lower
-of the middle two when there is an even number of them. It is said once
-five such days exist, as `7 to do · 2 done · usually 3 a day`, in the
-warning colour while the picks still to do exceed it and dim otherwise; it
-informs and refuses no pick. Beside the usual day, and only while it is
-said, Today draws the last seven days as bars, today last, as `7d ▂▅ ▃▇▁`:
-each day's done rows against the busiest of the seven, a day that finished
-nothing a blank. It is dim, with today's bar in the text colour, so the day
-is seen growing as it is finished. It counts no days in a row: a streak
-punishes the day that broke it, and the bars do not. Before it Today counts the picks still to do
-that have no readable `#est` and no task under them, as `2 unsized`, since
-a block with no size has no defined end. After it, while two or more
-deliveries are near (see Deliveries), it counts them, says the day the
-last of them is due by and names the soonest, ties in outline order, as
-`3 due by Wed · first: Tax report`. A narrow line gives up the week's bars
-first, then the deliveries. None of Waiting is the user's to do, so it counts its
+Zero tasks says nothing. Today leads with the work still left, as `3 left`,
+or says `all 5 done` in the accent colour when nothing is left. It gives
+the earliest near deadline, as `next due Wed` in the warning colour, or
+the number overdue in the alert colour. An overloaded day shows the
+usual day in the warning colour before future deadlines. Deadlines due
+today and overdue work come first. The usual day is the median of the rows
+done on each of the 28 days before today that finished anything, by the day
+`changed` names, the lower of the middle two when there is an even number
+of them. It is available once five such days exist and warns while the
+number of picks still to do exceeds it.
+
+As room allows, Today adds the count done, the total estimate, and the
+number of picks left with no readable `#est` and no task under them, as
+`2 unsized`. When two or more deliveries are near it can also show how
+many, the last day they are due by and the name of the soonest, ties in
+outline order, as `3 due by Wed · first: Tax report`. When the day is
+within its usual workload, `usually 3 a day` is secondary and dim. With
+enough history and room, the last seven days appear as bars, today last,
+as `7d ▂▅ ▃▇▁`. Each day is drawn against the busiest of the seven, with
+a blank when nothing finished and today's bar in the text colour.
+
+None of Waiting is the user's to do, so it counts its
 rows still waiting instead, as `270 waiting`. The Inbox is emptied by
 filing, so it counts what the sidebar counts beside it, every row in it not
 yet done or canceled, notes included, as `24 to file`; one number is never
@@ -622,7 +623,10 @@ The status line becomes a prompt for three acts, named at its left edge:
 - `a` **Inbox ›** files a typed line in the Inbox. A `%name` word files it in
   the project or heading that name matches instead; the line names where it
   will land, and a blank line names `%name`, the one word no other line
-  reads. One matching nothing stays in the text. Opened from Today, the
+  reads. If the destination preview cannot fit beside the draft, it
+  appears above the prompt, below any sigil completions. The preview
+  calls out the first unmatched `%name`, and each unmatched word stays
+  in the text. Opened from Today, the
   line is a pick for the day as well, in the same undo step: the line says
   `picked for Today` after where it lands, and the row joins the held list
   after the day's own picks, as `t` would place it. It is the place
@@ -1190,7 +1194,9 @@ of putting work down says which row has none, and names `R`:
   note`, or how many rows are.
 - Opening the outline says what was left doing and where, as `left doing:
   Draft report · left off: Next: reproduce it with an expired token`, or
-  `3 rows left doing: /$doing lists them`. See Coming back.
+  `3 rows left doing: /$doing lists them`. When the cursor can land on the
+  only doing row in Today, the note leads as `Left off · Next: reproduce
+  it with an expired token`. See Coming back.
 
 Each is said only when the key has nothing of its own to say; an undo or a
 sync pass says none.
@@ -1213,9 +1219,11 @@ the next key; nothing is stored in the outline and no key is added.
   never the one named. Choosing among many is where a start stalls, so it
   names one; it moves nothing (rule 2).
 - **Opening the outline** says what was left doing, as Left off has it,
-  or, with nothing doing, where to start. After two or more days without
+  or, with nothing doing, where to start. If there is exactly one doing
+  row and the opening Today list holds it, the cursor lands there and any
+  left-off note leads the status line. After two or more days without
   the outline open on this machine it says how long, and what slipped
-  meanwhile, after only the week behind (below): `away 6 days · 3 picks carried · 5 slipping:
+  meanwhile, after the note and the week behind (below): `away 6 days · 3 picks carried · 5 slipping:
   /slipping lists them`, each part left out at none. The last day the
   outline was open is kept on this machine beside the folds, written at
   launch and as each day turns over in a session left open; it is not
@@ -1247,8 +1255,9 @@ under a parked row. Near deliveries are what the day has to put in order,
 so the outline says three things of them, each derived in the scan and
 none stored.
 
-- **Which comes first.** Today's header counts them and names the soonest
-  (see Screen). A change that writes a deadline landing a row among other
+- **Which comes first.** Today's header gives the soonest near deadline
+  or the number overdue, with the group of near deliveries named when
+  space allows (see Screen). A change that writes a deadline landing a row among other
   near deliveries says so when it is made, as `2 others due by Wed:
   /deliveries lists them`, and `/deliveries` is the pass that orders them.
 - **Its first step.** While the cursor is on a near delivery with no task
@@ -2418,6 +2427,12 @@ a row unseen.
 37. **Ease.** Another place eases into the pane over 160 ms, and help
    eases in as it opens. Nothing is stored in the
    outline and no key is added. *Built.*
+
+38. **Resume.** Opening Today lands on the only doing row when it is
+   there and leads with its left-off note. Today leads with what is left
+   and the deadline or workload that calls for attention. Capture keeps
+   its destination in sight above a long draft and calls out an unmatched
+   `%name`. *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any
