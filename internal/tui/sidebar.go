@@ -696,7 +696,12 @@ func (m *Model) readyPick(id string) bool {
 	}
 	r := m.tree.Row(id)
 	l := sigil.FromFields(r.Fields)
-	return l.State == sigil.Open && l.Text != "" && !l.Later(m.today()) && !m.blocked(r, l)
+	return l.State == sigil.Open && m.canWorkOn(r, l)
+}
+
+// canWorkOn checks whether an open or doing task can be acted on today.
+func (m *Model) canWorkOn(r *outline.Row, l sigil.Line) bool {
+	return l.Text != "" && !l.Later(m.today()) && !m.blocked(r, l)
 }
 
 func (m *Model) reorderToday(id string, down bool) {
@@ -1372,28 +1377,38 @@ func Launch(tree *outline.Tree, backend Backend, folds map[string]bool, now func
 	return m
 }
 
+// CaptureReceipt describes a row as it was filed, using its stored title.
+type CaptureReceipt struct {
+	Title       string `json:"title"`
+	Destination string `json:"destination"`
+}
+
 // Capture files lines from outside the app, each as the capture line would,
-// and says where each went. It is what the docket add command runs: one
+// and returns what was saved. It is what the docket add command runs: one
 // short-lived window on the database, which syncs once before it closes.
-func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int64) ([]string, error) {
+func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int64) ([]CaptureReceipt, error) {
 	m := newModel(tree, backend, nil, now)
-	var said []string
+	var receipts []CaptureReceipt
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
 		m.msg = ""
 		target, words, _ := m.route(line)
-		if len(words) == 0 || m.create(target.rowID(), strings.Join(words, " "), nil) == "" {
+		id := ""
+		if len(words) > 0 {
+			id = m.create(target.rowID(), strings.Join(words, " "), nil)
+		}
+		if id == "" {
 			if m.msg == "" {
 				m.msg = "nothing to add"
 			}
-			return said, errors.New(m.msg)
+			return receipts, errors.New(m.msg)
 		}
-		said = append(said, "added to "+target.label)
+		receipts = append(receipts, CaptureReceipt{Title: m.tree.Row(id).Text(), Destination: target.label})
 	}
 	m.syncQuit()
-	return said, nil
+	return receipts, nil
 }
 
 // List answers a filter from a shell: the rows it matches, one a line, each

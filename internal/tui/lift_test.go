@@ -209,8 +209,8 @@ func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
 		pickDoing               bool
 		wantRow, wantStatus     string
 	}{
-		{"project", "Docket", "", true, "Draft", "Left off · Write the upgrade paragraph"},
-		{"inbox only", "Inbox", "", true, "Draft", "Left off · Write the upgrade paragraph"},
+		{"project", "Docket", "", true, "Draft", ""},
+		{"inbox only", "Inbox", "", true, "Draft", ""},
 		{"doing outside Today", "Docket", "", false, "Send", "left doing: Draft"},
 		{"another row doing outside Today", "Docket", " $doing", true, "Send", "2 rows left doing"},
 	} {
@@ -236,10 +236,23 @@ func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
 			if got := h.on(); got != tc.wantRow || h.m.at.list != kindToday || !slices.Equal(h.m.at.rows, order) {
 				t.Fatalf("launched on %q in %q, rows %v, want %q in Today, rows %v", got, h.m.at.list, h.m.at.rows, tc.wantRow, order)
 			}
-			if got := h.status(); !strings.HasPrefix(got, tc.wantStatus) {
+			if got := h.status(); !strings.HasPrefix(got, tc.wantStatus) || (tc.wantStatus == "" && got != "") {
 				t.Fatalf("opening cue = %q, want prefix %q", got, tc.wantStatus)
 			}
 			if tc.wantRow == "Draft" {
+				if got := h.rowLine("Draft"); !strings.Contains(got, "· Left off Write the upgrade paragraph") {
+					t.Fatalf("row did not read the note back: %q", got)
+				}
+				h.m.Update(tea.WindowSizeMsg{Width: 44, Height: 16})
+				h.wantStatus("Left off · Write the upgrade paragraph")
+				if strings.Contains(h.rows(), "Left off") {
+					t.Fatalf("the note rewrapped a narrow row: %q", h.rows())
+				}
+				h.wide()
+				h.m.Update(tea.BlurMsg{})
+				h.clock = h.clock.Add(25 * time.Minute)
+				h.m.Update(tea.FocusMsg{})
+				h.wantStatus("back after 25m")
 				h.press("x")
 				if h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Done || h.m.tree.Row(first).Fields[sigil.FieldState] != sigil.Open {
 					t.Fatal("x did not close only the resumed row")
@@ -247,6 +260,9 @@ func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
 				h.press("u")
 				if h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Doing || h.m.current() != draft {
 					t.Fatal("undo did not restore the resumed row and keep the cursor there")
+				}
+				if got := h.rowLine("Draft"); !strings.Contains(got, "· Left off Write the upgrade paragraph") {
+					t.Fatalf("undo did not restore the visible note: %q", got)
 				}
 			}
 		})

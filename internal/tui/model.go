@@ -183,7 +183,7 @@ type Model struct {
 	lists         map[string][]string
 	stats         map[string]entry // each active project's sidebar line, by row
 	oldestProject int              // the greatest age among them, which their ages are drawn against
-	oldestRow     int64            // the greatest age among the Waiting or Stale rows drawn, in ms
+	oldestRow     int64            // the greatest age among the Stale rows drawn, in ms
 	colW          []int            // how wide each column at a listed row's right edge is, or none
 	filters       []savedFilter
 	syncDir       string
@@ -235,6 +235,7 @@ type Model struct {
 
 	totals    map[string]rowTotals // own and descendant counts, derived in scan
 	paneTotal taskTotals           // held rows, refreshed in rebuild
+	paneReady int                  // actionable picks among the rows Today counts
 	hides     map[string]int       // in a filter, the rows each of its folds hides directly
 
 	outlineOrder map[string]int // traversal ranks, derived in scan for Today ties
@@ -856,12 +857,19 @@ func (m *Model) rebuild() {
 	}
 	m.vis = m.vis[:0]
 	m.paneTotal = taskTotals{}
+	m.paneReady = 0
 	countRow := func(id string) {
 		t := m.totals[id].own
 		// A held unpicked row still draws, but it is no longer work for Today.
 		// Keep counting the done rows, including a finished carry.
 		if m.at.list != kindToday || m.inToday[id] || t.done > 0 {
 			m.paneTotal.add(t)
+		}
+		if m.at.list == kindToday && m.inToday[id] && t.todo > 0 && t.waiting == 0 {
+			r := m.tree.Row(id)
+			if m.canWorkOn(r, sigil.FromFields(r.Fields)) {
+				m.paneReady++
+			}
 		}
 	}
 	if m.at.query != "" {

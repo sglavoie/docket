@@ -135,11 +135,19 @@ func run() error {
 				return err
 			}
 		}
-		said, err := tui.Capture(tree, st, lines, now)
-		for _, line := range said {
-			fmt.Println(line)
+		receipts, err := tui.Capture(tree, st, lines, now)
+		machine := os.Getenv("DOCKET_CAPTURE_RECEIPT") == "1"
+		out := json.NewEncoder(os.Stdout)
+		for _, receipt := range receipts {
+			if machine {
+				if err := out.Encode(receipt); err != nil {
+					return err
+				}
+			} else {
+				fmt.Println("added to " + receipt.Destination)
+			}
 		}
-		if err == nil && len(said) == 0 {
+		if err == nil && len(receipts) == 0 {
 			err = errors.New("nothing to add")
 		}
 		return err

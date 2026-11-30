@@ -155,11 +155,31 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
         XCTAssertEqual(panel.statusText, QuickCapturePanel.hint)
     }
 
+    func testTypingDuringAReceiptStartsAFreshDraftAndCancelsTheClose() {
+        var sent: [String] = []
+        panel.submit = { line, done in
+            sent.append(line)
+            done(.saved(DocketCaptureReceipt(title: "Call Sam", destination: "Inbox")))
+        }
+        panel.show()
+        type("Call Sam #home")
+        XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(sent, ["Call Sam #home"])
+        XCTAssertEqual(panel.savedTitle, "Call Sam")
+        XCTAssertEqual(panel.statusText, "✓ Saved to Inbox")
+
+        type("Write release notes")
+        XCTAssertNil(panel.savedTitle)
+        XCTAssertEqual(panel.statusText, QuickCapturePanel.hint)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertEqual(panel.text, "Write release notes")
+    }
+
     func testArrowsChooseAndEnterTakesTheChoice() {
         var sent: [String] = []
         panel.submit = { line, done in
             sent.append(line)
-            done(true, "")
+            done(.saved(DocketCaptureReceipt(title: line, destination: "Inbox")))
         }
         panel.show()
         type("x $do")
@@ -173,7 +193,7 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
         var sent: [String] = []
         panel.submit = { line, done in
             sent.append(line)
-            done(true, "")
+            done(.saved(DocketCaptureReceipt(title: line, destination: "Inbox")))
         }
         panel.show()
         type("Call Sam %cl")
@@ -186,7 +206,7 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
         var sent: [String] = []
         panel.submit = { line, done in
             sent.append(line)
-            done(true, "")
+            done(.saved(DocketCaptureReceipt(title: line, destination: "Inbox")))
         }
         panel.show()
         type("Call Sam %al")

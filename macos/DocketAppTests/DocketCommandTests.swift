@@ -193,33 +193,51 @@ final class QuickCapturePanelTests: XCTestCase {
         panel = nil
     }
 
-    func testASentLineClearsTheFieldAndSaysWhereItWent() {
+    func testASentLineShowsTheSavedTitleAndDestinationUntilItIsDismissed() {
         var sent: [String] = []
         var captured = 0
         panel.submit = { line, done in
             sent.append(line)
-            done(true, "Added to Inbox")
+            done(.saved(DocketCaptureReceipt(title: "Call Sam", destination: "Docket › Releases")))
         }
         panel.onCaptured = { captured += 1 }
         panel.show()
-        panel.text = "  Call Sam #home  "
+        panel.text = "  Call Sam #home %releases  "
         panel.send()
-        XCTAssertEqual(sent, ["Call Sam #home"])
+        XCTAssertEqual(sent, ["Call Sam #home %releases"])
         XCTAssertEqual(panel.text, "")
-        XCTAssertEqual(panel.statusText, "Added to Inbox")
+        XCTAssertEqual(panel.savedTitle, "Call Sam")
+        XCTAssertEqual(panel.statusText, "✓ Saved to Docket › Releases")
         XCTAssertFalse(panel.isSending)
         XCTAssertEqual(captured, 1)
+        panel.hide()
+        panel.show()
+        XCTAssertNil(panel.savedTitle)
+        XCTAssertEqual(panel.text, "")
+    }
+
+    func testReceiptReadsCurrentAndOlderBinaryOutput() {
+        let submitted = "Call Sam %releases !"
+        let current = DocketCaptureReceipt.read(
+            #"{"title":"Call Sam","destination":"Docket › Releases"}"#, submitted: submitted
+        )
+        XCTAssertEqual(current.title, "Call Sam")
+        XCTAssertEqual(current.message, "✓ Saved to Docket › Releases")
+        let older = DocketCaptureReceipt.read("added to Docket › Releases\n", submitted: submitted)
+        XCTAssertEqual(older.title, submitted)
+        XCTAssertEqual(older.message, "✓ Saved to Docket › Releases")
     }
 
     func testARefusedLineStaysWithDocketsReason() {
         var captured = 0
-        panel.submit = { _, done in done(false, "unknown project %nope") }
+        panel.submit = { _, done in done(.failed("unknown project %nope")) }
         panel.onCaptured = { captured += 1 }
         panel.show()
         panel.text = "Call Sam %nope"
         panel.send()
         XCTAssertEqual(panel.text, "Call Sam %nope")
         XCTAssertEqual(panel.statusText, "unknown project %nope")
+        XCTAssertNil(panel.savedTitle)
         XCTAssertFalse(panel.isSending)
         XCTAssertTrue(panel.isVisible)
         XCTAssertEqual(captured, 0)
@@ -227,9 +245,9 @@ final class QuickCapturePanelTests: XCTestCase {
 
     func testAnEmptyLinePutsThePanelAway() {
         var sent = 0
-        panel.submit = { _, done in
+        panel.submit = { line, done in
             sent += 1
-            done(true, "")
+            done(.saved(DocketCaptureReceipt(title: line, destination: "Inbox")))
         }
         panel.show()
         XCTAssertTrue(panel.isVisible)
@@ -241,7 +259,7 @@ final class QuickCapturePanelTests: XCTestCase {
 
     /// A second Enter while a line is on its way sends nothing more.
     func testALineOnItsWayIsSentOnce() {
-        var pending: [(Bool, String) -> Void] = []
+        var pending: [(DocketCaptureOutcome) -> Void] = []
         panel.submit = { _, done in pending.append(done) }
         panel.show()
         panel.text = "Call Sam"
@@ -249,8 +267,8 @@ final class QuickCapturePanelTests: XCTestCase {
         XCTAssertTrue(panel.isSending)
         panel.send()
         XCTAssertEqual(pending.count, 1)
-        pending[0](true, "")
-        XCTAssertEqual(panel.statusText, "Added.")
+        pending[0](.saved(DocketCaptureReceipt(title: "Call Sam", destination: "Inbox")))
+        XCTAssertEqual(panel.statusText, "✓ Saved to Inbox")
     }
 
     func testOpeningSaysWhyNothingCanBeSent() {

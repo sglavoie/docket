@@ -254,26 +254,27 @@ After the place’s name, the header states the open, doing and waiting tasks
 as `14 to do`, followed by their readable `#est` sum, as `14 to do · 6h30m`.
 An outline counts every such row under its root, folded or not; a list counts
 its held rows and a filter its held matches, excluding context ancestors.
-Zero tasks says nothing. Today leads with the work still left, as `3 left`,
-or says `all 5 done` in the accent colour when nothing is left. When the
-only remaining picks shown are waiting, it says `2 waiting` and skips
-estimates and workload cues. An unpicked row stays in the pane but stops
-counting as remaining work. The header gives
-the earliest near deadline, as `next due Wed` in the warning colour, or
-the number overdue in the alert colour. An overloaded day shows the
-usual day in the warning colour before future deadlines. Deadlines due
-today and overdue work come first. The usual day is the median of the rows
+Zero tasks says nothing. Today leads with the work that can be acted on,
+as `2 ready`. This counts open and doing picks with text that are neither
+blocked nor deferred. Waiting picks and other outstanding picks are counted
+separately, as `1 waiting` and `1 on hold`, as room allows. Today says
+`all 5 done` in the accent colour when nothing is left. When the only
+remaining picks shown are waiting, it says `2 waiting` and skips estimates
+and workload cues. An unpicked row stays in the pane but stops counting as
+remaining work. Deadlines due today or already overdue take precedence
+over secondary counts and workload context. The earliest near deadline
+reads as `next due Wed` in the warning colour, or as an overdue count in
+the alert colour. The usual day is the median of the rows
 done on each of the 28 days before today that finished anything, by the day
 `changed` names, the lower of the middle two when there is an even number
-of them. It is available once five such days exist and warns while the
-number of picks still to do exceeds it.
+of them. It is available once five such days exist.
 
 As room allows, Today adds the count done, the total estimate, and the
 number of picks left with no readable `#est` and no task under them, as
 `2 unsized`. When two or more deliveries are near it can also show how
 many, the last day they are due by and the name of the soonest, ties in
-outline order, as `3 due by Wed · first: Tax report`. When the day is
-within its usual workload, `usually 3 a day` is secondary and dim. With
+outline order, as `3 due by Wed · first: Tax report`. The usual workload,
+as `usually 3 a day`, is secondary and dim. With
 enough history and room, the last seven days appear as bars, today last,
 as `7d ▂▅ ▃▇▁`. Each day is drawn against the busiest of the seven, with
 a blank when nothing finished and today's bar in the text colour.
@@ -341,11 +342,11 @@ the pane, so a selected row is not taken for the cursor, and a copy's
 flash stands as far from it in turn. On that background dim text is drawn
 a step nearer the text colour, so it keeps a contrast of 4.5 to 1 there in
 both palettes.
-An age is drawn on a smooth gradient against the oldest beside it: the
+The sidebar, review and Stale draw age on a smooth gradient: the
 text colour for one just begun, warming through pale yellow, yellow and
 orange to red for the oldest, so however young the oldest is, it is red.
 The sidebar and review draw a project's age against the oldest active
-project; Waiting and Stale draw a row's against the oldest row shown.
+project. Stale uses the oldest row shown. Waiting uses dim text for age.
 The focused pane shades its header in a muted indigo of its own, so focus
 is plain even in a pane with no rows and the shade is not taken for the
 cursor on the first row; dim text keeps 4.5 to 1 on it in both palettes.
@@ -381,9 +382,9 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   done today`. Finishing a pick in Today with work left leads with
   `Done · 1 left · Next › Send installer to Ana`. Next names the
   first open pick ready to start after the cursor in the held Today order,
-  wrapping to the top if needed. A `Next` label stays on that row as the
-  cursor moves, using `›` beside its state glyph when the label cannot
-  fit. It clears on undo or redo, when the next pick becomes unavailable,
+  wrapping to the top if needed. A `›` in the next row's gutter stays as the
+  cursor moves. `Next` precedes the title when the label fits without
+  rewrapping the row. It clears on undo or redo, when the next pick becomes unavailable,
   or when Today is reopened. A completion that leaves only waiting picks
   says `Done · Only waiting picks left`. The cursor and rows stay in
   place, and any elapsed time follows the cue.
@@ -501,9 +502,11 @@ way; closing it returns to the pane at once.
 - **Today, Waiting and Stale** are flat. A list is read when it is opened and
   holds those rows until it is opened again, so closing or rescheduling a row
   never pulls it from under the cursor. Each row names its project; Waiting
-  and Stale lead with the longest wait and say how many days,
-  drawn as the sidebar draws an age against the oldest row shown, so a
-  long wait stands out. The age stands in a column at the pane's right
+  and Stale lead with the longest wait and say how many days. Waiting shows
+  a scheduled follow-up as `Follow up Thu`, using its effective start day,
+  with `Follow up today` in the warning colour. Its age reads as dim context,
+  as `12d waiting`. Stale draws each age against the oldest row shown. The
+  age stands in a column at the pane's right
   edge, on the row's first line, right-aligned and as wide as the widest
   age the list holds, as the sidebar's ages stand: a list sorted by age is
   then read down one column, and an age is not taken for the project named
@@ -511,9 +514,8 @@ way; closing it returns to the pane at once.
   every line and nothing is cut. A pane that would leave a row's text
   fewer than 16 columns beside it says the age after the text instead,
   led by its dot, and the row being typed gives up its column while it is.
-  A list read by its ages names a project dim, whatever its colour, so no
-  hue beside a row competes with the heat of the column; Today, review and
-  a flat filter name it in its colour. A Stale list is a weight, so when
+  Waiting and Stale name a project dim, whatever its colour. Today, review
+  and a flat filter name it in its colour. A Stale list is a weight, so when
   the cursor's row has nothing to say, Stale's status line names, dimmed,
   the way to set it down: `:all, then $p parks every row here · u brings
   them back`. It is a hint, not a second route: the keys are the ordinary
@@ -1184,11 +1186,12 @@ undone, backed up and synced like any other; copy, export and `docket ls`
 do not carry it, since a pasted row has not been worked on. It works in
 lists and filters; a selection refuses it and a count is dropped.
 
-The note is read back, never drawn on the row (rule 6): whenever the
-cursor is on a row that has one and nothing else is to be said, the status
-line says it dimmed, as `left off: Next: reproduce it with an expired
-token`, and a change that sets a row `doing`, by a stamp or its line, says
-it once as the change's message. A change that sets a row `doing` while
+On Today's focused doing row, the note is read as `· Left off Reproduce
+it with an expired token` when it fits on the row without wrapping it.
+The status line reads the note back when it does not fit, and in other
+places while the cursor is on the row and nothing else is to be said.
+A change that sets a row `doing`, by a stamp or its line, says it once
+as the change's message. A change that sets a row `doing` while
 another is already doing says how many are, after any note, as `3 rows
 doing: /$doing lists them`; it asks nothing and changes nothing. `R` is the only way to write it (rule 3);
 the body is for what the row is, the note for where its work stands.
@@ -1236,7 +1239,8 @@ the next key; nothing is stored in the outline and no key is added.
 - **Opening the outline** says what was left doing, as Left off has it,
   or, with nothing doing, where to start. If there is exactly one doing
   row and the opening Today list holds it, the cursor lands there and any
-  left-off note leads the status line. After two or more days without
+  left-off note appears on the row when it fits, otherwise it leads the
+  status line. After two or more days without
   the outline open on this machine it says how long, and what slipped
   meanwhile, after the note and the week behind (below): `away 6 days · 3 picks carried · 5 slipping:
   /slipping lists them`, each part left out at none. The last day the
@@ -1246,8 +1250,10 @@ the next key; nothing is stored in the outline and no key is added.
 - **Coming back to the window.** The terminal reports when the window
   loses and regains focus. Back after 10 minutes or more, the status line
   reads the work in hand back. If the pane's cursor is already on a
-  doing row with a note, it leads with `Left off · Reproduce it with an
-  expired token` and puts the time away after the note. Elsewhere it names
+  doing row with a note in Today, it reads the note on the row when it
+  fits and puts the time away in the status line. Otherwise, on the doing
+  row, the status line leads with `Left off · Reproduce it with an expired
+  token` and puts the time away after the note. Elsewhere it names
   the work, as `back after 25m · doing: Draft report · left off: Reproduce
   it with an expired token` or `back after 1d · 3 rows doing: /$doing lists
   them`. With nothing doing it names where to start. With nothing to
@@ -2164,7 +2170,8 @@ word can reach unambiguously, from what `docket ls` prints.
 Before Enter submits the line, it previews the destination, the first
 unmatched `%name` and the resolved deadline and start date. Its internal
 `--capture-preview` query uses the Go capture parser and a read-only
-outline snapshot.
+outline snapshot. After Enter succeeds, the panel briefly shows the stored
+title and destination returned by `docket add`.
 Its Today widget draws what `docket ls '$today'` and `docket ls '@overdue'`
 print, and Spotlight finds the open rows `docket ls` prints; choosing one
 types `Esc`, `f`, the row's text and `Enter`, so Go to shows it and nothing
@@ -2393,8 +2400,8 @@ a row unseen.
 30. **Cue.** The outline speaks first and makes time seen. A `doing` row
    says how long it has been doing, or since which day, in the warning
    colour once past its `#est`; closing one says what it took beside its
-   `#est`. Today's header names the usual day, from the days before it,
-   in the warning colour while the day holds more; setting a second row
+   `#est`. Today's header gives the usual day as secondary context from
+   the days before it. Setting a second row
    `doing` says how many are; a pick carried three days with no task under
    it names the way to a smaller first step. Docket.app posts Plan the day
    and Check in, each once a day at its time and silent with nothing to say.

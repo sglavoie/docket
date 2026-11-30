@@ -74,7 +74,7 @@ func TestSidebarFocusShowsEachDestination(t *testing.T) {
 	if h.header() != "Waiting  · 1 waiting" {
 		t.Fatalf("header = %q", h.header())
 	}
-	h.want(h.edge("▌ ◔ Two · Alpha", "0d"))
+	h.want(h.edge("▌ ◔ Two · Alpha", "0d waiting"))
 
 	// Back in the pane, closing the row leaves it in the list it was found
 	// in; the list is read again when reopened.
@@ -96,13 +96,13 @@ func TestSidebarFocusShowsEachDestination(t *testing.T) {
 func TestAListHasNoStructure(t *testing.T) {
 	h := two(t)
 	h.press("f", `"wait"`, "enter")
-	h.want(h.edge("▌ ◔ Two · Alpha", "0d"))
+	h.want(h.edge("▌ ◔ Two · Alpha", "0d waiting"))
 	for _, k := range []string{"o", "J", ">"} {
 		h.act(k)
 		if h.status() == "" {
 			t.Fatalf("%s was not refused", k)
 		}
-		h.want(h.edge("▌ ◔ Two · Alpha", "0d"))
+		h.want(h.edge("▌ ◔ Two · Alpha", "0d waiting"))
 	}
 	// Enter works inside the row, and Esc returns to the same list.
 	h.press("enter")
@@ -110,7 +110,7 @@ func TestAListHasNoStructure(t *testing.T) {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.press("o", `"a detail $note"`, "esc", "esc")
-	h.want(h.edge("▌ ◔ Two +1 · Alpha", "0d"))
+	h.want(h.edge("▌ ◔ Two +1 · Alpha", "0d waiting"))
 }
 
 func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
@@ -150,14 +150,14 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	again := resume(t, h.path, st, h.clock).wide()
-	if again.header() != "Today  · 1 left · next due tomorrow · 1 done · 1 unsized" {
+	if again.header() != "Today  · 1 ready · next due tomorrow · 1 done · 1 unsized" {
 		t.Fatalf("launched on %q", again.header())
 	}
 
 	// The next morning the pick left undone is still in Today and says
 	// since when; the one closed yesterday is not. Nothing was written.
 	next := resume(t, h.path, st, h.clock.Add(24*time.Hour)).wide()
-	if next.header() != "Today  · 1 left · next due today · 1 unsized" {
+	if next.header() != "Today  · 1 ready · next due today · 1 unsized" {
 		t.Fatalf("launched on %q", next.header())
 	}
 	next.want("▌ ○ One @today · Alpha · picked Nov 15")
@@ -977,7 +977,7 @@ func TestTodaySinksClosedPicks(t *testing.T) {
 	h.press("x")
 	h.want(
 		"▌ ✓ One · Alpha",
-		"  ○ Two · Alpha · Next",
+		" ›○ Next · Two · Alpha",
 		"  ○ Three · Alpha",
 	)
 	h.press("f", `"alpha"`, "enter", "f", `"today"`, "enter")

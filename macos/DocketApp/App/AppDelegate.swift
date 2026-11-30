@@ -449,17 +449,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         }
     }
 
-    private func capture(_ line: String, done: @escaping (Bool, String) -> Void) {
+    private func capture(_ line: String, done: @escaping (DocketCaptureOutcome) -> Void) {
         guard let target = commandTarget else {
-            done(false, "Docket could not be found. Check Settings › Advanced.")
+            done(.failed("Docket could not be found. Check Settings › Advanced."))
             return
         }
-        DocketCommand.run(target, arguments: ["add", line], timeout: 30) { result in
+        var environment = target.environment
+        environment["DOCKET_CAPTURE_RECEIPT"] = "1"
+        let captureTarget = DocketCommandTarget(binary: target.binary, environment: environment)
+        DocketCommand.run(captureTarget, arguments: ["add", line], timeout: 30) { result in
             if result.succeeded {
-                let said = result.stdout.split(whereSeparator: \.isNewline).joined(separator: " · ")
-                done(true, said.isEmpty ? "Added." : said.prefix(1).uppercased() + said.dropFirst())
+                done(.saved(DocketCaptureReceipt.read(result.stdout, submitted: line)))
             } else {
-                done(false, result.failure)
+                done(.failed(result.failure))
             }
         }
     }

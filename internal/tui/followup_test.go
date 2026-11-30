@@ -1,11 +1,39 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/sglavoie/docket/internal/sigil"
 )
+
+func TestWaitingShowsTheEffectiveFollowUpDayBesideTheTask(t *testing.T) {
+	h := start(t).wide()
+	h.clock = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
+	h.pasteText("Project\n\tChase Ann $waiting *3d @@2026-11-16\n\tPay rent $waiting *1m @2026-11-16 @@2026-11-16")
+	h.clock = h.clock.AddDate(0, 0, 1)
+	h.press("f", `"Waiting"`, "enter")
+	if got := h.rowLine("Chase Ann"); !strings.Contains(got, "Chase Ann · Follow up Thu") || strings.Contains(got, "@@") {
+		t.Fatalf("scheduled follow-up: %q", got)
+	}
+	if raw := h.raw(); !strings.Contains(raw, h.m.colors().text+"· Follow up Thu") {
+		t.Fatalf("scheduled follow-up is dimmed: %q", h.rowLine("Chase Ann"))
+	}
+	if got := h.rowLine("Pay rent"); strings.Contains(got, "Follow up") || !strings.Contains(got, "1d waiting") {
+		t.Fatalf("ordinary waiting row: %q", got)
+	}
+	h.clock = h.clock.AddDate(0, 0, 2)
+	h.tick()
+	if got := h.raw(); !strings.Contains(got, h.m.colors().warn+"· Follow up today") || !strings.Contains(got, h.m.colors().dim+"3d waiting") {
+		t.Fatalf("today's follow-up and quiet age:\n%s", h.rows())
+	}
+	h.clock = h.clock.AddDate(0, 0, 1)
+	h.tick()
+	if got := h.rowLine("Chase Ann"); !strings.Contains(got, "Follow up Sun") {
+		t.Fatalf("follow-up after the day passed: %q", got)
+	}
+}
 
 // A waiting row that repeats, with a start day and no deadline, is a
 // follow-up: from its start it comes back to Today every interval while it

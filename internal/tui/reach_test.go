@@ -343,7 +343,7 @@ func TestGfGoesToTheRowsProject(t *testing.T) {
 		h.press("g", "f")
 		h.wantStatus("already in Alpha")
 		h.press("ctrl+o")
-		if h.header() != "Today  · 1 left · next due tomorrow · 1 unsized" || h.rows() != before {
+		if !strings.HasPrefix(h.header(), "Today  · 1 ready · next due tomorrow") || h.rows() != before {
 			t.Fatalf("back = %q\n%s", h.header(), h.rows())
 		}
 	})

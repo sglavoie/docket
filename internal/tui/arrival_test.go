@@ -496,7 +496,7 @@ func TestFilterPhraseNotStyledAsSigils(t *testing.T) {
 		for _, r := range `"a very long phrase with a price of $5 and state $open` {
 			h.press(string(r))
 		}
-		line, _, _ := h.m.statusLine(28)
+		line, _, _ := h.m.statusLine(28, "")
 		text := strings.TrimPrefix(line, darkPalette.accent+"Filter › "+sgrReset)
 		if !strings.Contains(text, "$open") || strings.Contains(text, darkPalette.accent) || strings.Contains(text, darkPalette.warn) {
 			t.Fatalf("scrolled phrase = %q", text)
@@ -783,7 +783,7 @@ func TestHeaderCountsAndSums(t *testing.T) {
 		h := start(t).wide()
 		h.pasteText("Parent #est=1 $open\n\tChild #est=30m $open")
 		h.press("g", "g", "t", "f", `"Today"`, "enter")
-		if got := h.header(); got != "Today  · 1 left · 1h" {
+		if got := h.header(); got != "Today  · 1 ready · 1h" {
 			t.Fatalf("list counted descendants: %q", got)
 		}
 		h.press("f", `"Projects"`, "enter", "/", `"Child"`, "enter")
@@ -824,7 +824,7 @@ func TestHeaderCountsAndSums(t *testing.T) {
 	h.press("enter")
 	wantHeader("Project › Storage  · 5 to do · 20h")
 	h.press("g", "g", "t", "j", "t", "f", `"Today"`, "enter")
-	wantHeader("Today  · 2 left · 2h")
+	wantHeader("Today  · 1 ready · 1 waiting · 2h")
 	h.press("g", "g", "x")
 	wantHeader("Today  · 1 waiting · 1 done")
 	h.press("j", "x")
@@ -903,7 +903,7 @@ func TestCursorRowTint(t *testing.T) {
 			width := 80 - sidebarCols - 3
 			check := func(want string) int {
 				t.Helper()
-				lines, _ := h.m.paneLines(width, 15)
+				lines, _, _ := h.m.paneLines(width, 15)
 				var background color.Color
 				if want != "" {
 					background = uv.NewStyledString(want + " ").Lines(ansi.WcWidth)[0][0].Style.Bg
@@ -1140,7 +1140,7 @@ func TestFocusedPaneShadesItsHeader(t *testing.T) {
 		t.Fatalf("rows = %q", h.rows())
 	}
 	shaded := func() bool {
-		lines, _ := h.m.paneLines(60, 10)
+		lines, _, _ := h.m.paneLines(60, 10)
 		return strings.HasPrefix(lines[0], h.m.colors().text+h.m.colors().header)
 	}
 	if !shaded() {

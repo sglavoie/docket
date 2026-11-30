@@ -124,19 +124,19 @@ func TestListedAgesStandInAColumnAtTheRightEdge(t *testing.T) {
 	h.press("f", `"waiting"`, "enter")
 	pane := h.m.width - sideCols
 	lines := strings.Split(h.rows(), "\n")
-	if lines[0] != h.edge("▌ ◔ Two · Alpha", "125d") || len(lines) < 3 {
+	if lines[0] != h.edge("▌ ◔ Two · Alpha", "125d waiting") || len(lines) < 3 {
 		t.Fatalf("screen:\n%s", h.rows())
 	}
-	if !strings.HasPrefix(lines[1], "  ◔ Ask the landlord") || !strings.HasSuffix(lines[1], strings.Repeat(" ", 4)+"5d") || ansi.StringWidth(lines[1]) != pane {
+	if !strings.HasPrefix(lines[1], "  ◔ Ask the landlord") || !strings.HasSuffix(lines[1], strings.Repeat(" ", 4)+"5d waiting") || ansi.StringWidth(lines[1]) != pane {
 		t.Fatalf("a shorter age is not right-aligned in the column:\n%s", h.rows())
 	}
 	for _, l := range lines[2:] {
-		if ansi.StringWidth(l) > pane-len("  125d") {
+		if ansi.StringWidth(l) > pane-len("  125d waiting") {
 			t.Fatalf("a wrapped line runs into the column:\n%s", h.rows())
 		}
 	}
 	h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 16})
-	if rows := h.rows(); !strings.Contains(rows, "Two · 125d · Alpha") {
+	if rows := h.rows(); !strings.Contains(rows, "Two · 125d waiting") || !strings.Contains(rows, "· Alpha") {
 		t.Fatalf("too narrow for a column, the age follows the text:\n%s", rows)
 	}
 }

@@ -4,7 +4,7 @@ import AppKit
 /// reads it as the capture line does: `#tag`, `@date`, `%project`, `$state`, `!`.
 /// It never activates Docket.app, so the app in front keeps its place.
 ///
-/// Enter sends the line and says where the row went; Esc puts the panel away
+/// Enter sends the line and briefly shows its saved title and destination; Esc puts the panel away
 /// and keeps the line for next time. A refused line stays, with Docket's reason.
 ///
 /// A sigil being typed lists what it could become under the field, as the
@@ -20,10 +20,9 @@ import AppKit
 /// none of them sends it.
 final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     NSTableViewDataSource, NSTableViewDelegate {
-    /// Sends one line; calls back on the main thread with whether it was added
-    /// and what Docket said.
-    var submit: (_ line: String, _ done: @escaping (Bool, String) -> Void) -> Void = { _, done in
-        done(false, "Docket is not available.")
+    /// Sends one line and reports the outcome on the main thread.
+    var submit: (_ line: String, _ done: @escaping (DocketCaptureOutcome) -> Void) -> Void = { _, done in
+        done(.failed("Docket is not available."))
     }
     /// Why nothing can be sent now, said as the panel opens; nil when it can.
     var unavailableReason: () -> String? = { nil }
@@ -74,6 +73,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
 
     private(set) lazy var panel: NSPanel = makePanel()
     private let field = NSTextField()
+    private let receiptTitle = NSTextField(labelWithString: "")
     private let preview = NSTextField(labelWithString: "")
     private let status = NSTextField(labelWithString: "")
     private let suggestionTable = NSTableView()
@@ -97,13 +97,14 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     }
     var statusText: String { status.stringValue }
     var previewText: String { preview.stringValue }
+    var savedTitle: String? { closeAfterSuccess == nil ? nil : receiptTitle.stringValue }
 
     func toggle() {
         isVisible ? hide() : show()
     }
 
     func show() {
-        closeAfterSuccess?.cancel()
+        clearReceipt()
         let window = panel
         if !window.isVisible {
             completionDismissed = false
@@ -124,7 +125,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     }
 
     func hide() {
-        closeAfterSuccess?.cancel()
+        clearReceipt()
         contextRequest += 1
         clearCompletion()
         panel.orderOut(nil)
@@ -161,6 +162,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     @discardableResult
     func addFrontAppContext() -> Bool {
         guard let app = frontApp, !isSending else { return false }
+        clearReceipt()
         contextRequest += 1
         let request = contextRequest
         say("Asking \(app.name)…", warning: false)
@@ -193,25 +195,24 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
             hide()
             return
         }
+        clearReceipt()
         isSending = true
         contextRequest += 1
         clearCompletion()
         clearPreview()
         field.isEditable = false
         say("Adding…", warning: false)
-        submit(line) { [weak self] ok, message in
+        submit(line) { [weak self] outcome in
             guard let self else { return }
             self.isSending = false
             self.field.isEditable = true
-            if ok {
+            switch outcome {
+            case .saved(let receipt):
                 self.field.stringValue = ""
-                self.say(message.isEmpty ? "Added." : message, warning: false)
                 self.onCaptured()
                 self.loadVocabulary()
-                let close = DispatchWorkItem { [weak self] in self?.hide() }
-                self.closeAfterSuccess = close
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: close)
-            } else {
+                if self.isVisible { self.showReceipt(receipt) }
+            case .failed(let message):
                 self.say(message, warning: true)
                 self.panel.makeFirstResponder(self.field)
             }
@@ -266,13 +267,36 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        closeAfterSuccess?.cancel()
+        clearReceipt()
         completionDismissed = false
         refreshCompletion()
         updatePreview()
         if !isSending, unavailableReason() == nil {
             say(completion == nil ? currentHint : Self.listHint, warning: false)
         }
+    }
+
+    private func showReceipt(_ receipt: DocketCaptureReceipt) {
+        field.placeholderString = nil
+        receiptTitle.stringValue = receipt.title
+        receiptTitle.toolTip = receipt.title
+        receiptTitle.isHidden = false
+        say(receipt.message, warning: false)
+        status.textColor = .labelColor
+        status.toolTip = receipt.message
+        let close = DispatchWorkItem { [weak self] in self?.hide() }
+        closeAfterSuccess = close
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: close)
+    }
+
+    private func clearReceipt() {
+        closeAfterSuccess?.cancel()
+        closeAfterSuccess = nil
+        receiptTitle.isHidden = true
+        receiptTitle.stringValue = ""
+        receiptTitle.toolTip = nil
+        status.toolTip = nil
+        field.placeholderString = Self.placeholder
     }
 
     // MARK: Draft preview
@@ -569,6 +593,15 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         field.delegate = self
         field.setAccessibilityLabel("Quick capture")
 
+        let titleLine = NSView()
+        titleLine.addSubview(field)
+        titleLine.addSubview(receiptTitle)
+        field.translatesAutoresizingMaskIntoConstraints = false
+        receiptTitle.translatesAutoresizingMaskIntoConstraints = false
+        receiptTitle.font = field.font
+        receiptTitle.lineBreakMode = .byTruncatingTail
+        receiptTitle.isHidden = true
+
         preview.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         preview.lineBreakMode = .byTruncatingMiddle
         preview.isHidden = true
@@ -601,7 +634,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         let suggestionHeight = suggestionScroll.heightAnchor.constraint(equalToConstant: 0)
         self.suggestionHeight = suggestionHeight
 
-        let stack = NSStackView(views: [field, preview, suggestionScroll, status])
+        let stack = NSStackView(views: [titleLine, preview, suggestionScroll, status])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
@@ -611,7 +644,14 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
             stack.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 20),
             stack.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -20),
             stack.centerYAnchor.constraint(equalTo: background.centerYAnchor),
-            field.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            titleLine.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            field.leadingAnchor.constraint(equalTo: titleLine.leadingAnchor),
+            field.trailingAnchor.constraint(equalTo: titleLine.trailingAnchor),
+            field.topAnchor.constraint(equalTo: titleLine.topAnchor),
+            field.bottomAnchor.constraint(equalTo: titleLine.bottomAnchor),
+            receiptTitle.leadingAnchor.constraint(equalTo: titleLine.leadingAnchor, constant: 2),
+            receiptTitle.trailingAnchor.constraint(equalTo: titleLine.trailingAnchor),
+            receiptTitle.centerYAnchor.constraint(equalTo: titleLine.centerYAnchor),
             preview.widthAnchor.constraint(equalTo: stack.widthAnchor),
             status.widthAnchor.constraint(equalTo: stack.widthAnchor),
             suggestionScroll.widthAnchor.constraint(equalTo: stack.widthAnchor),

@@ -74,7 +74,7 @@ func (m *Model) colliding() string {
 // rowSays is what the status line says of the cursor's row when nothing
 // else is to be said: where its work was left off, what to check before it
 // is delivered, and that its first step is too big or not written.
-func (m *Model) rowSays() string {
+func (m *Model) rowSays(includeResume bool) string {
 	if m.cursor < 0 || m.cursor >= len(m.vis) {
 		return ""
 	}
@@ -85,7 +85,7 @@ func (m *Model) rowSays() string {
 	}
 	l := sigil.FromFields(r.Fields)
 	var said []string
-	if note := r.Fields[fieldResume]; note != "" {
+	if note := r.Fields[fieldResume]; note != "" && includeResume {
 		said = append(said, "left off: "+note)
 	}
 	near, due := m.isNear(l), ""

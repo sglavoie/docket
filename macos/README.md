@@ -173,10 +173,12 @@ terminal does; Docket has already saved every change as it was made.
 field over whatever app is in front, without bringing Docket.app forward. Enter
 runs `docket add` with the line, which reads it as the capture line does:
 sigils become fields and a `%name` word files it under a project or heading,
-else it goes to the Inbox. The panel says where the row went and closes a moment
-later. A line Docket refuses stays in the field with Docket's reason. Esc, or
-clicking elsewhere, puts the panel away and keeps the line for next time; an
-empty Enter closes it.
+else it goes to the Inbox. The panel briefly shows the saved title and a
+receipt such as `✓ Saved to Docket › Releases`, then closes. A binary override
+that predates receipts shows the submitted line. Typing again starts a fresh
+draft and keeps the panel open. A line Docket refuses stays in the field
+with Docket's reason. Esc or clicking elsewhere puts the panel away and
+keeps the line for next time. An empty Enter closes it.
 
 While a draft is in the field, the panel previews its destination and the
 calendar dates it reads, as `Files in Docket › Releases · Due Fri, Dec 4`.

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/sglavoie/docket/internal/sigil"
 )
 
@@ -22,14 +24,19 @@ func TestTodayCompletionOffersTheNextReadyPickInHeldOrder(t *testing.T) {
 		t.Fatalf("finishing moved the cursor or a row: %q", h.rows())
 	}
 	h.press("j")
-	if got := h.rowLine("Last"); !strings.Contains(got, "Last · Docket · Next") || h.on() != "Awaiting" {
+	if got := h.rowLine("Last"); !strings.Contains(got, "›○ Next · Last · Docket") || h.on() != "Awaiting" {
 		t.Fatalf("cursor movement lost the cue or moved to the wrong row: %q", h.rows())
 	}
+	h.m.Update(tea.WindowSizeMsg{Width: 16, Height: 24})
+	if got := h.rowLine("Last"); !strings.Contains(got, "›○ Last") {
+		t.Fatalf("narrow row lost its leading marker: %q", got)
+	}
+	h.wide()
 	h.press("u")
 	if h.m.current() != draft || h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Doing {
 		t.Fatalf("undo failed to restore the focused task: %q", h.rows())
 	}
-	if strings.Contains(h.rows(), "· Next") {
+	if strings.Contains(h.rows(), "›○") {
 		t.Fatalf("undo kept the cue: %q", h.rows())
 	}
 
@@ -38,8 +45,26 @@ func TestTodayCompletionOffersTheNextReadyPickInHeldOrder(t *testing.T) {
 		t.Fatalf("wrapped status = %q", got)
 	}
 	h.press("gg", "t")
-	if strings.Contains(h.rows(), "· Next") {
+	if strings.Contains(h.rows(), "›○") {
 		t.Fatalf("unpicked row kept the cue: %q", h.rows())
+	}
+}
+
+func TestTodayCountsReadyPicksApartFromBlockedAndDeferredPicks(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Docket\n\tDraft $doing\n\tSend\n\tAwaiting $waiting\n\tLater @@+2d\n\tCheck")
+	h.press("f", `"Docket"`, "enter", "gg", "j", "L", `"Check"`, "enter", "gg", "4", "t", "f", `"Today"`, "enter")
+	if got := h.header(); !strings.HasPrefix(got, "Today  · 1 ready · 1 waiting · 2 on hold") {
+		t.Fatalf("mixed picks: %q", got)
+	}
+	h.press("f", `"Check"`, "enter", "x", "f", `"Today"`, "enter")
+	if got := h.header(); !strings.HasPrefix(got, "Today  · 2 ready · 1 waiting · 1 on hold") {
+		t.Fatalf("after the dependency is done: %q", got)
+	}
+	h.clock = h.clock.AddDate(0, 0, 2)
+	h.tick()
+	if got := h.header(); !strings.HasPrefix(got, "Today  · 3 ready · 1 waiting") || strings.Contains(got, "on hold") {
+		t.Fatalf("after the deferred pick can start: %q", got)
 	}
 }
 
@@ -48,7 +73,7 @@ func TestTodayDistinguishesWaitingPicksFromWorkLeft(t *testing.T) {
 	h.pasteText("Docket\n\tSend the draft\n\tGet sign-off $waiting #est=1h\n\tHear back $waiting\n\tExtra pick")
 	h.press("f", `"docket"`, "enter", "gg", "4", "t", "f", `"today"`, "enter")
 	h.press("G", "t", "gg") // an unpicked row stays on screen
-	if got := h.header(); !strings.HasPrefix(got, "Today  · 3 left") {
+	if got := h.header(); !strings.HasPrefix(got, "Today  · 1 ready · 2 waiting") {
 		t.Fatalf("header with work left = %q", got)
 	}
 	h.press("x")
@@ -56,7 +81,7 @@ func TestTodayDistinguishesWaitingPicksFromWorkLeft(t *testing.T) {
 	if got := h.header(); got != "Today  · 2 waiting · 1 done" {
 		t.Fatalf("waiting-only header = %q", got)
 	}
-	if strings.Contains(h.rows(), "· Next") || !strings.Contains(h.rows(), "Extra pick") {
+	if strings.Contains(h.rows(), "›○") || !strings.Contains(h.rows(), "Extra pick") {
 		t.Fatalf("waiting changed the held list or invented a next pick: %q", h.rows())
 	}
 }

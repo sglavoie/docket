@@ -656,11 +656,11 @@ func TestOverdueIsBoldAndTodayCountsWhatIsDone(t *testing.T) {
 		t.Fatalf("overdue mark is not bold:\n%q", raw)
 	}
 	h.press("f", `"Today"`, "enter")
-	if h.header() != "Today  · 2 left · 1 overdue · 2 unsized" {
+	if h.header() != "Today  · 2 ready · 1 overdue · 2 unsized" {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.press("x")
-	if h.header() != "Today  · 1 left · 1 done · 1 unsized" {
+	if h.header() != "Today  · 1 ready · 1 done · 1 unsized" {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.press("j", "x")

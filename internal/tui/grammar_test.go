@@ -1048,7 +1048,7 @@ func TestTheTypedRowWraps(t *testing.T) {
 				h.press("o", `"`+tc.text+`"`)
 				assertLines := func(want []string) {
 					t.Helper()
-					lines, _ := h.m.paneLines(12, 7)
+					lines, _, _ := h.m.paneLines(12, 7)
 					for i, expected := range want {
 						expected += strings.Repeat(" ", max(12-ansi.StringWidth(expected), 0))
 						if got := ansi.Strip(lines[i+1]); got != expected {

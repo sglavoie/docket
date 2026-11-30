@@ -202,8 +202,14 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 	if inToday {
 		showProject()
 	}
-	// Today names the day a row starts on already, as it names the pick.
-	if start != "" && (start != day || m.at.list != kindToday) {
+	// Today already names its day. Waiting spells out a follow-up's next day.
+	if m.at.list == kindWaiting && l.FollowsUp() && start != "" {
+		style := m.colors().text
+		if start == day {
+			style = m.colors().warn
+		}
+		out = append(out, word{style, "· Follow up " + byDay(start, m.today())})
+	} else if start != "" && (start != day || !inToday) {
 		label, _ := sigil.DueLabel(start, m.today())
 		out = append(out, word{m.colors().dim, "@" + label})
 	}
@@ -304,9 +310,14 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 // holds its column.
 func (m *Model) listCells(r *outline.Row, quiet bool) []word {
 	switch m.at.list {
-	case kindWaiting, kindStale:
-		// The age reads as the sidebar draws it, against the oldest row
-		// shown, so the row left alone longest is the one the eye finds.
+	case kindWaiting:
+		age := days(m.listAge(r))
+		if r.Fields[sigil.FieldState] == sigil.Waiting {
+			age += " waiting"
+		}
+		return []word{{m.colors().dim, age}}
+	case kindStale:
+		// The age reads against the oldest row shown, as in the sidebar.
 		style := ageStyle(m.colors(), m.listAge(r), m.oldestRow)
 		if quiet {
 			style = m.colors().dim
@@ -622,13 +633,14 @@ func (m *Model) paneHeader(w int, ruler string) string {
 func (m *Model) todaySummary(w int) string {
 	c := m.colors()
 	t := m.paneTotal
+	onHold := t.todo - t.waiting - m.paneReady
 	waitingOnly := t.todo > 0 && t.todo == t.waiting
 	tail := ""
 	switch {
 	case waitingOnly:
-		tail = c.dim + "  · " + strconv.Itoa(t.waiting) + " waiting" + sgrReset
+		tail = c.dim + "  · " + sgrReset + strconv.Itoa(t.waiting) + " waiting"
 	case t.todo > 0:
-		tail = c.dim + "  · " + sgrReset + strconv.Itoa(t.todo) + " left"
+		tail = c.dim + "  · " + sgrReset + strconv.Itoa(m.paneReady) + " ready"
 	case t.done > 0:
 		tail = c.dim + "  · " + c.accent + "all " + strconv.Itoa(t.done) + " done" + sgrReset
 	}
@@ -651,7 +663,6 @@ func (m *Model) todaySummary(w int) string {
 	if m.usualDay > 0 && !waitingOnly {
 		usual = "usually " + strconv.Itoa(m.usualDay) + " a day"
 	}
-	overloaded := usual != "" && m.picksLeft() > m.usualDay
 	deadline, deadlineColor, urgent := "", c.warn, false
 	if len(m.near) > 0 {
 		day := byDay(m.tree.Row(m.near[0]).Fields[sigil.FieldDue], m.today())
@@ -663,8 +674,11 @@ func (m *Model) todaySummary(w int) string {
 	if urgent {
 		add(deadline, deadlineColor)
 	}
-	if overloaded {
-		add(usual, c.warn)
+	if !waitingOnly && t.waiting > 0 {
+		add(strconv.Itoa(t.waiting)+" waiting", c.dim)
+	}
+	if onHold > 0 {
+		add(strconv.Itoa(onHold)+" on hold", c.dim)
 	}
 	if !urgent {
 		add(deadline, deadlineColor)
@@ -675,13 +689,11 @@ func (m *Model) todaySummary(w int) string {
 	if t.estimated && !waitingOnly {
 		add(duration(t.minutes), c.dim)
 	}
+	add(m.colliding(), c.dim)
 	if m.unsized > 0 && !waitingOnly {
 		add(strconv.Itoa(m.unsized)+" unsized", c.dim)
 	}
-	add(m.colliding(), c.dim)
-	if !overloaded {
-		add(usual, c.dim)
-	}
+	add(usual, c.dim)
 	add(m.weekBars(), c.dim)
 	return tail
 }
@@ -761,7 +773,7 @@ func days(ms int64) string {
 
 // statusLine is the bottom row, the prompt's caret column, and any capture
 // preview that needs the row above it.
-func (m *Model) statusLine(w int) (string, int, string) {
+func (m *Model) statusLine(w int, inlineResume string) (string, int, string) {
 	if a := m.ask; a != nil {
 		label := askLabels[a.kind]
 		lw := ansi.StringWidth(label)
@@ -893,6 +905,17 @@ func (m *Model) statusLine(w int) (string, int, string) {
 	}
 
 	left, right := m.msg, ":help"
+	if inlineResume != "" {
+		for _, lead := range []string{"Left off · ", "left off: "} {
+			prefix := lead + inlineResume
+			if left == prefix {
+				left = ""
+			} else if rest, ok := strings.CutPrefix(left, prefix+" · "); ok {
+				left = rest
+			}
+		}
+	}
+	hasMessage := left != ""
 	switch {
 	case failing(left):
 		// What did not reach the disk or the sync folder is the one message
@@ -932,13 +955,14 @@ func (m *Model) statusLine(w int) (string, int, string) {
 		// A body is reached from the first row. Only one that is there is
 		// named: a hint on every first row would soon go unread.
 		left = "k edits its body"
-	case !m.sideFocus && len(m.picked) == 0 && m.sweep == "" && m.pending() == "" && m.rowSays() != "":
+	case !m.sideFocus && len(m.picked) == 0 && m.sweep == "" && m.pending() == "":
 		// Where the row's work was left off, what to check before it is
 		// delivered, and a first step too big or not written yet.
-		left = m.rowSays()
-	case !m.sideFocus && m.at.list == kindStale && m.at.query == "" && len(m.vis) > 0 && len(m.picked) == 0 && m.sweep == "" && m.pending() == "":
-		// A long Stale list is a weight, so it names the way to set it down.
-		left = staleHint
+		left = m.rowSays(inlineResume == "")
+		if left == "" && m.at.list == kindStale && m.at.query == "" && len(m.vis) > 0 {
+			// A long Stale list names the way to set it down.
+			left = staleHint
+		}
 	case m.sideFocus:
 		left = "j k choose · Enter work in it"
 		if m.sel.kind == kindProject {
@@ -950,7 +974,7 @@ func (m *Model) statusLine(w int) (string, int, string) {
 			left = says + " · " + left
 		}
 	}
-	if m.msg == "" && left != "" && m.nextKeys() == "" {
+	if !hasMessage && left != "" && m.nextKeys() == "" {
 		// A standing hint is dimmed, so a message is seen to be one.
 		left = m.colors().dim + left + sgrReset
 	}
@@ -1049,8 +1073,8 @@ func (m *Model) pending() string {
 	return num(m.opCount) + m.operator + num(m.count) + m.prefix
 }
 
-// paneLines draws the outline pane: a header and the rows, h lines in all.
-func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
+// paneLines draws the header and rows and reports the resume note it displayed.
+func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	listH := max(h-1, 1)
 	flat := m.at.list != "" || (m.at.query != "" && m.at.flat)
 	prefix := func(i int) int { return m.numberCols() + 2 + 2*m.vis[i].depth + 2 }
@@ -1103,9 +1127,9 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 			edit.top = p.y - listH + 1
 		}
 	}
-	// Waiting and Stale draw each age against the oldest row shown.
+	// Stale draws each age against the oldest row shown.
 	m.oldestRow = 0
-	if m.at.list == kindWaiting || m.at.list == kindStale {
+	if m.at.list == kindStale {
 		for _, v := range m.vis {
 			m.oldestRow = max(m.oldestRow, m.listAge(m.tree.Row(v.id)))
 		}
@@ -1229,6 +1253,8 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 		lines = append(lines, m.colors().dim+strings.Repeat(" ", bodyX)+strings.Repeat("─", max(w-bodyX-2, 1))+sgrReset)
 	}
 	drawn, whole := 0, true // the rows on screen, and whether the last is all there
+	inlineResume := ""
+	showResume := m.at.list == kindToday && !m.sideFocus && m.edit == nil && m.ask == nil && len(m.picked) == 0 && m.sweep == "" && m.pending() == ""
 	for i := m.top; i < len(m.vis) && len(lines) < h && !bodyEdit; i++ {
 		v := m.vis[i]
 		drawn++
@@ -1287,7 +1313,8 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 			lines = append(lines, m.colors().dim+"  "+strings.Repeat("─", max(w-4, 1))+sgrReset)
 		}
 		isEdit := edit != nil && edit.row == v.id
-		for n, text := range rowLines(i) {
+		row := rowLines(i)
+		for n, text := range row {
 			if isEdit && n < edit.top {
 				continue
 			}
@@ -1306,12 +1333,27 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 			if n == 0 {
 				line = number + gutter + mark + indent + glyph + " " + text
 				if m.at.list == kindToday && m.at.nextToday == v.id && !isEdit {
-					// The cue fits in existing cells, so it never rewraps a row.
-					const label = " · Next"
-					if ansi.StringWidth(line)+ansi.StringWidth(label) <= w {
-						line += m.colors().accent + label + sgrReset
-					} else {
-						line = number + gutter + mark + indent + glyph + m.colors().accent + "›" + sgrReset + text
+					// Use the existing gutter even when only the marker fits.
+					next := m.colors().accent + "›" + sgrReset
+					space := " "
+					switch {
+					case !m.picked[v.id]:
+						mark = next
+					case i != m.cursor:
+						gutter = next
+					default:
+						space = next
+					}
+					const label = "Next · "
+					if len(row) == 1 && ansi.StringWidth(line)+ansi.StringWidth(label) <= w {
+						text = m.colors().accent + label + sgrReset + text
+					}
+					line = number + gutter + mark + indent + glyph + space + text
+				}
+				if showResume && state == sigil.Doing && i == m.cursor && len(row) == 1 {
+					if note := r.Fields[fieldResume]; note != "" && ansi.StringWidth(line)+ansi.StringWidth(" · Left off "+note) <= w {
+						inlineResume = note
+						line += m.colors().dim + " · " + m.colors().accent + "Left off " + sgrReset + m.colors().dim + note + sgrReset
 					}
 				}
 				if cols > 0 && !isEdit {
@@ -1345,7 +1387,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 	if len(m.vis) == 0 && 1+len(body) < h && !bodyEdit {
 		lines[1+len(body)] = m.colors().dim + "  " + ansi.Truncate(m.emptyText(), max(w-2, 1), "…") + sgrReset
 	}
-	return lines, caret
+	return lines, caret, inlineResume
 }
 
 // listDepth is the most completions listed at once; the list scrolls to keep
@@ -1434,11 +1476,13 @@ func (m *Model) View() tea.View {
 	bodyH := max(h-1, 2)
 	var lines []string
 	var caret *tea.Cursor
+	var inlineResume string
 	switch {
 	case w >= sidebarFrom:
 		sw := m.sideWidth()
 		side, sc := m.sideView(sw, bodyH)
-		pane, c := m.paneLines(w-sw-3, bodyH)
+		pane, c, note := m.paneLines(w-sw-3, bodyH)
+		inlineResume = note
 		m.fadeLines(pane, m.reveal())
 		for i := range pane {
 			lines = append(lines, side[i]+m.colors().dim+" │ "+sgrReset+pane[i])
@@ -1456,11 +1500,11 @@ func (m *Model) View() tea.View {
 		// name it counts.
 		lines, caret = m.sideView(min(w, m.sideFit()), bodyH)
 	default:
-		lines, caret = m.paneLines(w, bodyH)
+		lines, caret, inlineResume = m.paneLines(w, bodyH)
 		m.fadeLines(lines, m.reveal())
 	}
 
-	status, col, capturePreview := m.statusLine(w)
+	status, col, capturePreview := m.statusLine(w, inlineResume)
 	if col >= 0 {
 		caret = tea.NewCursor(col, len(lines))
 		caret.Shape = tea.CursorBar

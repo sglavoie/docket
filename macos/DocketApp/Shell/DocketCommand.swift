@@ -93,6 +93,30 @@ enum DocketCommand {
     }
 }
 
+/// The title and destination confirmed by `docket add`.
+struct DocketCaptureReceipt: Decodable {
+    let title: String
+    let destination: String
+
+    static func read(_ output: String, submitted line: String) -> Self {
+        if let receipt = try? JSONDecoder().decode(Self.self, from: Data(output.utf8)) {
+            return receipt
+        }
+        // A binary override can still answer with the ordinary CLI message.
+        let legacy = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "added to "
+        let destination = legacy.lowercased().hasPrefix(prefix) ? String(legacy.dropFirst(prefix.count)) : ""
+        return Self(title: line, destination: destination)
+    }
+
+    var message: String { destination.isEmpty ? "✓ Saved" : "✓ Saved to \(destination)" }
+}
+
+enum DocketCaptureOutcome {
+    case saved(DocketCaptureReceipt)
+    case failed(String)
+}
+
 /// How the Go capture parser reads a draft, before anything is added.
 struct DocketCapturePreview: Decodable {
     let destination: String

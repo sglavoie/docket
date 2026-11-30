@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -242,7 +243,8 @@ func TestCaptureFromOutsideTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	said, err := Capture(tree, st, []string{"Buy milk @fri #home", "", "Polish %tui !", "Stays %nowhere"}, h.now)
-	if err != nil || strings.Join(said, "|") != "added to Inbox|added to Alpha › TUI|added to Inbox" {
+	want := []CaptureReceipt{{"Buy milk", "Inbox"}, {"Polish", "Alpha › TUI"}, {"Stays %nowhere", "Inbox"}}
+	if err != nil || !slices.Equal(said, want) {
 		t.Fatalf("said %q, err %v", said, err)
 	}
 	// The open window sees the rows at its next key.
@@ -298,7 +300,7 @@ func TestCapturePreviewUsesTheSameRoutingAndDatesAsAdd(t *testing.T) {
 		t.Fatalf("preview added a row: %v", got)
 	}
 	said, err := Capture(tree, h.st, []string{line}, h.now)
-	if err != nil || strings.Join(said, "") != "added to "+want.Destination {
+	if err != nil || !slices.Equal(said, []CaptureReceipt{{"Send installer %zzzz", want.Destination}}) {
 		t.Fatalf("capture said %q, err %v", said, err)
 	}
 	got := List(tree, h.st, "@Dec4", h.now)
