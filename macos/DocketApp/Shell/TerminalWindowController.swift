@@ -266,11 +266,11 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
         NSSize(width: cell.width * minimumColumns, height: cell.height * minimumRows)
     }
 
-    /// The cell size changed (zoom, font, display): the window resizes in
-    /// whole cells and never below 80×24 of them.
+    /// The cell size changed (zoom, font, display): the window never goes below
+    /// 80×24 cells. It resizes freely rather than in whole cells, so a zoomed or
+    /// tiled window fills its space; the terminal pads the part-cell left over.
     func cellSizeChanged() {
         guard let cell = surfaceView?.cellSize, cell.width > 0, cell.height > 0 else { return }
-        window.contentResizeIncrements = cell
         window.contentMinSize = Self.minimumContentSize(cell: cell)
     }
 

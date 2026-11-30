@@ -685,14 +685,14 @@ final class TerminalWindowControllerTests: XCTestCase {
         XCTAssertEqual(hides, 1)
     }
 
-    /// The window resizes in whole cells and never below 80×24 of them, and
-    /// follows the cell size when the font zooms.
-    func testTheWindowSizesInCellsWithAnEightyByTwentyFourFloor() throws {
+    /// The window resizes freely, so zoomed it fills the screen, but never below
+    /// 80×24 cells, a floor that follows the cell size when the font zooms.
+    func testTheWindowHasAnEightyByTwentyFourFloor() throws {
         try start()
         let surfaceView = try XCTUnwrap(controller.surfaceView)
         let cell = surfaceView.cellSize
         XCTAssertGreaterThan(cell.width, 0)
-        XCTAssertEqual(controller.window.contentResizeIncrements, cell)
+        XCTAssertEqual(controller.window.contentResizeIncrements, NSSize(width: 1, height: 1))
         XCTAssertEqual(controller.window.contentMinSize, NSSize(width: cell.width * 80, height: cell.height * 24))
         // Summoned onto the Space in use, and still able to go full screen.
         XCTAssertTrue(controller.window.collectionBehavior.contains(.moveToActiveSpace))
@@ -701,12 +701,8 @@ final class TerminalWindowControllerTests: XCTestCase {
 
         let action = "increase_font_size:4"
         XCTAssertTrue(ghostty_surface_binding_action(surfaceView.surface, action, UInt(action.utf8.count)))
-        try wait("the cell size to grow") { controller.window.contentResizeIncrements.width > cell.width }
+        try wait("the cell size to grow") { controller.window.contentMinSize.width > cell.width * 80 }
         let bigger = surfaceView.cellSize
-        // A zoomed cell can be a fractional point (45 pixels at 2x), and AppKit
-        // keeps resize increments in whole points.
-        XCTAssertEqual(controller.window.contentResizeIncrements.width, bigger.width, accuracy: 1)
-        XCTAssertEqual(controller.window.contentResizeIncrements.height, bigger.height, accuracy: 1)
         XCTAssertEqual(controller.window.contentMinSize, TerminalWindowController.minimumContentSize(cell: bigger))
     }
 
