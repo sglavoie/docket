@@ -78,11 +78,9 @@ func TestAFilterReadsItselfBack(t *testing.T) {
 	if got := h.status(); !strings.Contains(got, "in context · no row under it: open or doing") {
 		t.Fatalf("status = %q", got)
 	}
-	// A tag being typed still names the tags there are.
+	// An unfinished tag lists matching names above the prompt.
 	h.press("esc", "/", `"#b"`)
-	if got := h.status(); !strings.Contains(got, "#bug 3") {
-		t.Fatalf("status = %q", got)
-	}
+	h.wantList([]string{"bug  3"}, "")
 }
 
 func TestAChangedFilterSaysWhenAndReadsNewestFirst(t *testing.T) {

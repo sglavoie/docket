@@ -145,10 +145,8 @@ func TestSelectionActsOnEveryRowAndStampsSigils(t *testing.T) {
 	}
 
 	h.press("#")
-	// The bare sigil already offers the most used tag.
-	if h.bottom() != "Stamp › #bug   2 rows · -#tag and -@ remove" || !strings.Contains(h.above(), "bug   3") || !strings.Contains(h.above(), "docs  1") {
-		t.Fatalf("prompt = %q\n%s", h.bottom(), h.above())
-	}
+	h.wantList([]string{"bug   3", "docs  1"}, "")
+	h.wantStatus("Stamp › #   2 rows · -#tag and -@ remove")
 	h.press(`"urgent @tom $w"`, "enter", "-", `"#bug -@ -#docs"`, "enter", "!")
 	h.want(
 		"  ▾ Beta",
@@ -429,12 +427,10 @@ func TestClosingTheNextActionKeepsItUntilTheQueryIsRead(t *testing.T) {
 func TestNextIsOfferedOnTheFilterLineOnly(t *testing.T) {
 	h := projectsWithNext(t)
 	h.press("/", `"$ne"`)
-	if !strings.Contains(h.bottom(), "$next") {
-		t.Fatalf("filter = %q", h.bottom())
-	}
+	h.wantList([]string{"next"}, "")
 	h.press("esc", "o", `"$ne"`)
-	if strings.Contains(strings.Join(h.lines(), "\n"), "$next") {
-		t.Fatalf("a row offers $next")
+	if names, _, _ := h.m.valueList(h.m.edit, surfaceRow); len(names) != 0 {
+		t.Fatalf("row offers %v", names)
 	}
 }
 

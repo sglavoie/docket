@@ -889,9 +889,7 @@ func TestMoveHereGathersTheSelection(t *testing.T) {
 			"  ○ A4",
 		)
 		h.press("m")
-		if got := h.status(); got != "Move to ›    here · Inbox · Beta · Alpha" {
-			t.Fatalf("picker line = %q", got)
-		}
+		h.wantList([]string{"here", "Inbox", "Beta", "Alpha"}, "here")
 		steps := len(h.m.undo)
 		h.press("enter")
 		if h.m.msg != "moved here" || len(h.m.undo) != steps+1 {
@@ -968,38 +966,29 @@ func TestMoveHereGathersTheSelection(t *testing.T) {
 
 	t.Run("not offered on or under the selection", func(t *testing.T) {
 		h := outlineToGather(t)
+		items := []string{"Inbox", "Beta", "Alpha"}
 		h.press("f", `"alpha"`, "enter", "j", "v", "m")
-		if got := h.status(); got != "Move to ›    Inbox · Beta · Alpha" {
-			t.Fatalf("under the selection: %q", got)
-		}
+		h.wantList(items, "Inbox")
 		h.press("esc", "k", "m")
-		if got := h.status(); got != "Move to ›    Inbox · Beta · Alpha" {
-			t.Fatalf("on the selection: %q", got)
-		}
+		h.wantList(items, "Inbox")
 	})
 
 	t.Run("not offered in a filter or a list, nor without a selection", func(t *testing.T) {
 		h := outlineToGather(t)
+		items := []string{"Inbox", "Beta", "Alpha"}
 		h.press("f", `"alpha"`, "enter", "m")
-		if got := h.status(); got != "Move to ›    Inbox · Beta · Alpha" {
-			t.Fatalf("no selection: %q", got)
-		}
+		h.wantList(items, "Inbox")
 		h.press("esc", "/", `"A"`, "enter", "j", "v", "m")
-		if got := h.status(); got != "Move to ›    Inbox · Beta · Alpha" {
-			t.Fatalf("filter: %q", got)
-		}
+		h.wantList(items, "Inbox")
 		h.press("esc", "esc", "esc", "t", "j", "t", "f", `"today"`, "enter", "v", "m")
-		if got := h.status(); got != "Move to ›    Inbox · Beta · Alpha" {
-			t.Fatalf("list: %q", got)
-		}
+		h.wantList(items, "Inbox")
 	})
 
 	t.Run("typing a name still moves to it", func(t *testing.T) {
 		h := outlineToGather(t)
 		h.press("f", `"alpha"`, "enter", "v", "j", "m", `"beta"`)
-		if got := h.status(); got != "Move to › beta   Beta" {
-			t.Fatalf("picker line = %q", got)
-		}
+		h.wantList([]string{"Beta"}, "Beta")
+		h.wantStatus("Move to › beta")
 		h.press("enter")
 		if h.m.msg != "moved to Beta" {
 			t.Fatalf("msg = %q", h.m.msg)

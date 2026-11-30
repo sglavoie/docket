@@ -117,9 +117,8 @@ func TestAFilterCanBeSavedAndReopened(t *testing.T) {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
 	h.press("esc", "x", "F", `"/op"`)
-	if h.bottom() != "Filters › /op   /open bugs" {
-		t.Fatalf("picker = %q", h.bottom())
-	}
+	h.wantList([]string{"/open bugs"}, "/open bugs")
+	h.wantStatus("Filters › /op")
 	h.press("enter")
 	if h.header() != "Projects  · 2 to do  / #bug -$done  (flat)" {
 		t.Fatalf("header = %q", h.header())

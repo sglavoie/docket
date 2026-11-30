@@ -723,9 +723,10 @@ next key: where a captured line went, the word a stamp cannot read, that a
 picker matches nothing. One saying that something was not written is in the
 alert colour, as on the status line.
 
-The pickers list their matches as you type, best first. `Down` and `Up`
-walk them, and `Enter` takes the selected match. A name matches by its start,
-the start of a word, anywhere inside, or its letters in order. `Esc` leaves a
+The pickers list their matches one per line above the prompt as you type,
+best first. `Down` and `Up` walk them, and `Enter` takes the highlighted
+match. The list scrolls to keep it in view. A name matches by its start, the
+start of a word, anywhere inside, or its letters in order. `Esc` leaves a
 picker without acting.
 
 **Recall.** On the filter, stamp and command lines `Up` brings back the
@@ -744,9 +745,7 @@ nothing: there the arrows walk the matches.
 
 A row can point at one other row. `L` asks for it by name, as `f` does but
 without the lists and the Inbox, and sets it on the
-cursor's row, a count of rows or the selection as one undo step. Matches
-appear one per line above the prompt, with the selected match highlighted.
-The list scrolls to keep the selection in view. After linking, the row
+cursor's row, a count of rows or the selection as one undo step. After linking, the row
 shows `→` and the text of the row it points at, as that row reads now,
 or `→ gone` once that row is deleted. `gl` follows the link: it is a jump,
 so `Ctrl+O` comes back. On a row that has a link, a blank query offers
@@ -913,14 +912,14 @@ completion cue choose from its open tasks.
   completes, so a `Tab` pressed once too often never changes what the pane
   shows: while the line ends in a sigil that has values to take (`$`,
   `$d`, `#ho`, `@to`, `$next|w`), `Tab` completes it:
-  it writes the first value the suggestion offers, again the next, and past
+  it writes the first value in the list, again the next, and past
   the last the sigil as typed; `Shift+Tab` walks back. A sigil only one
-  value finishes is finished at once, and then `Tab` does nothing. While the walk lasts, every value is listed one above another over
-  the rows, under the letters it completes or at the pane's left edge when
-  those stand under the sidebar, with the one written reversed;
-  a list longer than ten, or than the pane, scrolls to keep it in view, and
-  `Down`, `Ctrl+N`, `Up` and `Ctrl+P` walk the list as `Tab` and
-  `Shift+Tab` do. Any other key ends the walk and closes the list. The status line says `Tab completes`
+  value finishes is finished at once. The list appears as you type, under
+  the letters it completes or at the pane's left edge when those stand
+  under the sidebar. The value written from the list is reversed. A list
+  longer than ten, or than the pane, scrolls to keep it in view. Once `Tab`
+  or `Shift+Tab` begins a walk, `Down`, `Ctrl+N`, `Up` and `Ctrl+P` walk it
+  too. Typing again ends the walk and updates the list. The status line says `Tab completes`
   while `Tab` has something to complete, and `Ctrl+T switches` otherwise. A match is drawn with what was found in it:
   each word of its text that a looked-for word or phrase touches, and each
   tag the query names, in the accent colour and underlined. A term that
@@ -987,10 +986,9 @@ completion cue choose from its open tasks.
   word of its kind reads as (`cannot read @firday: a day reads as @fri,
   @+3d, @dec4 or @2026-12-04`); nothing is applied and the line stays open
   to be put right.
-- `:` runs a command. The line names the commands it could become, dimmed:
-  all of them by name alone while it is blank, so more fit and are scanned
-  sooner, those that start as typed with what each takes after that, and
-  the one that is left with what it does, as `sort [keys]: order siblings
+- `:` runs a command. A scrollable list above the prompt shows the commands
+  and what each takes, narrowed by the name as it is typed. The status line
+  describes the command when one is written or matches the name, as `order siblings
   once: @ deadline, ! flag, $ state, ~ changed, ~~ edited, #tag value, else
   text`; a line that starts none
   says `no such command`. A name is read in any case, so `:Q` is `:q` when
@@ -999,9 +997,8 @@ Shift or Caps Lock was held. `Enter` on a name that only one command starts, as
   the line holds no more than a name, `Tab` writes the first command it
   could become and `Tab` again the next, each with the space or slash that
   what it takes is typed after, and past the last the line as it was typed;
-  `Shift+Tab` walks back. The commands are listed one above another over the
-  rows, as a filter value is, with the one written reversed, and the status
-  line says what it does. A name only one command starts is finished at once. `Down`, `Ctrl+N` and
+  `Shift+Tab` walks back. The command written in the prompt is reversed in
+  the list. A name only one command starts is finished at once. `Down`, `Ctrl+N` and
   `Ctrl+J` are aliases of `Tab`, and `Up`, `Ctrl+P` and `Ctrl+K` of
   `Shift+Tab`; once the name is finished the same keys do what they do on
   any line. `q` quits; `help` opens help; `tutor` adds a fresh
@@ -1979,48 +1976,27 @@ so the day `Enter` keeps is seen first; while the date words are listed
 over the rows, the list names them instead. The filter reads its days
 back in words already, so it says nothing more. A
 `~colour` is drawn in the colour it names instead, so it is seen before
-it is kept. At the end of
-the line a sigil being typed is completed in dim text: a `#tag` or a
-`##context` already in use, most used first; a `$state`; a date word; a colour name. The right arrow takes the
-suggestion and types nothing otherwise. The capture line also names where
+it is kept. At the end of the line, `Right` extends a sigil with the first
+matching value in its completion list. The capture line also names where
 the row will land. The row being typed shows the glyph of what its line
 makes it so far: `○` under a heading, `·` once its text ends in a colon,
 `◔` when `$w` is typed, so what `Enter` keeps is seen first.
 
-While a `#tag` is typed at the end of a row, the capture, stamp or filter
-line, the status line names every tag in use that it could become, most
-used first, each with how many rows carry it: `#home 42 · #house 3`. A tag
-with values counts as its name. `#` alone lists them all, so the tags there
-are can be read without a list of their own (rule 6); one that starts no
-tag in use says `a new tag`. A `##context` names the contexts in use the
-same way, `##phone 4 · ##town 2`, and one that starts none says `a new
-context`; on the filter `Tab` walks them as it walks tags. On the prompts the list follows the count of
-matches or rows, in place of the hint about keys. On the filter a word
-that names the one tag or context it could become lists nothing: the rows
-carrying it, beside the count of matches, would read as a contradiction
-(`1 match · #work 254`), so the line is read back in words instead. A `~colour` typed there,
-except on the filter, lists the colour names it could become in the same
-place, each drawn in itself, as `~teal`; a `~#` asks for a hex value.
-Where the values are listed over the rows, as below, that list is the one
-that names them and the status line does not repeat it: the row keeps its
-hint about keys and a prompt its hint after the count. A word with nothing
-listed, as one typed in full on the stamp line or one that starts no tag,
-is still named on the line.
-
-Every sigil with values to take lists them one above another as the filter
-lists its values, from the moment its mark ends the line on a row, in the
-pane or a sidebar entry, or on the capture or stamp line: under the word on
-a row, or over it when there is more room above, and above the line on a
-prompt, keeping to the pane so it never covers the sidebar's names.
-`#` lists the tags in use, each in its colour, `##` the contexts, each
-with how many rows carry it, dim and right-aligned beside its name, and a
-tag with values one line for each value; `$` the states, `@` and `@@` the
-date words, and `~` the colour names, each drawn in itself. On the stamp line `-#` and `-##` list what could be taken
+Each sigil with values to take lists them one per line as soon as its mark
+ends the typed line. The list opens above a prompt, or beside a row being
+edited, below the word when there is room. `#` lists the tags in use in
+their colours, and `##` the contexts, most used first. Each name or tag
+value shows how many rows carry it. `$` lists the states, `@` and `@@` the
+date words, and `~` the colour names, each drawn in itself. A `~#` asks for
+a hex value. The status line marks a new tag or context and gives the use
+count for a finished tag or context on a row, stamp or capture line. On a
+filter it reads the finished query back in words. On the stamp line `-#`
+and `-##` list what could be taken
 off; a removal that takes no value lists nothing. `Tab`, `Down` and `Ctrl+N` write the next value, `Shift+Tab`,
 `Up` and `Ctrl+P` the one before, and past either end the word is as it was
-typed; the one written is reversed. While the list is shown those keys walk
-it, so `Tab` does not indent and `Down` does not go on into the next row;
-any other key ends the walk and keeps what is written. A value typed in
+typed. The one written is reversed. On a row, capture or stamp line, those
+keys walk the list as soon as it appears. On a filter, `Tab` or `Shift+Tab`
+begins the walk. Other keys end the walk and keep what is written. A value typed in
 full, or a hex value, lists nothing.
 
 **Default state.** A row whose line names no state is a note when it is

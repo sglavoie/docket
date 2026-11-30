@@ -18,7 +18,7 @@ Welcome
 		Press o, type a task and Enter: a fresh row opens below it, so rows are typed one after another. Esc on the empty one ends.
 		Press o and type two words; Left then Enter splits the line, and Backspace at its start joins the pieces with a space.
 		Press o, type a word, then Tab to indent it under this row and Shift+Tab to bring it back; Esc keeps it.
-		Press A and type \#pr at the end: a tag already in use is suggested in dim text, and Right accepts it. Esc, then u restores the row.
+		Press A and type \#pr at the end. Matching tags appear in a list. Right accepts the first match. Esc, then u restores the row.
 		Press A here, then Up and Down to type on into the rows above and below; Esc keeps every change.
 		Press A, then Home or Ctrl+A for the start and End or Ctrl+E for the end; Ctrl+U cuts before the caret. Esc, then u restores it.
 		Press A, then Alt+Left and Alt+Right to move by word and Alt+Backspace to delete one; Esc, then u restores it.

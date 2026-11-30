@@ -23,8 +23,8 @@ func TestCtrlOGoesBackAlongTheTrailOfJumps(t *testing.T) {
 		beta, betaSide := h.rows(), h.m.sel
 		// The picker repeats no key: back is Ctrl+O alone (rule 3).
 		h.press("f")
-		if strings.Contains(h.status(), "back ") {
-			t.Fatalf("the picker offers back: %q", h.status())
+		if strings.Contains(h.above(), " back ") {
+			t.Fatalf("the picker offers back:\n%s", h.above())
 		}
 		h.press("esc", "ctrl+o")
 		if h.header() != "Alpha  · 2 to do" || h.rows() != alpha || !h.m.sel.same(alphaSide) {
@@ -414,7 +414,8 @@ func TestFilterReadsAnyTagAnyStateAndMixedAlternatives(t *testing.T) {
 				if !h.m.at.flat {
 					h.press("ctrl+t")
 				}
-				h.press(`"` + tc.query + `"`)
+				// The trailing space closes completions while the filter stays live.
+				h.press(`"` + tc.query + ` "`)
 				h.want(tc.rows...)
 				h.press("esc")
 			})

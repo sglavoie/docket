@@ -362,18 +362,13 @@ var commandUses = []struct{ use, does string }{
 	{"backup [folder|off]", "copy the database to a folder now, or stop the hourly copies"},
 }
 
-// commandOffers names the commands the line being typed could become, so
-// they are read off the line and not remembered: all of them on a blank
-// line, fewer with each letter, and the last one left with what it does.
-func commandOffers(line string) string {
-	uses, does := commandMatches(line)
-	if strings.TrimLeft(line, " ") == "" {
-		// Seventeen commands are scanned by name; what each takes is said
-		// once a letter has narrowed them.
-		for i, use := range uses {
-			uses[i], _, _ = strings.Cut(use, " ")
-		}
+// commandHint describes the command on the line or the keys that walk the list.
+func commandHint(a *prompt, listed bool) string {
+	if len(a.menu) > 0 && a.choice > 0 {
+		return commandDoes(a.menu[a.choice-1])
 	}
+	line := string(a.ed.buf)
+	uses, does := commandMatches(line)
 	switch len(uses) {
 	case 0:
 		if hint, ok := strayCommands[strings.ToLower(strings.TrimSpace(line))]; ok {
@@ -381,9 +376,13 @@ func commandOffers(line string) string {
 		}
 		return "no such command"
 	case 1:
+		if listed {
+			return does
+		}
 		return uses[0] + ": " + does
+	default:
+		return "Tab next · Shift+Tab back"
 	}
-	return strings.Join(uses, " · ")
 }
 
 // commandMatches are the commands, as written, that the line could become,
@@ -426,111 +425,38 @@ func commandName(s string) string {
 	return strings.ToLower(s)
 }
 
-// tagWord is the tag being typed at the end of a line, without its #, or
-// false when the last word is no tag. A ## word is a context: ctx says so,
-// and the word is given without its ##.
-func tagWord(e *editor, surface string) (w string, ctx, ok bool) {
-	if e.caret != len(e.buf) || len(e.buf) == 0 {
-		return "", false, false
-	}
-	line := string(e.buf)
-	w = line[strings.LastIndexAny(line, " \t")+1:]
-	if surface == askStamp || surface == askFilter {
-		w = strings.TrimPrefix(w, "-")
-	}
-	if surface == askFilter && w != "" && strings.ContainsRune("^_<>", rune(w[0])) {
-		w = w[1:]
-	}
-	if !strings.HasPrefix(w, "#") {
-		return "", false, false
-	}
-	if surface == askFilter {
-		if i := strings.LastIndexByte(w, '|'); i >= 0 {
-			// A side without its own sigil takes the first side's.
-			sig := "#"
-			if strings.HasPrefix(w, "##") {
-				sig = "##"
-			}
-			side := w[i+1:]
-			switch {
-			case strings.HasPrefix(side, "#"):
-				w = side
-			case strings.ContainsAny(side[:min(len(side), 1)], sigilStarts):
-				return "", false, false
-			default:
-				w = sig + side
-			}
-		}
-	}
-	w, ctx = strings.CutPrefix(w, "##")
-	if !ctx {
-		w = w[1:]
-	}
-	w = strings.ToLower(w)
-	if strings.ContainsAny(w, "=<>") || ctx && strings.HasPrefix(w, "#") {
-		return "", false, false
-	}
-	return w, ctx, true
-}
-
-// tagOffers names the tags in use that the tag being typed could become,
-// most used first, each with how many rows carry it, so the line shows
-// what tags there are without a list of its own. A ##context names the
-// contexts in use the same way. On the filter a word that names the one
-// tag or context it could become offers nothing more: the count of rows
-// carrying it would stand beside the count of matches and read as one
-// contradicting the other, so the line is read back in words instead.
-func (m *Model) tagOffers(e *editor, surface string) string {
-	if colors := m.colorOffers(e, surface); colors != "" {
-		return colors
-	}
+// sigilHint reports what a sigil reads as when it has no completion list.
+func (m *Model) sigilHint(e *editor, surface string) string {
 	if day := m.dateOffer(e, surface); day != "" {
 		return day
 	}
-	typed, ctx, ok := tagWord(e, surface)
-	if !ok {
-		return ""
-	}
-	if ctx {
-		var parts []string
-		for _, name := range m.contexts {
-			if strings.HasPrefix(name, typed) {
-				parts = append(parts, fmt.Sprintf("##%s %d", name, m.contextUse[name]))
-			}
-		}
-		if len(parts) == 0 {
-			return "a new context"
-		}
-		if surface == askFilter && len(parts) == 1 && slices.Contains(m.contexts, typed) {
+	mark, from, names := m.sigilValues(e, surface)
+	switch mark {
+	case "#", "##":
+		typed := strings.ToLower(string(e.buf[from:]))
+		if strings.ContainsAny(typed, "=<>#") {
 			return ""
 		}
-		return strings.Join(parts, " · ")
-	}
-	// A tag with values is one name: #est counts every #est=….
-	use := map[string]int{}
-	var names []string
-	for _, tag := range m.tags {
-		name := sigil.TagName(tag)
-		if !strings.HasPrefix(name, typed) {
-			continue
+		kind, count := "tag", m.tagCount(typed)
+		if mark == "##" {
+			kind, count = "context", m.contextUse[typed]
 		}
-		if _, seen := use[name]; !seen {
-			names = append(names, name)
+		if count == 0 {
+			return "a new " + kind
 		}
-		use[name] += m.tagUse[tag]
+		if surface != askFilter {
+			return fmt.Sprintf("%s%s %d", mark, typed, count)
+		}
+	case "~":
+		if surface == askFilter || len(names) > 0 {
+			return ""
+		}
+		if from < len(e.buf) && e.buf[from] == '#' {
+			return "a hex colour, as ~#3fa7c4"
+		}
+		return colourForm
 	}
-	if surface == askFilter && len(names) == 1 && names[0] == typed {
-		return ""
-	}
-	slices.SortStableFunc(names, func(a, b string) int { return use[b] - use[a] })
-	var parts []string
-	for _, name := range names {
-		parts = append(parts, fmt.Sprintf("#%s %d", name, use[name]))
-	}
-	if len(parts) == 0 {
-		return "a new tag"
-	}
-	return strings.Join(parts, " · ")
+	return ""
 }
 
 // starters are the filters a new outline is given, so the views worth
@@ -813,32 +739,3 @@ func dayName(day string, today time.Time) string {
 
 // colourForm says what a colour reads as.
 const colourForm = "a colour is a name, as ~teal or ~orange, or a hex value, as ~#3fa7c4"
-
-// colorOffers names, while a ~colour is typed at the end of a row, the
-// capture or the stamp line, every colour it could become, each drawn in
-// itself, so the names there are can be read off the line. On the filter ~
-// is a time, and it says nothing.
-func (m *Model) colorOffers(e *editor, surface string) string {
-	if surface == askFilter || e.caret != len(e.buf) || len(e.buf) == 0 {
-		return ""
-	}
-	line := string(e.buf)
-	typed, ok := strings.CutPrefix(line[strings.LastIndexAny(line, " \t")+1:], "~")
-	if !ok {
-		return ""
-	}
-	typed = strings.ToLower(typed)
-	if strings.HasPrefix(typed, "#") {
-		return "a hex colour, as ~#3fa7c4"
-	}
-	var parts []string
-	for _, name := range sigil.ColorNames {
-		if strings.HasPrefix(name, typed) {
-			parts = append(parts, m.colorOf(name)+"~"+name+sgrReset+m.colors().dim)
-		}
-	}
-	if len(parts) == 0 {
-		return colourForm
-	}
-	return strings.Join(parts, " · ")
-}

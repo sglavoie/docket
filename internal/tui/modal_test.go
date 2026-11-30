@@ -399,9 +399,7 @@ func places(t *testing.T) *harness {
 func TestGoToReachesAnyRow(t *testing.T) {
 	h := places(t)
 	h.press("f", `"milk"`)
-	if !strings.Contains(h.bottom(), "Buy milk (Alpha › Heading)") || !strings.Contains(h.bottom(), "Sell milk") {
-		t.Fatalf("offers = %q", h.bottom())
-	}
+	h.wantList([]string{"Buy milk (Alpha › Heading)", "Sell milk (Alpha › Heading)"}, "Buy milk (Alpha › Heading)")
 	h.press("enter")
 	h.want("▌ ○ Buy milk", "  ○ Sell milk")
 	if h.header() != "Alpha › Heading  · 2 to do" || h.m.sel.kind != kindProject {
@@ -417,9 +415,7 @@ func TestGoToReachesAnyRow(t *testing.T) {
 	}
 	// Places come before rows that match as well, and Down walks on.
 	h.press("f", `"b"`)
-	if !strings.Contains(h.bottom(), "Beta · Buy milk") {
-		t.Fatalf("offers = %q", h.bottom())
-	}
+	h.wantList([]string{"Beta", "Buy milk (Alpha › Heading)", "Buy bread (Beta)", "Inbox"}, "Beta")
 	h.press("down", "down", "enter")
 	h.want("▌ ○ Buy bread")
 	if h.header() != "Beta  · 1 to do" {

@@ -61,7 +61,7 @@ func TestTheRightArrowCompletesASigil(t *testing.T) {
 	h.want(
 		"  ▾ Beta",
 		"    ○ Fix cache #bug",
-		"▌   ○ Tidy #bug",
+		"▌   ○ Tidy #",
 		"  ▾ Alpha   bug   3",
 		"    ○ Fix l docs  1 ug",
 		"    ○ Write docs @fri #docs",
@@ -107,9 +107,10 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 	if !strings.Contains(raw, darkPalette.accent+"#docs"+sgrReset) || !strings.Contains(raw, darkPalette.warn+"oops"+sgrReset) {
 		t.Fatalf("stamp line is not coloured:\n%q", raw)
 	}
-	if !strings.HasPrefix(h.bottom(), "Stamp › #docs oops -#bug ") {
+	if !strings.HasPrefix(h.bottom(), "Stamp › #docs oops -#b ") {
 		t.Fatalf("stamp line = %q", h.bottom())
 	}
+	h.wantList([]string{"bug  3"}, "")
 	h.press("esc")
 
 	// Filter: completing a term narrows the pane at once.
@@ -149,10 +150,10 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 	}
 	h.press("esc")
 
-	// The values walked are listed above the line, the one written reversed;
-	// while listed the arrows walk them too, and any other key closes it.
+	// The values appear above the line while typing. Tab starts the walk,
+	// reversing the written value, and the arrows continue it.
 	h.press("/", `"$d"`)
-	h.wantList(nil, "")
+	h.wantList([]string{"doing", "done"}, "")
 	h.press("tab")
 	h.wantList([]string{"doing", "done"}, "doing")
 	h.press("down")
@@ -165,7 +166,14 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 	h.press("up")
 	h.wantList([]string{"doing", "done"}, "done")
 	h.press("backspace")
-	h.wantList(nil, "")
+	h.wantList([]string{"done"}, "")
+	h.press("esc")
+	h.press("/", `"$d"`, "tab").pasteText(" @to")
+	h.wantList([]string{"today", "tomorrow"}, "")
+	h.press("tab")
+	if h.m.at.query != "$doing @today" {
+		t.Fatalf("completion after paste = %q", h.m.at.query)
+	}
 	h.press("esc")
 	h.press("/", `"$next|w"`, "tab") // one value lists nothing
 	h.wantList(nil, "")
@@ -532,11 +540,13 @@ func TestALongListScrollsToWhatIsWritten(t *testing.T) {
 	// A short pane shows as many as fit below its header.
 	h := start(t)
 	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 6})
-	h.press("/", `"$"`, "tab")
-	values := h.m.ask.menu
+	h.press("/", `"$"`)
+	values, _, _ := h.m.valueList(&h.m.ask.ed, askFilter)
 	if len(values) < 6 {
 		t.Fatalf("only %d values", len(values))
 	}
+	h.wantList(values[:4], "")
+	h.press("tab")
 	h.wantList(values[:4], values[0])
 	h.press("tab", "tab", "tab", "tab")
 	h.wantList(values[1:5], values[4])

@@ -100,6 +100,7 @@ func (m *Model) paste(content string) {
 			e.rest()
 		}
 	case m.ask != nil:
+		m.ask.choice, m.ask.menu, m.ask.recalled = 0, nil, 0
 		m.ask.ed.insert(oneLine())
 		if m.ask.kind == askFilter {
 			m.at.query = strings.TrimSpace(string(m.ask.ed.buf))

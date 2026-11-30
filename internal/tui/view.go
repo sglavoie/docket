@@ -773,21 +773,16 @@ func days(ms int64) string {
 
 // statusLine is the bottom row, the prompt's caret column, and any capture
 // preview that needs the row above it.
-func (m *Model) statusLine(w int, inlineResume string, offers []entry) (string, int, string) {
+func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int, string) {
 	if a := m.ask; a != nil {
 		label := askLabels[a.kind]
 		lw := ansi.StringWidth(label)
 		text, col := a.ed.window(max(w-lw, 1), m.styler(a.kind))
-		text += m.ghost(text, m.suggest(&a.ed, a.kind), w-lw)
 		line := m.colors().accent + label + sgrReset + text
 		room := w - lw - ansi.StringWidth(text) - 3
-		// The tags there are, while one is typed.
-		tags := ""
-		if a.kind == askCapture || a.kind == askFilter || a.kind == askStamp {
-			tags = m.tagOffers(&a.ed, a.kind)
-		}
-		if names, _, _ := m.valueList(&a.ed, a.kind); len(names) > 0 {
-			tags = "" // the list over the rows names them, with their counts
+		hint := ""
+		if !listed && (a.kind == askCapture || a.kind == askFilter || a.kind == askStamp) {
+			hint = m.sigilHint(&a.ed, a.kind)
 		}
 		if a.kind == askCapture && len(a.ed.buf) > 0 && m.msg == "" {
 			to, _, unmatched := m.route(string(a.ed.buf))
@@ -800,13 +795,13 @@ func (m *Model) statusLine(w int, inlineResume string, offers []entry) (string, 
 				picked = " · picked for Today"
 			}
 			if preview := "files in " + note + picked; ansi.StringWidth(preview) <= room {
-				if tags != "" {
-					preview += " · " + tags
+				if hint != "" {
+					preview += " · " + hint
 				}
 				return line + "   " + m.colors().dim + ansi.Truncate(preview, room, "…") + sgrReset, lw + col, ""
 			}
-			if tags != "" && room > 3 {
-				line += "   " + m.colors().dim + ansi.Truncate(tags, room, "…") + sgrReset
+			if hint != "" && room > 3 {
+				line += "   " + m.colors().dim + ansi.Truncate(hint, room, "…") + sgrReset
 			}
 			above := "→ " + note
 			if paneW, _ := m.paneSize(); ansi.StringWidth(above+picked) <= paneW-2 {
@@ -834,23 +829,20 @@ func (m *Model) statusLine(w int, inlineResume string, offers []entry) (string, 
 			}
 			// The line read back in words, so its marks need not be remembered.
 			found := matchCount(len(m.at.matched))
-			// Tab completes a sigil that has values to take, so the hint
-			// names it only while there is one; Ctrl+T switches the shape.
-			completes := a.choice > 0 || m.suggest(&a.ed, a.kind) != ""
 			note := found + " · " + shape + " · Ctrl+T switches"
-			if completes {
+			switch {
+			case listed:
 				note = found + " · " + shape + " · Tab completes"
-			}
-			if strings.TrimSpace(string(a.ed.buf)) == "" {
+			case strings.TrimSpace(string(a.ed.buf)) == "":
 				// A blank line hides nothing, so it counts nothing and names
 				// what it reads instead.
 				note = shape + " · Ctrl+T switches · words, #tag, $state, @date, ! · - excludes"
-			} else if tags != "" {
-				note = found + " · " + tags
-			} else if reads := readBack(string(a.ed.buf), m.today()); reads != "" && completes {
-				note = found + " · " + shape + " · Tab completes · " + reads
-			} else if reads != "" {
-				note = found + " · " + shape + " · " + reads
+			case hint != "":
+				note = found + " · " + hint
+			default:
+				if reads := readBack(string(a.ed.buf), m.today()); reads != "" {
+					note = found + " · " + shape + " · " + reads
+				}
 			}
 			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
 		case a.kind == askStamp:
@@ -858,49 +850,17 @@ func (m *Model) statusLine(w int, inlineResume string, offers []entry) (string, 
 			if len(a.rows) != 1 {
 				note += "s"
 			}
-			hint := " · -#tag and -@ remove"
-			if tags != "" {
-				hint = " · " + tags
+			if hint == "" {
+				hint = "-#tag and -@ remove"
 			}
-			line += "   " + m.colors().dim + ansi.Truncate(note+hint, room, "…") + sgrReset
+			line += "   " + m.colors().dim + ansi.Truncate(note+" · "+hint, room, "…") + sgrReset
 		case a.kind == askResume || a.kind == askCheck:
 			note := "Enter keeps it · a blank line takes it off · Esc leaves it"
 			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
-		case a.kind == askCommand && len(a.menu) > 0:
-			// The commands are listed above; what the one written does is
-			// said here, as the last one left would be.
-			note := "Tab next · Shift+Tab back"
-			if a.choice > 0 {
-				use := a.menu[min(a.choice, len(a.menu))-1]
-				note = use + ": " + commandDoes(use)
-			}
-			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
 		case a.kind == askCommand:
-			line += "   " + m.colors().dim + ansi.Truncate(commandOffers(string(a.ed.buf)), room, "…") + sgrReset
-		case a.kind == askLink && len(offers) > 0:
-			// The matches are listed above the prompt.
-		case picker(a.kind):
-			// The first name is the one Enter takes.
-			offer := m.colors().dim + "nothing matches" + sgrReset
-			from := max(0, min(a.choice, len(offers)-1))
-			for i, e := range offers[from:] {
-				// A row says where it lives, since its text alone may not.
-				where := ""
-				if e.hint != "" {
-					where = " (" + e.hint + ")"
-				}
-				if i == 0 && from > 0 {
-					offer = m.colors().dim + "‹ " + sgrReset + sgrBold + e.label + sgrReset + m.colors().dim + where + sgrReset
-				} else if i == 0 {
-					offer = sgrBold + e.label + sgrReset + m.colors().dim + where + sgrReset
-				} else {
-					offer += m.colors().dim + " · " + e.label + where + sgrReset
-				}
-				if ansi.StringWidth(offer) > room {
-					break // the rest would not fit
-				}
-			}
-			line += "   " + ansi.Truncate(offer, room, "…") + sgrReset
+			line += "   " + m.colors().dim + ansi.Truncate(commandHint(a, listed), room, "…") + sgrReset
+		case picker(a.kind) && !listed:
+			line += "   " + m.colors().dim + ansi.Truncate("nothing matches", room, "…") + sgrReset
 		}
 		return line, lw + col, ""
 	}
@@ -941,15 +901,12 @@ func (m *Model) statusLine(w int, inlineResume string, offers []entry) (string, 
 				left = "Esc back to the caret · Enter done"
 			}
 		}
-		if m.suggest(m.edit, surfaceRow) != "" {
+		if m.completionSuffix(m.edit, surfaceRow) != "" {
 			left += " · → completes"
 		}
-		if names, _, _ := m.valueList(m.edit, surfaceRow); len(names) > 0 {
-			// The list under the word names the values, with their counts.
-		} else if tags := m.tagOffers(m.edit, surfaceRow); tags != "" {
-			left = tags
-			if m.suggest(m.edit, surfaceRow) != "" {
-				left += " · → completes"
+		if !listed {
+			if hint := m.sigilHint(m.edit, surfaceRow); hint != "" {
+				left = hint
 			}
 		}
 	case !m.sideFocus && m.ask == nil && m.cursor == 0 && len(m.picked) == 0 && m.sweep == "" && m.pending() == "" && m.bodyRow() != "" && m.tree.Row(m.bodyRow()).Fields[fieldBody] != "":
@@ -1119,8 +1076,6 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	var editing editLayout
 	if edit != nil {
 		editing = edit.wrapped(max(w-prefix(m.cursor), 1), m.styler(surfaceRow))
-		last := len(editing.lines) - 1
-		editing.lines[last] += m.ghost(editing.lines[last], m.suggest(edit, surfaceRow), max(w-prefix(m.cursor), 1))
 		p := editing.pos[edit.caret]
 		edit.top = max(0, min(edit.top, len(editing.lines)-listH))
 		edit.top = max(0, min(edit.top, p.y))
@@ -1462,6 +1417,40 @@ func (m *Model) paneSize() (int, int) {
 	return w, max(h-1, 2)
 }
 
+// promptItems returns the list, the rune it aligns to, and its selection.
+func (m *Model) promptItems(a *prompt) (items []string, from, at int) {
+	line := string(a.ed.buf)
+	switch {
+	case picker(a.kind):
+		offers := m.offers(a, strings.TrimSpace(line))
+		items = make([]string, len(offers))
+		dim := m.colors().dim
+		for i, e := range offers {
+			items[i] = e.label
+			if e.hint != "" {
+				items[i] += dim + " (" + e.hint + ")"
+			}
+		}
+		return items, 0, min(a.choice, len(items)-1)
+	case a.kind == askCommand:
+		if len(a.menu) > 0 {
+			return a.menu, a.menuAt, a.choice - 1
+		}
+		name := strings.TrimLeft(line, " ")
+		if len(name) > len(commandName(name)) {
+			return nil, 0, -1 // the rest of the line is arguments
+		}
+		uses, _ := commandMatches(name)
+		if len(uses) == 1 && strings.EqualFold(commandFill(uses[0]), name) {
+			return nil, 0, -1
+		}
+		return uses, len(line) - len(name), -1
+	default:
+		names, from, mark := m.valueList(&a.ed, a.kind)
+		return m.valueItems(names, mark), from, a.ed.walk - 1
+	}
+}
+
 func (m *Model) View() tea.View {
 	w, h := m.size()
 	if m.help {
@@ -1506,55 +1495,42 @@ func (m *Model) View() tea.View {
 		m.fadeLines(lines, m.reveal())
 	}
 
-	a := m.ask
-	var offers []entry
-	if a != nil && picker(a.kind) {
-		offers = m.offers(a, strings.TrimSpace(string(a.ed.buf)))
+	var items []string
+	var from, at int
+	if m.ask != nil {
+		items, from, at = m.promptItems(m.ask)
+	} else if e := m.edit; e != nil && caret != nil {
+		names, start, mark := m.valueList(e, surfaceRow)
+		items, from, at = m.valueItems(names, mark), start, e.walk-1
 	}
-	status, col, capturePreview := m.statusLine(w, inlineResume, offers)
+	status, col, capturePreview := m.statusLine(w, inlineResume, len(items) > 0)
 	if col >= 0 {
 		caret = tea.NewCursor(col, len(lines))
 		caret.Shape = tea.CursorBar
-	}
-	if a != nil && a.kind == askLink && len(offers) > 0 {
-		items := make([]string, len(offers))
-		dim := m.colors().dim
-		for i, e := range offers {
-			items[i] = e.label
-			if e.hint != "" {
-				items[i] += dim + " (" + e.hint + ")"
-			}
-		}
-		m.listOver(lines, items, min(a.choice, len(items)-1), ansi.StringWidth(askLabels[a.kind]), w)
-	} else if a != nil && len(a.menu) > 0 && col >= 0 {
-		// The list starts under the first letter it completes.
-		from := min(a.menuAt, len(a.ed.buf))
-		m.listOver(lines, a.menu, a.choice-1, col-ansi.StringWidth(string(a.ed.buf[from:])), w)
-	} else if a != nil && col >= 0 {
-		// The values a sigil could become, over the rows above the line.
 		completions := lines
-		if capturePreview != "" {
+		if capturePreview != "" && (len(items) == 0 || len(lines) > 2) {
 			paneW, _ := m.paneSize()
 			item := ansi.Truncate(capturePreview, max(paneW-2, 1), "…")
 			m.listOver(lines, []string{item}, -1, 1, w)
 			completions = lines[:len(lines)-1]
 		}
-		if names, from, at := m.valueList(&a.ed, a.kind); len(names) > 0 {
-			m.listOver(completions, m.valueItems(&a.ed, names), at, col-ansi.StringWidth(string(a.ed.buf[min(from, len(a.ed.buf)):])), w)
+		if len(items) > 0 {
+			ed := &m.ask.ed
+			from = min(max(from, ed.off), ed.caret)
+			m.listOver(completions, items, at, col-ansi.StringWidth(string(ed.buf[from:ed.caret])), w)
 		}
-	} else if e := m.edit; e != nil && caret != nil {
+	} else if len(items) > 0 {
 		// On a row, in the pane or the sidebar, they hang under the word,
 		// or over it when there is more room above.
-		if names, from, at := m.valueList(e, surfaceRow); len(names) > 0 {
-			y := caret.Y
-			below, above := len(lines)-y-1, y-1 // the header stays
-			depth, first := min(len(names), listDepth, below), y+1
-			if depth < min(len(names), listDepth) && above > below {
-				depth = min(len(names), listDepth, above)
-				first = y - depth
-			}
-			m.listAt(lines, m.valueItems(e, names), at, caret.X-ansi.StringWidth(string(e.buf[min(from, len(e.buf)):])), 0, w, first, depth)
+		e := m.edit
+		y := caret.Y
+		below, above := len(lines)-y-1, y-1 // the header stays
+		depth, first := min(len(items), listDepth, below), y+1
+		if depth < min(len(items), listDepth) && above > below {
+			depth = min(len(items), listDepth, above)
+			first = y - depth
 		}
+		m.listAt(lines, items, at, caret.X-ansi.StringWidth(string(e.buf[min(from, len(e.buf)):])), 0, w, first, depth)
 	}
 	lines = append(lines, status)
 

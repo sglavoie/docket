@@ -177,13 +177,11 @@ func TestEditingMovesByWord(t *testing.T) {
 func TestPickerArrowsWalkTheMatches(t *testing.T) {
 	h := work(t)
 	h.press("f")
-	if !strings.HasPrefix(h.bottom(), "Go to ›    Inbox · Today · Waiting · Stale · Projects · Beta · Alpha") {
-		t.Fatalf("picker = %q", h.bottom())
-	}
+	items := []string{"Inbox", "Today", "Waiting", "Stale", "Projects", "Beta", "Alpha"}
+	h.wantList(items, "Inbox")
+	h.wantStatus("Go to ›")
 	h.press("up", "down", "down")
-	if !strings.HasPrefix(h.bottom(), "Go to ›    ‹ Waiting · Stale · Projects · Beta · Alpha") {
-		t.Fatalf("picker = %q", h.bottom())
-	}
+	h.wantList(items, "Waiting")
 	h.press("enter")
 	if h.header() != "Waiting" {
 		t.Fatalf("header = %q", h.header())
@@ -199,16 +197,10 @@ func TestPickerArrowsWalkTheMatches(t *testing.T) {
 func TestFiltersHaveAPickerOfTheirOwn(t *testing.T) {
 	h := work(t)
 	h.press("f", `"/sugg"`)
-	if strings.Contains(h.bottom(), "/suggest") {
-		t.Fatalf("Go to offers a filter: %q", h.bottom())
-	}
+	h.wantStatus("Go to › /sugg   nothing matches")
 	h.press("esc", "F")
-	if !strings.HasPrefix(h.bottom(), "Filters ›    /now · /suggest · /slipping") {
-		t.Fatalf("picker = %q", h.bottom())
-	}
-	if strings.Contains(h.bottom(), "Inbox") || strings.Contains(h.bottom(), "Alpha") {
-		t.Fatalf("F offers a place: %q", h.bottom())
-	}
+	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/blocked", "/deliveries", "/recent", "/small"}, "/now")
+	h.wantStatus("Filters ›")
 	h.press(`"now"`, "enter")
 	if !strings.HasPrefix(h.header(), "Projects") {
 		t.Fatalf("header = %q", h.header())
@@ -557,16 +549,18 @@ func TestTheCommandLineNamesItsCommands(t *testing.T) {
 	h := work(t).wide()
 	last := func() string { l := h.lines(); return strings.TrimSpace(l[len(l)-1]) }
 	h.press(":")
-	if got := last(); !strings.HasPrefix(got, ":    q · help · tutor · closed · ") {
+	if got := last(); got != ":    Tab next · Shift+Tab back" {
 		t.Fatalf("blank line = %q", got)
 	}
+	h.wantList([]string{"q", "help", "tutor", "closed", "numbers", "all", "s/old/new", "sort [keys]", "fold level", "archive"}, "")
+	h.press(`"s"`)
+	h.wantList([]string{"s/old/new", "sort [keys]", "save name", "sync [folder|off]"}, "")
 	for typed, want := range map[string]string{
-		"s":      "sort [keys] · save name · sync [folder|off]",
-		"so":     "sort [keys]: order siblings once",
+		"so":     "order siblings once",
 		"sort @": "sort [keys]: order siblings once",
 		"s/a":    "s/old/new: change text",
-		"qui":    "q: quit",
-		"h":      "help: the keys",
+		"qui":    "quit",
+		"h":      "the keys",
 		"sorted": "no such command",
 		"fold 2": "fold level: keep that many levels open",
 	} {
@@ -602,7 +596,7 @@ func TestTheTypedRowShowsWhatItWillBe(t *testing.T) {
 	h.press("g", "g", "j", "o", `"Call"`)
 	h.want("  ▾ Beta", "    ○ Fix cache #bug", "▌   ○ Call", "  ▾ Alpha", "    ○ Fix login ! #bug", "    ○ Write docs @fri #docs", "    ○ Refactor auth #bug")
 	h.press(`" $w"`)
-	if got := strings.Split(h.rows(), "\n")[2]; got != "▌   ◔ Call $waiting" { // the rest is the completion offered
+	if got := strings.Split(h.rows(), "\n")[2]; got != "▌   ◔ Call $w" {
 		t.Fatalf("typed state = %q", got)
 	}
 	h.press("ctrl+u", `"Later:"`)
@@ -855,7 +849,7 @@ func TestBlankPromptsNameWhatTheyRead(t *testing.T) {
 		t.Fatalf("capture = %q, want %q", got, want)
 	}
 	h.press("esc", ":")
-	if !strings.Contains(h.bottom(), "s/old/new · sort · fold · archive") {
+	if !strings.Contains(h.bottom(), "Tab next") {
 		t.Fatalf("command = %q", h.bottom())
 	}
 }

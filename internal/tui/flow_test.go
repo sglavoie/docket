@@ -83,9 +83,7 @@ func TestFilterReadsToday(t *testing.T) {
 		"$today | #docs": "Fix cache, Write docs",
 	})
 	h.press("/", `"$to"`)
-	if !strings.Contains(h.bottom(), "$today") {
-		t.Fatalf("$today is not offered: %q", h.bottom())
-	}
+	h.wantList([]string{"today"}, "")
 }
 
 func TestFilterReadsMissedPicks(t *testing.T) {
@@ -116,9 +114,7 @@ func TestFilterReadsMissedPicks(t *testing.T) {
 		h.press("esc")
 	}
 	h.press("/", `"$mi"`)
-	if !strings.Contains(h.bottom(), "$missed") {
-		t.Fatalf("$missed is not offered: %q", h.bottom())
-	}
+	h.wantList([]string{"missed"}, "")
 }
 
 func TestSelectingInsideARow(t *testing.T) {

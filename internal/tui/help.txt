@@ -122,7 +122,7 @@ Tasks	every other row, so `o` under a task makes a subtask; `\#tag` stays text
 
 == While typing
 Colour	readable sigils take the accent colour, unreadable ones warning
-Right	accept a dim suggestion
+Right	complete the sigil with the first matching value
 ~ Tab Down	after `~`, walk the colour names listed under it; `Shift+Tab` `Up` back
 Dates	edit as YYYY-MM-DD
 
@@ -162,7 +162,7 @@ m Enter	with a blank query, move selected rows here, where `o` would add
 ## Filter
 /	text and sigils; `Enter` keeps, `Esc` clears; `Ctrl+T` flat or context
 	after a sigil, `Tab` completes its values; `Shift+Tab` walks back
-	the values are listed above the line while `Tab` walks them
+	the values appear above the line as you type
 	the status line reads the filter back in words as it is typed
 "a phrase"	match words together, ignoring case; `-"a phrase"` excludes
 =word	only on the row's own line; words match bodies too otherwise

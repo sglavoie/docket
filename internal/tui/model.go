@@ -2240,8 +2240,7 @@ type prompt struct {
 	// being the line as typed, which draft holds meanwhile.
 	recalled int
 	draft    string
-	// A walk through completions: what Tab steps through, listed above the
-	// line while the walk lasts, and the rune of the line they are written at.
+	// The command completions being walked and where their names begin.
 	menu   []string
 	menuAt int
 }
@@ -2277,16 +2276,15 @@ func (m *Model) askKey(msg tea.KeyPressMsg) {
 	k := msg.String()
 	if m.walkValues(&a.ed, a.kind, k) {
 		a.recalled = 0
-		return
-	}
-	if m.complete(&a.ed, a.kind, k) {
+		if a.kind != askFilter {
+			return
+		}
+		k = "" // the filter reads the completed line below
+	} else if m.complete(&a.ed, a.kind, k) {
 		k = "" // the line changed; a filter reads it again below
 	}
 	if a.kind == askCommand && m.walkCommands(a, k) {
 		return
-	}
-	if a.kind == askFilter && m.completeFilter(a, k) {
-		k = "" // the line changed; the filter reads it again below
 	}
 	text := strings.TrimSpace(string(a.ed.buf))
 
@@ -3531,10 +3529,13 @@ func (m *Model) normalAct(k string, count int) {
 	}
 }
 
-// complete takes the suggestion showing at the end of the line.
+// complete extends the sigil with the first matching value on Right.
 func (m *Model) complete(e *editor, surface string, k string) bool {
-	rest := m.suggest(e, surface)
-	if k != "right" || rest == "" {
+	if k != "right" {
+		return false
+	}
+	rest := m.completionSuffix(e, surface)
+	if rest == "" {
 		return false
 	}
 	e.insert([]rune(rest))
@@ -3744,6 +3745,7 @@ func (e *editor) wordStart() int {
 }
 
 func (e *editor) insert(text []rune) {
+	e.walk, e.walkDraft = 0, ""
 	buf := make([]rune, 0, len(e.buf)+len(text))
 	buf = append(buf, e.buf[:e.caret]...)
 	buf = append(buf, text...)

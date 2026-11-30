@@ -1076,9 +1076,9 @@ func TestTheTypedRowWraps(t *testing.T) {
 		h := start(t)
 		h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 8})
 		h.press("o", `"abcdefghijklmnopqrstuvwxyz #tag @to"`)
-		h.want("▌ · abcdefghijklmnopqrst", "▌   uvwxyz #tag @today", "               today", "               tomorrow")
+		h.want("▌ · abcdefghijklmnopqrst", "▌   uvwxyz #tag @to", "               today", "               tomorrow")
 		v := h.m.View()
-		if !strings.Contains(v.Content, darkPalette.accent+"#tag"+sgrReset) || !strings.Contains(v.Content, darkPalette.warn+"@to"+sgrReset) || !strings.Contains(v.Content, darkPalette.dim+"day"+sgrReset) {
+		if !strings.Contains(v.Content, darkPalette.accent+"#tag"+sgrReset) || !strings.Contains(v.Content, darkPalette.warn+"@to"+sgrReset) {
 			t.Fatalf("missing sigil or completion styles: %q", v.Content)
 		}
 		h.press("right")
@@ -1086,9 +1086,7 @@ func TestTheTypedRowWraps(t *testing.T) {
 			t.Fatal("right arrow did not accept completion")
 		}
 		h.press("left")
-		if strings.Contains(h.m.View().Content, darkPalette.dim+"day") {
-			t.Fatal("completion shown away from the end")
-		}
+		h.want("▌ · abcdefghijklmnopqrst", "▌   uvwxyz #tag @today")
 	})
 }
 

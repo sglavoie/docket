@@ -130,13 +130,12 @@ func TestTypingATagNamesTheTagsInUse(t *testing.T) {
 	h.m.Update(tea.WindowSizeMsg{Width: 120, Height: 16})
 	h.press("o", `"Plan #home #est=2h"`, "enter", `"Shop #home #est=1h"`, "enter", `"Call #work"`, "esc")
 	h.press("/", `"#"`)
-	if got := h.status(); !strings.HasSuffix(got, "#home 2 · #est 2 · #work 1") {
+	h.wantList([]string{"home    2", "est=1h  1", "est=2h  1", "work    1"}, "")
+	if got := h.status(); !strings.HasSuffix(got, "Tab completes") {
 		t.Fatalf("filter: %q", got)
 	}
 	h.press(`"h"`)
-	if got := h.status(); !strings.HasSuffix(got, "#home 2") {
-		t.Fatalf("filter: %q", got)
-	}
+	h.wantList([]string{"home  2"}, "")
 	// Typed in full, the one tag it names offers nothing more: its count
 	// would stand beside the count of matches as if one contradicted the
 	// other, so the line is read back in words.
@@ -328,9 +327,10 @@ func TestTabCompletesACommandName(t *testing.T) {
 	// Each key writes the next command the letters could become, and past
 	// the last the line as it was typed.
 	h.press(":", `"s"`)
+	h.wantList([]string{"s/old/new", "sort [keys]", "save name", "sync [folder|off]"}, "")
 	step("tab", "s/")
 	h.wantList([]string{"s/old/new", "sort [keys]", "save name", "sync [folder|off]"}, "s/old/new")
-	if got, want := h.bottom(), ": s/   s/old/new: change text in the ro…"; got != want {
+	if got, want := h.bottom(), ": s/   change text in the row or the se…"; got != want {
 		t.Fatalf("walking shows %q, want %q", got, want)
 	}
 	step("down", "sort ")

@@ -1617,8 +1617,6 @@ func (m *Model) sideView(w, h int) ([]string, *tea.Cursor) {
 			// sidebar, with what the line makes of it so far in colour.
 			room := max(w-2, 1)
 			l := ed.wrapped(room, m.styler(surfaceRow))
-			last := len(l.lines) - 1
-			l.lines[last] += m.ghost(l.lines[last], m.suggest(ed, surfaceRow), room)
 			p := l.pos[ed.caret]
 			for n, text := range l.lines {
 				at := 0

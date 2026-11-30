@@ -402,7 +402,7 @@ func TestFilterPhraseEmptyPassedOver(t *testing.T) {
 		if flat {
 			h.press("ctrl+t")
 		}
-		h.press("$")
+		h.press(`"$ "`)
 		want := h.rows()
 		h.press("esc")
 		for _, prefix := range []string{"", "-", "^", "-^", "_", "-_", "<", "-<", ">", "->"} {
@@ -477,12 +477,14 @@ func TestFilterPhraseNotStyledAsSigils(t *testing.T) {
 			if want == "" {
 				want = tc.query
 			}
-			if tc.rest != "" {
-				want += darkPalette.dim + tc.rest + sgrReset
-			}
 			lines := strings.Split(h.m.View().Content, "\n")
 			if got := strings.ReplaceAll(lines[len(lines)-1], darkPalette.text, ""); !strings.HasPrefix(got, darkPalette.accent+"Filter › "+sgrReset+want+"   ") {
 				t.Errorf("filter line = %q; want typed text %q", got, want)
+			}
+			if tc.rest != "" {
+				h.wantList([]string{"waiting"}, "")
+			} else if items, _, _ := h.m.promptItems(h.m.ask); len(items) != 0 {
+				t.Errorf("filter offered %v", items)
 			}
 			h.press("right")
 			if got := h.m.at.query; got != tc.query+tc.rest {
@@ -496,7 +498,7 @@ func TestFilterPhraseNotStyledAsSigils(t *testing.T) {
 		for _, r := range `"a very long phrase with a price of $5 and state $open` {
 			h.press(string(r))
 		}
-		line, _, _ := h.m.statusLine(28, "", nil)
+		line, _, _ := h.m.statusLine(28, "", false)
 		text := strings.TrimPrefix(line, darkPalette.accent+"Filter › "+sgrReset)
 		if !strings.Contains(text, "$open") || strings.Contains(text, darkPalette.accent) || strings.Contains(text, darkPalette.warn) {
 			t.Fatalf("scrolled phrase = %q", text)
@@ -518,9 +520,7 @@ func TestFilterFirst(t *testing.T) {
 		"$next":          "First, Other first",
 	})
 	h.press("/", `"$fir"`)
-	if !strings.Contains(h.bottom(), "$first") {
-		t.Fatalf("completion = %q", h.bottom())
-	}
+	h.wantList([]string{"first"}, "")
 	h.press("right")
 	if !strings.Contains(h.m.View().Content, darkPalette.accent+"$first"+sgrReset) {
 		t.Fatal("$first is not coloured as a filter word")
@@ -1119,9 +1119,7 @@ func TestFilterProject(t *testing.T) {
 		t.Fatalf("read back = %q", h.bottom())
 	}
 	h.press("esc", "/", `"$pr"`)
-	if !strings.Contains(h.bottom(), "$project") {
-		t.Fatalf("completion = %q", h.bottom())
-	}
+	h.wantList([]string{"project"}, "")
 	h.press("esc")
 	if got := strings.Join(List(h.m.tree, h.st, "$parked $project", h.now), "|"); got != "Beta $parked\t" {
 		t.Fatalf("List = %q", got)

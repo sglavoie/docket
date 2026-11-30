@@ -407,9 +407,8 @@ func TestMoveARowToAProject(t *testing.T) {
 	h.press("a", `"Stray thought"`, "enter", "enter", "f", `"inbox"`, "enter")
 	h.want("▌ ○ Stray thought")
 	h.press("m", `"be"`)
-	if got := h.lines()[len(h.lines())-1]; got != "Move to › be   Beta" {
-		t.Fatalf("picker line = %q", got)
-	}
+	h.wantList([]string{"Beta"}, "Beta")
+	h.wantStatus("Move to › be")
 	h.press("enter")
 	if h.m.msg != "moved to Beta" {
 		t.Fatalf("msg = %q", h.m.msg)
@@ -527,9 +526,7 @@ func TestMoveReachesAHeading(t *testing.T) {
 		h := fixture(t)
 		heading := h.m.headings[0].id
 		h.press("m", `"stor"`)
-		if got := h.status(); got != "Move to › stor   Alpha › Storage" {
-			t.Fatalf("picker = %q", got)
-		}
+		h.wantList([]string{"Alpha › Storage"}, "Alpha › Storage")
 		h.press("enter")
 		children(h, heading, "Existing", "Second")
 		h.press("u", "f", `"alpha"`, "enter", "g", "g")
@@ -633,9 +630,7 @@ func TestMoveReachesAHeading(t *testing.T) {
 		if h.m.scanned != scanned || h.m.headings[0].label != "Cached heading" {
 			t.Fatal("typing in the picker derived headings again")
 		}
-		if got := h.status(); got != "Move to › cached   Cached heading" {
-			t.Fatalf("picker did not use cached headings: %q", got)
-		}
+		h.wantList([]string{"Cached heading"}, "Cached heading")
 		h.press("esc", "f", `"alpha"`, "enter", "g", "g", "A", "ctrl+u", `"Renamed:"`, "esc")
 		if h.m.headings[0].label != "Alpha › Renamed" {
 			t.Fatalf("edit did not refresh headings: %+v", h.m.headings)

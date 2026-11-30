@@ -127,6 +127,13 @@ func TestPromptsRecallWhatTheyWereGiven(t *testing.T) {
 	if got := string(h.m.ask.ed.buf); got != "gamma" {
 		t.Fatalf("after a restart up gave %q", got)
 	}
+	// Up still recalls the latest matching line when completions are visible.
+	h.press("esc", "/", `"$done"`, "enter", "esc", "/", `"$d"`)
+	h.wantList([]string{"doing", "done"}, "")
+	h.press("up")
+	if typed() != "$done" {
+		t.Fatalf("up with suggestions gave %q", typed())
+	}
 }
 
 func TestAFilterFindsTheRowsThatLinkHere(t *testing.T) {

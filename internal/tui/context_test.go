@@ -32,9 +32,7 @@ func TestAContextLeadsTheTitleInItsColour(t *testing.T) {
 
 	// ## alone lists them all, most used first; a new one says so.
 	h.press("/", `"##"`)
-	if got := h.status(); !strings.HasSuffix(got, "##phone 2 · ##town 1") {
-		t.Fatalf("filter: %q", got)
-	}
+	h.wantList([]string{"phone  2", "town   1"}, "")
 	h.press(`"x"`)
 	if got := h.status(); !strings.HasSuffix(got, "a new context") {
 		t.Fatalf("filter: %q", got)
