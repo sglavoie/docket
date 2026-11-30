@@ -88,8 +88,9 @@ type word struct {
 // and in a flat view its project. What a list says of a row in columns at
 // the right edge follows it only when the pane has no room for them. A closed or parked row is dimmed
 // whole and raises no alarm.
-func (m *Model) rowWords(r *outline.Row, onCursor, flat, compactToday bool) []word {
+func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 	l := sigil.FromFields(r.Fields)
+	inToday := m.at.list == kindToday
 	quiet := l.Closed() || l.State == sigil.Parked || l.Later(m.today())
 	day := m.today().Format("2006-01-02")
 	picked := isPicked(r.Fields, l, day)
@@ -198,7 +199,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat, compactToday bool) []wo
 		// A label such as "@Nov 20" stays in one piece.
 		out = append(out, word{paint(style), label})
 	}
-	if compactToday {
+	if inToday {
 		showProject()
 	}
 	// Today names the day a row starts on already, as it names the pick.
@@ -214,7 +215,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat, compactToday bool) []wo
 			out = append(out, word{mark, "#" + tag})
 			continue
 		}
-		if !compactToday || onCursor {
+		if !inToday || onCursor {
 			out = append(out, word{paint(m.tagColor(tag)), "#" + tag})
 		}
 	}
@@ -284,7 +285,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat, compactToday bool) []wo
 				}
 			}
 		}
-		if !compactToday {
+		if !inToday {
 			showProject()
 		}
 	}
@@ -621,8 +622,11 @@ func (m *Model) paneHeader(w int, ruler string) string {
 func (m *Model) todaySummary(w int) string {
 	c := m.colors()
 	t := m.paneTotal
+	waitingOnly := t.todo > 0 && t.todo == t.waiting
 	tail := ""
 	switch {
+	case waitingOnly:
+		tail = c.dim + "  · " + strconv.Itoa(t.waiting) + " waiting" + sgrReset
 	case t.todo > 0:
 		tail = c.dim + "  · " + sgrReset + strconv.Itoa(t.todo) + " left"
 	case t.done > 0:
@@ -644,7 +648,7 @@ func (m *Model) todaySummary(w int) string {
 	}
 
 	usual := ""
-	if m.usualDay > 0 {
+	if m.usualDay > 0 && !waitingOnly {
 		usual = "usually " + strconv.Itoa(m.usualDay) + " a day"
 	}
 	overloaded := usual != "" && m.picksLeft() > m.usualDay
@@ -668,10 +672,10 @@ func (m *Model) todaySummary(w int) string {
 	if t.todo > 0 && t.done > 0 {
 		add(strconv.Itoa(t.done)+" done", c.dim)
 	}
-	if t.estimated {
+	if t.estimated && !waitingOnly {
 		add(duration(t.minutes), c.dim)
 	}
-	if m.unsized > 0 {
+	if m.unsized > 0 && !waitingOnly {
 		add(strconv.Itoa(m.unsized)+" unsized", c.dim)
 	}
 	add(m.colliding(), c.dim)
@@ -1049,7 +1053,6 @@ func (m *Model) pending() string {
 func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 	listH := max(h-1, 1)
 	flat := m.at.list != "" || (m.at.query != "" && m.at.flat)
-	compactToday := m.at.list == kindToday && w < sidebarFrom
 	prefix := func(i int) int { return m.numberCols() + 2 + 2*m.vis[i].depth + 2 }
 
 	// A project named in the sidebar is typed there, not in the pane.
@@ -1116,7 +1119,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 		if edit != nil && edit.row == v.id {
 			return editing.lines
 		}
-		return wrap(m.rowWords(m.tree.Row(v.id), i == m.cursor, flat, compactToday), max(w-prefix(i)-cols, 1))
+		return wrap(m.rowWords(m.tree.Row(v.id), i == m.cursor, flat), max(w-prefix(i)-cols, 1))
 	}
 	// In Today a rule sets the day's own rows apart from the picks carried
 	// from an earlier day. It takes a line of its own above the first
@@ -1302,6 +1305,15 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 			line := blank + gutter + mark + indent + "  " + text
 			if n == 0 {
 				line = number + gutter + mark + indent + glyph + " " + text
+				if m.at.list == kindToday && m.at.nextToday == v.id && !isEdit {
+					// The cue fits in existing cells, so it never rewraps a row.
+					const label = " · Next"
+					if ansi.StringWidth(line)+ansi.StringWidth(label) <= w {
+						line += m.colors().accent + label + sgrReset
+					} else {
+						line = number + gutter + mark + indent + glyph + m.colors().accent + "›" + sgrReset + text
+					}
+				}
 				if cols > 0 && !isEdit {
 					l := sigil.FromFields(r.Fields)
 					quiet := l.Closed() || l.State == sigil.Parked || l.Later(m.today())

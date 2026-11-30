@@ -207,7 +207,7 @@ func TestTheBackgroundsSitOnAnyTheme(t *testing.T) {
 		}
 	}
 }
-func TestCompactTodayKeepsDeadlineAndProjectAheadOfTags(t *testing.T) {
+func TestTodayKeepsDeadlineAndProjectAheadOfTagsAtAnyWidth(t *testing.T) {
 	h := start(t)
 	h.pasteText("Docket\n\tDraft notes #writing\n\tSend installer @tom #est=15m #release")
 	h.press("f", `"docket"`, "enter", "gg", "2", "t", "f", `"today"`, "enter")
@@ -223,7 +223,17 @@ func TestCompactTodayKeepsDeadlineAndProjectAheadOfTags(t *testing.T) {
 	}
 
 	h.m.Update(tea.WindowSizeMsg{Width: 130, Height: 16})
-	if got := h.rowLine("Draft notes"); !strings.Contains(got, "#writing · Docket") {
+	if got := h.rowLine("Draft notes"); !strings.HasSuffix(got, "Draft notes · Docket") {
 		t.Fatalf("wide row = %q", got)
+	}
+	if got := h.rowLine("Send installer"); !strings.Contains(got, "@tomorrow · Docket #est=15m #release") {
+		t.Fatalf("focused wide row = %q", got)
+	}
+	h.press("gg", "/", `"Draft | #release"`, "enter")
+	if h.on() != "Draft notes" {
+		t.Fatalf("filter selected the wrong row: %q", h.rows())
+	}
+	if got := h.rowLine("Send installer"); !strings.Contains(got, "#release") {
+		t.Fatalf("matched tag = %q", got)
 	}
 }

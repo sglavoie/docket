@@ -76,6 +76,7 @@ type place struct {
 	kept      map[string]bool // closed rows still shown because they closed here
 	carried   map[string]bool // in Today, the picks carried from an earlier day when it was opened
 	sunk      map[string]bool // in Today, the rows closed when it was opened, drawn last
+	nextToday string          // the next ready pick after a completion here
 	returnRow string          // row to seek in the previous place when Esc leaves this zoom
 
 	// A filter narrows the place to the rows answering query. Like a list,
@@ -325,6 +326,7 @@ func (m *Model) scan() {
 	picked := 0
 	m.parked, m.doneToday, m.overdue, m.doing = 0, 0, 0, 0
 	m.near, m.bare, m.unsized = m.near[:0], m.bare[:0], 0
+	m.waitPicks = 0
 	nearDay := today.AddDate(0, 0, nearDays).Format("2006-01-02")
 	// The usual day is read from the days before today that finished
 	// anything, by the day each row's changed names.
@@ -385,6 +387,9 @@ func (m *Model) scan() {
 			lists[kindToday] = append(lists[kindToday], id)
 			if !l.Closed() {
 				picked++
+			}
+			if l.State == sigil.Waiting {
+				m.waitPicks++
 			}
 			if carried(r.Fields, l, day) {
 				m.missed[id] = true
@@ -674,21 +679,24 @@ func (m *Model) sortToday(rows []string, carried, sunk map[string]bool) {
 // retained row that has been unpicked, or work that cannot start, is skipped.
 func (m *Model) nextTodayAfter(id string) string {
 	rows := m.at.rows
-	today := m.today()
 	start := slices.Index(rows, id) + 1
 	for _, part := range [][]string{rows[start:], rows[:start]} {
 		for _, id := range part {
-			if !m.inToday[id] {
-				continue
-			}
-			r := m.tree.Row(id)
-			l := sigil.FromFields(r.Fields)
-			if l.State == sigil.Open && l.Text != "" && !l.Later(today) && !m.blocked(r, l) {
-				return m.named(id)
+			if (m.at.query == "" || m.at.matched[id]) && m.readyPick(id) {
+				return id
 			}
 		}
 	}
 	return ""
+}
+
+func (m *Model) readyPick(id string) bool {
+	if !m.inToday[id] {
+		return false
+	}
+	r := m.tree.Row(id)
+	l := sigil.FromFields(r.Fields)
+	return l.State == sigil.Open && l.Text != "" && !l.Later(m.today()) && !m.blocked(r, l)
 }
 
 func (m *Model) reorderToday(id string, down bool) {

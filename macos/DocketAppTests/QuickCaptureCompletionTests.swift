@@ -23,8 +23,8 @@ final class DocketVocabularyTests: XCTestCase {
         XCTAssertEqual(v.tags.map(\.count), [4, 1, 1])
         XCTAssertEqual(v.contexts.map(\.name), ["office", "phone"])
         XCTAssertEqual(v.places, ["Inbox", "Alpha", "Client Work", "Alpha › TUI", "Alpha › Docs", "Client Work › TUI"])
-        XCTAssertEqual(v.projects.map(\.name), ["Alpha", "Client Work"])
-        XCTAssertEqual(v.projects.map(\.word), ["alpha", "client"])
+        XCTAssertEqual(v.destinations.map { v.places[$0.index] }, ["Alpha", "Client Work", "Alpha › Docs"])
+        XCTAssertEqual(v.destinations.map(\.word), ["alpha", "client", "docs"])
     }
 }
 
@@ -66,18 +66,44 @@ final class DocketSigilCompleterTests: XCTestCase {
         XCTAssertEqual(complete("x @t")?.exact, false)
     }
 
-    func testANameOffersOnlyTopLevelProjects() {
+    func testANameOffersProjectsAndReachableHeadings() {
         XCTAssertEqual(complete("Call Sam %")?.items, [
             .init(label: "Alpha", detail: "", insert: "%alpha"),
             .init(label: "Client Work", detail: "", insert: "%client"),
+            .init(label: "Alpha › Docs", detail: "", insert: "%docs"),
         ])
         let cl = complete("Call Sam %cl")
         XCTAssertEqual(cl?.items.map(\.label), ["Client Work"])
         XCTAssertEqual(cl?.exact, true)
-        // Headings are not offered, nor the Inbox, where a line goes anyway.
+        let docs = complete("Call Sam %do")
+        XCTAssertEqual(docs?.items, [.init(label: "Alpha › Docs", detail: "", insert: "%docs")])
+        XCTAssertEqual(docs?.exact, true)
+        XCTAssertNil(complete("Call Sam %docs"))
+        // Both TUI headings answer to the same token. Inbox is the default.
         XCTAssertNil(complete("Call Sam %tu"))
-        XCTAssertNil(complete("Call Sam %do"))
         XCTAssertNil(complete("Call Sam %inb"))
+    }
+
+    func testNestedHeadingUsesItsUniqueWordAndFullPath() {
+        let v = DocketVocabulary(export: """
+        Inbox
+        Docket:
+        \t// planning notes
+        \t\tRelease checklists:
+        Other
+        \tRelease:
+        """)
+        let completion = DocketSigilCompleter.complete("File this %check", vocabulary: v)
+        XCTAssertEqual(completion?.items, [
+            .init(label: "Docket › planning notes › Release checklists", detail: "", insert: "%checklists"),
+        ])
+        XCTAssertEqual(completion?.exact, true)
+    }
+
+    func testHeadingRoutingWordUsesTheCaptureParsersCaseMapping() {
+        let v = DocketVocabulary(export: "Inbox\nDocket\n\tİşler:\n\tΣΕΙΡΕΣ:")
+        let completion = DocketSigilCompleter.complete("File this %", vocabulary: v)
+        XCTAssertEqual(completion?.items.map(\.insert), ["%docket", "%işler", "%σειρεσ"])
     }
 
     func testRankFollowsTheCaptureLine() {
@@ -154,6 +180,32 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
         XCTAssertNotNil(panel.completion)
         XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
         XCTAssertEqual(sent, ["Call Sam %cl"])
+    }
+
+    func testChoosingAHeadingFromThePanelInsertsItsRoutingWord() {
+        var sent: [String] = []
+        panel.submit = { line, done in
+            sent.append(line)
+            done(true, "")
+        }
+        panel.show()
+        type("Call Sam %al")
+        XCTAssertEqual(panel.completion?.items.map(\.label), ["Alpha", "Alpha › Docs"])
+        XCTAssertTrue(press(#selector(NSResponder.moveDown(_:))))
+        XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(panel.text, "Call Sam %docs ")
+        XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(sent, ["Call Sam %docs"])
+    }
+
+    func testHeadingSuggestionsAppearWhenTheOutlineArrivesAfterTyping() {
+        var respond: ((DocketVocabulary?) -> Void)?
+        panel.readVocabulary = { respond = $0 }
+        panel.show()
+        type("Call Sam %do")
+        XCTAssertNil(panel.completion)
+        respond?(DocketVocabulary(export: DocketVocabularyTests.export))
+        XCTAssertEqual(panel.completion?.items.map(\.label), ["Alpha › Docs"])
     }
 
     func testEscClosesTheListBeforeThePanel() {

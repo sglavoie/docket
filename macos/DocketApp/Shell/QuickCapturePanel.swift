@@ -37,6 +37,8 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     var readVocabulary: (@escaping (DocketVocabulary?) -> Void) -> Void = { done in done(nil) }
     /// What a sigil can be completed to, as last read.
     var vocabulary = DocketVocabulary.empty
+    private var vocabularyRequest = 0
+    private var completionDismissed = false
 
     /// The bundle identifier of the app in front, read as the panel opens;
     /// the panel never activates Docket.app, so that app stays in front.
@@ -104,6 +106,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         closeAfterSuccess?.cancel()
         let window = panel
         if !window.isVisible {
+            completionDismissed = false
             frontApp = DocketFrontApp(bundleIdentifier: frontmostBundleID())
             loadVocabulary()
         }
@@ -237,6 +240,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
                 return true
             case #selector(NSResponder.cancelOperation(_:)):
                 // The list goes first; the line stays.
+                completionDismissed = true
                 clearCompletion()
                 return true
             default:
@@ -263,6 +267,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
 
     func controlTextDidChange(_ notification: Notification) {
         closeAfterSuccess?.cancel()
+        completionDismissed = false
         refreshCompletion()
         updatePreview()
         if !isSending, unavailableReason() == nil {
@@ -334,9 +339,15 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     // MARK: Completion
 
     private func loadVocabulary() {
+        vocabularyRequest += 1
+        let request = vocabularyRequest
         readVocabulary { [weak self] vocabulary in
-            guard let self, let vocabulary else { return }
+            guard let self, request == self.vocabularyRequest,
+                  let vocabulary, self.vocabulary != vocabulary else { return }
             self.vocabulary = vocabulary
+            if self.isVisible, !self.completionDismissed {
+                self.refreshCompletion()
+            }
         }
     }
 

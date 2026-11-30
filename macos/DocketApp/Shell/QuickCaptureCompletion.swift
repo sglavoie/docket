@@ -2,9 +2,14 @@ import Foundation
 
 /// What quick capture can complete a sigil to, read from the whole outline as
 /// `docket ls` prints it with no filter (`:export`'s form, tab-indented): the
-/// tags and contexts in use, most used first, and the projects a `%name`
+/// tags and contexts in use, most used first, and the places a `%name`
 /// completes to, each with the word that files a row there.
 struct DocketVocabulary: Equatable {
+    struct Destination: Equatable {
+        let index: Int
+        let word: String
+    }
+
     /// Tag names in use, most used first, then by name; a tag with values
     /// (`#p=1`) counts as its name.
     let tags: [(name: String, count: Int)]
@@ -12,36 +17,50 @@ struct DocketVocabulary: Equatable {
     /// The Inbox, the projects, then every heading as `Project › Heading`:
     /// the order the capture line matches a `%name` against.
     let places: [String]
-    /// The top-level projects `%` offers, in outline order, each with the one
-    /// word Docket files a row under it by. Worked out once, as the outline is
-    /// read, since it matches every word against every place.
-    let projects: [(name: String, word: String)]
+    /// Places offered after `%`, with an index into the routing order and a
+    /// word that routes to that exact place. Worked out once per outline.
+    let destinations: [Destination]
 
-    static let empty = DocketVocabulary(tags: [], contexts: [], places: ["Inbox"], projects: [])
+    static let empty = DocketVocabulary(tags: [], contexts: [], projects: [], headings: [])
 
-    init(
+    private init(
         tags: [(name: String, count: Int)], contexts: [(name: String, count: Int)],
-        places: [String], projects: [String]
+        projects: [String], headings: [String]
     ) {
         self.tags = tags
         self.contexts = contexts
+        let places = ["Inbox"] + projects + headings
         self.places = places
-        self.projects = projects.compactMap { name in
-            DocketSigilCompleter.word(reaching: name, in: places).map { (name: name, word: $0) }
+        var matches: [String: DocketSigilCompleter.PlaceMatch] = [:]
+        destinations = places.indices.dropFirst().compactMap { index in
+            // Try the heading's own words first, then the rest of its path.
+            let parts = places[index].components(separatedBy: " › ")
+            let words = parts.reversed().flatMap {
+                DocketSigilCompleter.routingCase($0).split(whereSeparator: \.isWhitespace)
+            }
+            let heading = index > projects.count
+            for word in words.map(String.init) {
+                guard let match = matches[word] ?? DocketSigilCompleter.bestPlace(word, in: places) else { continue }
+                matches[word] = match
+                if match.index == index && (!heading || match.unique) {
+                    return Destination(index: index, word: word)
+                }
+            }
+            return nil
         }
     }
 
     static func == (a: DocketVocabulary, b: DocketVocabulary) -> Bool {
         a.tags.map(\.name) == b.tags.map(\.name) && a.tags.map(\.count) == b.tags.map(\.count)
             && a.contexts.map(\.name) == b.contexts.map(\.name) && a.contexts.map(\.count) == b.contexts.map(\.count)
-            && a.places == b.places && a.projects.map(\.name) == b.projects.map(\.name)
+            && a.places == b.places && a.destinations == b.destinations
     }
 
     /// Reads `docket ls` output with no filter.
     init(export: String) {
         var tagUse: [String: Int] = [:]
         var contextUse: [String: Int] = [:]
-        var inbox: String?
+        var sawInbox = false
         var projects: [String] = []
         var headings: [String] = []
         var path: [String] = []
@@ -53,6 +72,7 @@ struct DocketVocabulary: Equatable {
             if line.hasPrefix(">") { continue }
             if line.hasPrefix("\\") { line = line.dropFirst() }
             var words = line.split(separator: " ").map(String.init)
+            if words.first == "//" { words.removeFirst() }
             // The fields follow the text, and a sigil in the text is escaped,
             // so they are read from the end until the text begins.
             while let word = words.last, Self.isField(word) {
@@ -68,10 +88,10 @@ struct DocketVocabulary: Equatable {
             let label = text.hasSuffix(":") ? String(text.dropLast()) : text
             path = Array(path.prefix(depth))
             if depth == 0 {
-                if inbox == nil, text == "Inbox" {
-                    inbox = text
+                if !sawInbox, text == "Inbox" {
+                    sawInbox = true
                 } else {
-                    projects.append(label)
+                    projects.append(text)
                 }
             } else if text.hasSuffix(":"), depth <= path.count {
                 headings.append((path + [label]).joined(separator: " › "))
@@ -80,7 +100,7 @@ struct DocketVocabulary: Equatable {
         }
         self.init(
             tags: Self.byUse(tagUse), contexts: Self.byUse(contextUse),
-            places: ["Inbox"] + projects + headings, projects: projects
+            projects: projects, headings: headings
         )
     }
 
@@ -163,62 +183,72 @@ enum DocketSigilCompleter {
         return DocketCompletion(token: token, items: items, exact: exact)
     }
 
-    /// The top-level projects a `%name` could mean, best first. Each inserts
-    /// the one word Docket files the row under it by; a project no single
-    /// word reaches first is left out, since it cannot be typed.
+    /// The projects and headings a `%name` could mean, best first.
     private static func place(_ token: String, vocabulary: DocketVocabulary) -> DocketCompletion? {
         let typed = String(token.dropFirst())
         var hits: [(item: DocketCompletion.Item, rank: Int, index: Int)] = []
-        for (index, project) in vocabulary.projects.enumerated() {
-            if let score = rank(project.name, typed), score <= 2 {
-                hits.append((.init(label: project.name, detail: "", insert: "%" + project.word), score, index))
+        for destination in vocabulary.destinations {
+            let name = vocabulary.places[destination.index]
+            if let score = rank(name, typed), score <= 2 {
+                hits.append((.init(label: name, detail: "", insert: "%" + destination.word), score, destination.index))
             }
         }
         hits.sort { $0.rank != $1.rank ? $0.rank < $1.rank : $0.index < $1.index }
+        guard let first = hits.first else { return nil }
         let items = hits.map(\.item)
-        guard let first = items.first else { return nil }
-        // What is typed already files the row under the first project, so
-        // Enter keeps it as it is. Only a heading can come between them.
-        let exact = match(typed, in: vocabulary.places).first == first.label
-        if items.count == 1, first.insert.lowercased() == token.lowercased() { return nil }
-        return DocketCompletion(token: token, items: items, exact: exact && !typed.isEmpty)
+        let exact = !typed.isEmpty && bestPlace(typed, in: vocabulary.places)?.index == first.index
+        if items.count == 1, exact, routingCase(first.item.insert) == routingCase(token) { return nil }
+        return DocketCompletion(token: token, items: items, exact: exact)
     }
 
-    /// A word, lowercased, that `match` answers with `place` first: one of
-    /// its own words, the last part's first.
-    static func word(reaching place: String, in places: [String]) -> String? {
-        let parts = place.components(separatedBy: " › ")
-        let candidates = (parts.reversed()).flatMap { $0.lowercased().split(separator: " ").map(String.init) }
-        return candidates.first { !$0.isEmpty && match($0, in: places).first == place }
+    struct PlaceMatch {
+        let index: Int
+        var unique: Bool
     }
 
-    /// internal/tui `match(query, 2, targets)`: the places answering `query`,
-    /// best first, ties in list order.
-    static func match(_ query: String, in places: [String]) -> [String] {
-        var hits: [(place: String, rank: Int, index: Int)] = []
+    /// internal/tui `match(query, 2, targets)` takes the best rank and breaks
+    /// ties in list order. Headings with a tied best rank are left out of the
+    /// suggestions for that word.
+    static func bestPlace(_ query: String, in places: [String]) -> PlaceMatch? {
+        var best: PlaceMatch?
+        var bestRank = 3
         for (index, place) in places.enumerated() {
-            if let score = rank(place, query), score <= 2 {
-                hits.append((place, score, index))
+            guard let score = rank(place, query), score <= 2 else { continue }
+            if score < bestRank {
+                best = PlaceMatch(index: index, unique: true)
+                bestRank = score
+            } else if score == bestRank {
+                best?.unique = false
             }
         }
-        hits.sort { $0.rank != $1.rank ? $0.rank < $1.rank : $0.index < $1.index }
-        return hits.map(\.place)
+        return best
     }
 
     /// internal/tui `rank`: 0 for a start, 1 for the start of a word, 2 for
     /// anywhere inside, 3 for its letters in order; nil for no match.
     static func rank(_ name: String, _ query: String) -> Int? {
-        let n = name.lowercased(), q = query.lowercased()
-        if q.isEmpty || n.hasPrefix(q) { return 0 }
-        if let found = n.range(of: q) {
-            let before = n[..<found.lowerBound].last
-            if let before, !before.isLetter, !before.isNumber { return 1 }
-            return 2
+        let n = routingCase(name), q = routingCase(query)
+        if q.isEmpty { return 0 }
+        if let found = n.range(of: q, options: .literal) {
+            if found.lowerBound == n.startIndex { return 0 }
+            switch n.unicodeScalars[..<found.lowerBound].last?.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter, .decimalNumber:
+                return 2
+            default:
+                return 1
+            }
         }
-        var rest = Substring(q)
-        for c in n where rest.first == c {
+        var rest = q.unicodeScalars[...]
+        for scalar in n.unicodeScalars where rest.first == scalar {
             rest = rest.dropFirst()
         }
         return rest.isEmpty ? 3 : nil
+    }
+
+    /// Go's strings.ToLower maps one rune at a time. In particular, it maps
+    /// capital dotted I to one rune, and capital sigma always to ordinary σ.
+    static func routingCase(_ text: String) -> String {
+        if text.utf8.allSatisfy({ $0 < 128 }) { return text.lowercased() }
+        return text.unicodeScalars.map { $0 == "İ" ? "i" : String($0).lowercased() }.joined()
     }
 }

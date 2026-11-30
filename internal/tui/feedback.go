@@ -70,16 +70,18 @@ func failing(msg string) bool {
 	return false
 }
 
-// describe says what a group of operations did to rows, for the status
-// line after undo and redo: rows that came back or went, rows moved, and
-// which fields changed on how many rows. A row that came back or went is
-// not also counted as moved or changed, and takes the rows under it along,
-// as the count a delete gives does.
-func describe(group []outline.Op, under func(id string) []string) string {
+// describeReplay names a single changed row, or counts the rows that came
+// back, went, moved, or changed fields. A restored or removed row takes
+// the rows under it along and is counted only once.
+func (m *Model) describeReplay(verb string, group []outline.Op, priorState string) string {
 	restored, removed := map[string]bool{}, map[string]bool{}
 	moved := map[string]bool{}
 	changed := map[string]map[string]bool{}
+	one := group[0].Row
 	for _, op := range group {
+		if op.Row != one {
+			one = ""
+		}
 		switch {
 		case op.Kind == outline.Insert:
 			restored[op.Row] = true
@@ -98,7 +100,7 @@ func describe(group []outline.Op, under func(id string) []string) string {
 	}
 	for _, set := range []map[string]bool{restored, removed} {
 		for _, id := range slices.Collect(maps.Keys(set)) {
-			for _, kid := range under(id) {
+			for _, kid := range m.under(id) {
 				set[kid] = true
 			}
 		}
@@ -135,17 +137,51 @@ func describe(group []outline.Op, under func(id string) []string) string {
 			names = append(names, fieldWords[f])
 		}
 	}
-	if len(names) > 0 {
-		list := names[0]
-		if len(names) > 1 {
-			list = strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	fields := strings.Join(names, "")
+	if len(names) > 1 {
+		fields = strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	}
+	if title := m.named(one); one != "" && title != "" && len(restored)+len(removed) <= 1 {
+		prefix := strings.ToUpper(verb[:1]) + verb[1:] + " · " + title
+		switch {
+		case restored[one]:
+			return prefix + " restored"
+		case removed[one]:
+			return prefix + " removed"
+		case n > 0 && fields == "":
+			return prefix + " moved"
+		case n > 0:
+			return prefix + " · moved, " + fields + " changed"
+		case fields == "state":
+			return prefix + replayState(priorState, m.tree.Row(one).Fields[sigil.FieldState])
+		case fields != "":
+			return prefix + " · " + fields + " changed"
 		}
-		parts = append(parts, list+" changed on "+rowCount(len(rows)))
+	}
+	if fields != "" {
+		parts = append(parts, fields+" changed on "+rowCount(len(rows)))
 	}
 	if len(parts) == 0 {
-		return "a change to the view"
+		return verb + ": a change to the view"
 	}
-	return strings.Join(parts, ", ")
+	return verb + ": " + strings.Join(parts, ", ")
+}
+
+func replayState(before, after string) string {
+	switch {
+	case after == sigil.Done:
+		return " finished"
+	case after == sigil.Canceled:
+		return " canceled"
+	case after == sigil.Parked:
+		return " parked"
+	case after == "":
+		return " is a note"
+	case before == sigil.Done || before == sigil.Canceled:
+		return " reopened"
+	default:
+		return " is " + after
+	}
 }
 
 // marks are the conditions a match is drawn with: the words and phrases a

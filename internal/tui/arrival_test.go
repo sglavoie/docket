@@ -826,7 +826,7 @@ func TestHeaderCountsAndSums(t *testing.T) {
 	h.press("g", "g", "t", "j", "t", "f", `"Today"`, "enter")
 	wantHeader("Today  · 2 left · 2h")
 	h.press("g", "g", "x")
-	wantHeader("Today  · 1 left · 1 done · 30m")
+	wantHeader("Today  · 1 waiting · 1 done")
 	h.press("j", "x")
 	wantHeader("Today  · all 2 done") // Held closed rows add no estimate; Today counts them as done.
 	h.press("f", `"Projects"`, "enter", "/", `"#est"`, "enter")

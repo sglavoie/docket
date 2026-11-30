@@ -65,7 +65,7 @@ func TestABodyIsWrittenAboveTheRows(t *testing.T) {
 		"    ○ Second",
 	)
 	h.press("u")
-	if h.status() != "undo: body changed on 1 row" {
+	if h.status() != "Undo · Project · body changed" {
 		t.Fatalf("undo says %q", h.status())
 	}
 	h.want(
@@ -335,7 +335,7 @@ func TestABodySurvivesARestart(t *testing.T) {
 		t.Fatalf("the body came back as %q", got)
 	}
 	again.press("u")
-	if again.status() != "undo: body changed on 1 row" {
+	if again.status() != "Undo · Project · body changed" {
 		t.Fatalf("undo after a restart says %q", again.status())
 	}
 }

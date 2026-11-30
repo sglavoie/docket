@@ -825,12 +825,12 @@ func TestAPickForTodayIsSeenOnItsRow(t *testing.T) {
 		t.Fatal("the mark is not in the accent colour")
 	}
 	h.press("f", `"today"`, "enter")
-	h.want("▌ ○ Fix cache #bug · Beta")
+	h.want("▌ ○ Fix cache · Beta #bug")
 	if strings.Contains(h.m.View().Content, c.dim+"Fix") {
 		t.Fatal("a picked row is dim in Today")
 	}
 	h.press("t")
-	h.want("▌ ○ Fix cache #bug · Beta")
+	h.want("▌ ○ Fix cache · Beta #bug")
 	if got := h.m.View().Content; !strings.Contains(got, c.dim+"Fix") {
 		t.Fatalf("an unpicked row did not recede: %q", got)
 	}

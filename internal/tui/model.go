@@ -229,6 +229,7 @@ type Model struct {
 	next       map[string]bool     // each active project's next action, derived in scan
 	first      map[string]bool     // each parent's first workable child, derived in scan
 	inToday    map[string]bool     // the rows in Today, derived in scan
+	waitPicks  int                 // Today's picks still waiting, derived in scan
 	missed     map[string]bool     // picks from an earlier day still open, derived in scan
 	pointers   map[string][]string // the rows linking to each row, in outline order, derived in scan
 
@@ -678,28 +679,36 @@ func (m *Model) picksLeft() int {
 // day turning over says nothing, and nor does a key that has something of
 // its own to say.
 func (m *Model) sayDayDone(left, done int, picksBefore map[string]bool) {
-	if !m.recorded || m.msg != "" {
+	if !m.recorded {
 		return
 	}
 	c := m.closing
 	remaining := m.picksLeft()
 	handoff := false
-	if remaining > 0 && m.at.list == kindToday {
+	if m.at.list == kindToday {
 		for id := range c.rows {
 			if picksBefore[id] {
-				handoff = true
+				m.at.nextToday = m.nextTodayAfter(m.current())
+				handoff = remaining > 0
 				break
 			}
 		}
+	}
+	if m.msg != "" {
+		return
 	}
 	var timing string
 	if len(c.rows) == 1 && c.doing {
 		timing = m.completionTime(c.since, c.line, !handoff)
 	}
 	if handoff {
-		m.msg = "Done · " + strconv.Itoa(remaining) + " left"
-		if next := m.nextTodayAfter(m.current()); next != "" {
-			m.msg += " · Next › " + next
+		if remaining == m.waitPicks {
+			m.msg = "Done · Only waiting picks left"
+		} else {
+			m.msg = "Done · " + strconv.Itoa(remaining) + " left"
+			if next := m.at.nextToday; next != "" {
+				m.msg += " · Next › " + m.named(next)
+			}
 		}
 		if timing != "" {
 			m.msg += " · " + timing
@@ -822,6 +831,9 @@ func (m *Model) rebuild() {
 	m.scan()
 	if m.at.list == kindToday {
 		m.sortToday(m.at.rows, m.at.carried, m.at.sunk)
+		if m.at.nextToday != "" && !m.readyPick(m.at.nextToday) {
+			m.at.nextToday = ""
+		}
 	}
 	// A closed row that was on screen stays until the place is left, so
 	// closing a row never pulls it from under the cursor.
@@ -844,6 +856,14 @@ func (m *Model) rebuild() {
 	}
 	m.vis = m.vis[:0]
 	m.paneTotal = taskTotals{}
+	countRow := func(id string) {
+		t := m.totals[id].own
+		// A held unpicked row still draws, but it is no longer work for Today.
+		// Keep counting the done rows, including a finished carry.
+		if m.at.list != kindToday || m.inToday[id] || t.done > 0 {
+			m.paneTotal.add(t)
+		}
+	}
 	if m.at.query != "" {
 		// A filter shows every row it found but those under one of its own
 		// folds. It counts every match, folded or not, as an outline does.
@@ -854,7 +874,7 @@ func (m *Model) rebuild() {
 				continue
 			}
 			if m.at.matched[v.id] {
-				m.paneTotal.add(m.totals[v.id].own)
+				countRow(v.id)
 			}
 			if under >= 0 && v.depth > under {
 				if v.depth == under+1 {
@@ -872,7 +892,7 @@ func (m *Model) rebuild() {
 		for _, id := range m.at.rows {
 			if m.live(id) {
 				m.vis = append(m.vis, visRow{id, 0})
-				m.paneTotal.add(m.totals[id].own)
+				countRow(id)
 			}
 		}
 	} else {
@@ -1352,6 +1372,10 @@ func (m *Model) replay(from, to *[][]outline.Op, verb string) {
 	}
 	cur := m.current()
 	group := (*from)[len(*from)-1]
+	priorState := ""
+	if row := m.tree.Row(group[0].Row); row != nil {
+		priorState = row.Fields[sigil.FieldState]
+	}
 	inv, err := m.apply(group)
 	if err != nil {
 		m.msg = err.Error()
@@ -1363,10 +1387,11 @@ func (m *Model) replay(from, to *[][]outline.Op, verb string) {
 	}
 	*from = (*from)[:len(*from)-1]
 	*to = append(*to, inv)
+	m.at.nextToday = ""
 	m.keepHistory()
 	m.rebuild()
 	m.seek(group[len(group)-1].Row)
-	m.msg = verb + ": " + describe(group, m.under)
+	m.msg = m.describeReplay(verb, group, priorState)
 	if m.at.list == kindToday {
 		for _, op := range group {
 			if op.Field == fieldTodayPos {

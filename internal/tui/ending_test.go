@@ -21,14 +21,43 @@ func TestTodayCompletionOffersTheNextReadyPickInHeldOrder(t *testing.T) {
 	if h.m.current() != draft || !slices.Equal(h.m.at.rows, order) {
 		t.Fatalf("finishing moved the cursor or a row: %q", h.rows())
 	}
+	h.press("j")
+	if got := h.rowLine("Last"); !strings.Contains(got, "Last · Docket · Next") || h.on() != "Awaiting" {
+		t.Fatalf("cursor movement lost the cue or moved to the wrong row: %q", h.rows())
+	}
 	h.press("u")
 	if h.m.current() != draft || h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Doing {
 		t.Fatalf("undo failed to restore the focused task: %q", h.rows())
+	}
+	if strings.Contains(h.rows(), "· Next") {
+		t.Fatalf("undo kept the cue: %q", h.rows())
 	}
 
 	h.press("G", "x")
 	if got := h.status(); !strings.HasPrefix(got, "Done · 5 left · Next › Earlier") {
 		t.Fatalf("wrapped status = %q", got)
+	}
+	h.press("gg", "t")
+	if strings.Contains(h.rows(), "· Next") {
+		t.Fatalf("unpicked row kept the cue: %q", h.rows())
+	}
+}
+
+func TestTodayDistinguishesWaitingPicksFromWorkLeft(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Docket\n\tSend the draft\n\tGet sign-off $waiting #est=1h\n\tHear back $waiting\n\tExtra pick")
+	h.press("f", `"docket"`, "enter", "gg", "4", "t", "f", `"today"`, "enter")
+	h.press("G", "t", "gg") // an unpicked row stays on screen
+	if got := h.header(); !strings.HasPrefix(got, "Today  · 3 left") {
+		t.Fatalf("header with work left = %q", got)
+	}
+	h.press("x")
+	h.wantStatus("Done · Only waiting picks left")
+	if got := h.header(); got != "Today  · 2 waiting · 1 done" {
+		t.Fatalf("waiting-only header = %q", got)
+	}
+	if strings.Contains(h.rows(), "· Next") || !strings.Contains(h.rows(), "Extra pick") {
+		t.Fatalf("waiting changed the held list or invented a next pick: %q", h.rows())
 	}
 }
 

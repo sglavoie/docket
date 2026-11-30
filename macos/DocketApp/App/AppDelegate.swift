@@ -535,7 +535,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
             guard let target = self?.commandTarget else { return done(nil) }
             // The whole outline, as :export writes it: its tags, contexts and places.
             DocketCommand.run(target, arguments: ["ls"], timeout: 20) { result in
-                done(result.succeeded ? DocketVocabulary(export: result.stdout) : nil)
+                guard result.succeeded else { return done(nil) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let vocabulary = DocketVocabulary(export: result.stdout)
+                    DispatchQueue.main.async { done(vocabulary) }
+                }
             }
         }
         serviceProvider.present = { [weak self] draft in self?.presentCapture(draft) }

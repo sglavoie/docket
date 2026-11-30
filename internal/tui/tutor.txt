@@ -75,6 +75,7 @@ Welcome
 		In Today, J and K reorder the picks; h shows a pick where it lives, and Esc returns to the list.
 		In Today, press a, type a task and Enter: it is captured to the Inbox and picked at once. Esc ends.
 		// Today's header leads with what is left and any near deadline or workload warning, then shows estimates and progress as room allows.
+		// If only waiting picks remain, Today says how many are waiting. Closing a pick marks the next ready row with Next as you move.
 		// The status line speaks up by itself: a pick carried from an earlier day says how long ago, a large estimate with no step under it asks for a smaller first step, and a near deadline names its check.
 		Press $ then doing and Enter: the row shows how long it has been doing, and x later says what it took.
 		Press R, write where this row's work stands, then Enter: the line reads it back while the cursor rests here. R and a blank line takes it off.

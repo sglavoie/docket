@@ -52,7 +52,7 @@ func TestCtrlOGoesBackAlongTheTrailOfJumps(t *testing.T) {
 		}
 		h.press("esc", "esc")
 		// One gained a child, so its flat rendering now includes +1.
-		if h.header() != "Today  · 2 left · next due tomorrow · 1 unsized" || h.rows() != strings.Replace(today, "@tomorrow", "@tomorrow +1", 1) {
+		if h.header() != "Today  · 1 waiting · next due tomorrow" || h.rows() != strings.Replace(today, "@tomorrow · Alpha", "@tomorrow · Alpha +1", 1) {
 			t.Fatalf("Esc lost the held list or its cursor: %q\n%s", h.header(), h.rows())
 		}
 		h.press("ctrl+i")
@@ -211,7 +211,7 @@ func TestHShowsAListsRowWhereItLives(t *testing.T) {
 		}
 		h.want("▌ ○ One @tomorrow", "  ◔ Two ★")
 		h.press("j", "esc")
-		if h.header() != "Today  · 2 left · next due tomorrow · 1 unsized" || h.rows() != before {
+		if h.header() != "Today  · 1 waiting · next due tomorrow" || h.rows() != before {
 			t.Fatalf("return = %q\n%s; want\n%s", h.header(), h.rows(), before)
 		}
 	})

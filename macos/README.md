@@ -188,12 +188,12 @@ predates previews still supports capture and completion.
 A sigil being typed lists what it could become under the field, as the
 capture line completes it: the `#tags` and `##contexts` in use, most used
 first and with how many rows carry each; the `$states`; the date words after
-`@` or `@@`; the `~colour` names; and, after `%`, the top-level projects,
-each inserted as the one word Docket files the row under it by (headings and
-the Inbox are not offered, though a `%name` typed out still reaches them). `Up` and
-`Down` choose, `Tab` or a click takes one, `Enter` takes one unless the word
-already stands as typed (a `%name` that already files under the first project
-listed is sent as it is), and `Esc` closes the list before the panel. What it
+`@` or `@@`; the `~colour` names; and, after `%`, the top-level projects
+and headings with an unambiguous routing word. A heading is shown with its
+full path, as `Docket › Releases`, and taking it inserts that word, as
+`%releases`. `Up` and `Down` choose, `Tab` or a click takes one, `Enter`
+takes one unless the word already files under the first place listed, and
+`Esc` closes the list before the panel. What it
 offers is read with `docket ls`, the whole outline, each time the panel opens
 and after each capture.
 

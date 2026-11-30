@@ -255,7 +255,10 @@ as `14 to do`, followed by their readable `#est` sum, as `14 to do · 6h30m`.
 An outline counts every such row under its root, folded or not; a list counts
 its held rows and a filter its held matches, excluding context ancestors.
 Zero tasks says nothing. Today leads with the work still left, as `3 left`,
-or says `all 5 done` in the accent colour when nothing is left. It gives
+or says `all 5 done` in the accent colour when nothing is left. When the
+only remaining picks shown are waiting, it says `2 waiting` and skips
+estimates and workload cues. An unpicked row stays in the pane but stops
+counting as remaining work. The header gives
 the earliest near deadline, as `next due Wed` in the warning colour, or
 the number overdue in the alert colour. An overloaded day shows the
 usual day in the warning colour before future deadlines. Deadlines due
@@ -378,8 +381,12 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   done today`. Finishing a pick in Today with work left leads with
   `Done · 1 left · Next › Send installer to Ana`. Next names the
   first open pick ready to start after the cursor in the held Today order,
-  wrapping to the top if needed, and is omitted if none is ready. The cursor
-  and rows stay in place, and any elapsed time follows the cue.
+  wrapping to the top if needed. A `Next` label stays on that row as the
+  cursor moves, using `›` beside its state glyph when the label cannot
+  fit. It clears on undo or redo, when the next pick becomes unavailable,
+  or when Today is reopened. A completion that leaves only waiting picks
+  says `Done · Only waiting picks left`. The cursor and rows stay in
+  place, and any elapsed time follows the cue.
   The rows such a change finished as done are lit for a
   moment, as a copy lights what it took, wherever they are drawn, so a row
   done is seen to be done: for 300 ms, while its glyph sweeps from a
@@ -511,10 +518,9 @@ way; closing it returns to the pane at once.
   the way to set it down: `:all, then $p parks every row here · u brings
   them back`. It is a hint, not a second route: the keys are the ordinary
   ones.
-  In Today with fewer than 72 columns in the pane, the project follows
-  the title and deadline, ahead of secondary metadata. Tags and estimates
-  are drawn on the cursor's row, and a tag the filter matched is still
-  drawn on any row.
+  In Today, the project follows the title and deadline, ahead of secondary
+  metadata at every width. Tags and estimates are drawn on the cursor's
+  row, and a tag the filter matched is still drawn on any row.
   Each thing
   said after a row is led by a dot that stays with it when the row wraps.
   Nothing folds in a flat view, so a note there shows `·` whatever it holds
@@ -1470,9 +1476,10 @@ the row is already first or last of its siblings, and that `<<`, `>>` or `m`
 move it elsewhere.
 
 `u` and `Ctrl+R` say on the status line what they took back or made
-again, since undo is the only safety net (rule 1): rows that came back,
-rows gone, rows moved, and which fields changed on how many rows, as
-`undo: 3 rows back` or `redo: text and tags changed on 2 rows`. A row that came back or went is
+again. They name a single affected row, as in `Undo · Draft release notes
+reopened`. For several rows they count what came back, went, moved, or
+changed fields, as in `undo: 3 rows back` or `redo: text and tags changed on
+2 rows`. A row that came back or went is
 counted with the rows under it, as a delete counts them. A counted
 undo says how many steps it took, as `undo: 3 steps`.
 
@@ -2151,8 +2158,9 @@ global shortcut that shows or hides it. It runs the ordinary `docket` on a
 pty inside an embedded Ghostty terminal and changes nothing in the outline
 by itself; [`macos/README.md`](macos/README.md) is its contract. Quick capture
 is `docket add`, and the overdue count it shows is `docket ls '@overdue'`.
-Quick capture completes a sigil being typed as the capture line does, and a
-`%name` with a top-level project, from what `docket ls` prints.
+Quick capture completes a sigil being typed as the capture line does. For
+`%name`, it offers projects and the full paths of headings that a single
+word can reach unambiguously, from what `docket ls` prints.
 Before Enter submits the line, it previews the destination, the first
 unmatched `%name` and the resolved deadline and start date. Its internal
 `--capture-preview` query uses the Go capture parser and a read-only
