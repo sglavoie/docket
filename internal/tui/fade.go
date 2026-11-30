@@ -69,7 +69,8 @@ var trueColor = regexp.MustCompile(`\x1b\[([34])8;2;(\d+);(\d+);(\d+)m`)
 
 // fadeLines draws lines at reveal of the way from the background to their
 // own colours. Text drawn in the terminal's default colour is given the
-// palette's, so it fades with the rest.
+// palette's, so it fades with the rest. Each line ends reset, so its faded
+// colours never carry into the sidebar on the next line or the bottom line.
 func (m *Model) fadeLines(lines []string, reveal float64) {
 	if reveal >= 1 {
 		return
@@ -86,6 +87,6 @@ func (m *Model) fadeLines(lines []string, reveal float64) {
 				out += ";" + strconv.Itoa(int(math.Round(ground[k]+(float64(v)-ground[k])*reveal)))
 			}
 			return out + "m"
-		})
+		}) + sgrReset
 	}
 }

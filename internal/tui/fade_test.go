@@ -2,10 +2,14 @@ package tui
 
 import (
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // faded turns the fade on for one test, slow enough that it is still at
@@ -57,6 +61,37 @@ func TestAnotherPlaceEasesIn(t *testing.T) {
 	}
 	if h.m.stepFade(fadeMsg{h.m.fadeGen}) != nil {
 		t.Fatal("a finished fade asked for another frame")
+	}
+}
+
+// The fade's colours end with the pane's line: the sidebar on the line
+// below and the bottom line are drawn as they are with no fade running.
+func TestTheFadeStaysInThePane(t *testing.T) {
+	faded(t)
+	h := project(t).wide()
+	h.press("tab", "j")
+	cells := func() [][]uv.Cell {
+		lines := uv.NewStyledString(h.raw()).Lines(ansi.WcWidth)
+		out := make([][]uv.Cell, len(lines))
+		for i, line := range lines {
+			out[i] = []uv.Cell(line)
+		}
+		return out
+	}
+	fading := cells()
+	h.m.fadeAt = time.Time{}
+	still := cells()
+	sw := h.m.sideWidth()
+	for y := range still {
+		last := y == len(still)-1
+		for x := range still[y] {
+			if x >= sw && !last {
+				break
+			}
+			if !reflect.DeepEqual(fading[y][x].Style, still[y][x].Style) {
+				t.Fatalf("line %d column %d is faded outside the pane", y, x)
+			}
+		}
 	}
 }
 
