@@ -22,8 +22,8 @@ func TestTutorReads(t *testing.T) {
 	h := start(t).wide()
 	lines := readPaste(tutorText)
 	// A body line is written under its row after "> " and is no row.
-	rows := strings.Count(tutorText, "\n") - strings.Count(tutorText, "\t> ")
-	if len(lines) < 35 || len(lines) > 50 || len(lines) != rows {
+	rows := strings.Count(tutorText, "\n") - strings.Count(tutorText, "\t> ") - strings.Count(tutorText, "\t>\n")
+	if len(lines) < 150 || len(lines) != rows {
 		t.Fatalf("tutorial has %d parsed rows for %d lines", len(lines), rows)
 	}
 	for i, line := range lines {
@@ -31,7 +31,7 @@ func TestTutorReads(t *testing.T) {
 			if line.level != 0 || line.text != "Welcome" {
 				t.Fatalf("tutorial root = %+v", line)
 			}
-		} else if line.level < 1 || line.level > 2 {
+		} else if line.level < 1 || line.level > 3 {
 			t.Fatalf("stray tutorial line %d: %+v", i+1, line)
 		}
 		for _, word := range strings.Fields(line.text) {
@@ -47,7 +47,7 @@ func TestTutorReads(t *testing.T) {
 	if n != len(lines) || text != tutorText {
 		t.Fatalf("tutorial does not round-trip through import/export (%d rows):\n%s", n, text)
 	}
-	if got := h.m.tree.Row(h.m.current()).Text(); got != "Move, fold and zoom:" || !strings.Contains(h.rows(), "Press j and k") {
+	if got := h.m.tree.Row(h.m.current()).Text(); got != "Essentials:" || !strings.Contains(h.rows(), "Press j and k") {
 		t.Fatalf("tutorial did not open its first exercises: %s", h.rows())
 	}
 }

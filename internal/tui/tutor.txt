@@ -1,48 +1,193 @@
 Welcome
-	Move, fold and zoom:
-		Press j and k to move between these rows; gg returns to the first and G reaches the last.
-		Press H to reach this heading, h to fold it, then l to unfold it.
+	Essentials:
+		Press j and k to move between these rows; gg returns to the first and G reaches the last, as Home and End do.
+		Press o here, type a task of your own, then Esc to keep it; O adds one above instead, and u takes each back.
+		Press A on this row, add a word, then Esc; I starts typing at the beginning instead.
+		Press x to close this task and x again to reopen it; the heading counts your progress.
+		Press \! to flag this row, then t to pick it for Today, where it shows ★; press each again to clear it.
+		Press dd on this row, u to bring it back and Ctrl+R to take it again; u once more keeps it. Nothing ever asks for confirmation.
+		Press / then practice and Enter to keep a filter of the rows holding that word; Esc shows the outline again. #practice
 		Press Enter on this row to zoom into it: its body heads the pane, and k steps into it. Esc twice brings you back.
 			> A body holds what does not fit on a row's line: notes, a draft, what was agreed.
-		Press ] for the next heading and [ to come back; then ] to continue.
+		Press a, type a task, then Enter to capture it in the Inbox; another line opens, and Esc or a blank Enter ends capture.
+		Press f, type Inbox and Enter to visit it; Ctrl+O returns here.
+		Type :help and Enter for the reference; ] and [ walk its sections, and Esc returns here.
+		// Ctrl+C or :q quits. Every change is saved as it is made, and u undoes it even after a restart.
 	Add and type:
-		Press o here, type a task of your own, then Esc to keep it; u takes it back.
-		Press A on this row, add a word, then Esc; I starts at the beginning and cc retypes the text.
-		Press w to step into this row; w and b move by word, cw changes a word, then Esc twice returns.
+		Press cc on this row, type new words, then Esc: the text is replaced and the tag stays. #practice
+		Press o, type a task and Enter: a fresh row opens below it, so rows are typed one after another. Esc on the empty one ends.
 		Press o and type two words; Left then Enter splits the line, and Backspace at its start joins the pieces with a space.
+		Press o, type a word, then Tab to indent it under this row and Shift+Tab to bring it back; Esc keeps it.
+		Press A and type \#pr at the end: a tag already in use is suggested in dim text, and Right accepts it. Esc, then u restores the row.
+		Press A here, then Up and Down to type on into the rows above and below; Esc keeps every change.
+		Press A, then Home or Ctrl+A for the start and End or Ctrl+E for the end; Ctrl+U cuts before the caret. Esc, then u restores it.
+		Press A, then Alt+Left and Alt+Right to move by word and Alt+Backspace to delete one; Esc, then u restores it.
+		Press gi on any row to type again where typing last ended, caret and all; Esc keeps it.
+		Copy a few lines of text from elsewhere and paste them on this row: each line becomes a row below, indented lines go deeper, and one u removes them all.
 	States and sigils:
-		Press x to close this task and x again to reopen it; the heading counts your progress.
-		Press \! to flag this row, then t to pick it for Today; press each again to clear it.
 		Press A here and append \#practice and \@fri then Esc to keep the tag and deadline as fields.
-		Press # then practice and Enter to stamp this row; -#practice and Enter removes the tag.
-		Press $ then waiting and Enter here; u restores its state. Try \$doing or \$parked too.
-		Press @ then \@mon and Enter for a start day; * then 2w and Enter repeats this row. Use u twice to restore it.
+		Press # then practice and Enter to stamp this row; - then \#practice and Enter removes the tag.
+		Press $ then waiting and Enter here; u restores its state. Try \$doing too, then \$parked and \$canceled and \$note as well.
 		Press # then est=30m and Enter here; see the time added to the header, then u to remove it.
+		Press \^ to pin this row first among its siblings; \^ again unpins it and it returns to its place.
+		Press # then \#home and Enter to give this row the context [home]; - then ## and Enter takes it off.
+		Press I, type // and a space, then Esc: the row becomes a note, drawn with a dot; I and deleting // makes it a task again.
+		Press o and type a line ending in a colon, then Esc: it becomes a heading, which ] and [ find and which counts what is under it.
+		// A row at the top level or ending in a colon is a note; every other row is a task, so o under a task adds a subtask. A backslash, as in \#tag, keeps a sigil as text.
+		Press f, type Projects and Enter, then H until the cursor reaches Welcome; ~ then teal and Enter colours this project, and Tab walks the colour names; a hex value works too. u restores it and Ctrl+O returns.
+	Filter:
+		Type /#practice then Enter to find this tagged row; Ctrl+T switches flat and context views, and Tab completes a sigil being typed, Shift+Tab walking back. #practice
+		Press / then "first workable" and Enter to match that phrase; Esc returns, then n and N walk its matches.
+		Type /$next then Enter for this project's first workable task; Esc returns to all rows.
+		Type /$first then Enter for the first workable sibling under every parent; /$first -<$ keeps the next action under each heading and project. Esc returns.
+		Type /#practice|! and Enter for rows tagged practice or flagged: a bar joins alternatives.
+		Type /practice -"first workable" and Enter: a leading minus leaves out what follows it.
+		Type /( practice | workable ) -#practice and Enter: brackets group terms, with blanks around them, and -( leaves a group out.
+		Type /=practice and Enter to match the word on a row's own line only; without = words match bodies too.
+		Type /_#practice and Enter for the rows with a practice row under them; ^, < and > test ancestors, the parent and the children the same way.
+		Type /practice and Enter, then Esc; gn steps into the first match and gN the last; cw changes it, Esc, then n and . change the next. u restores each.
+		Type /#practice and Enter, then :save practice and Enter: it joins the sidebar and F; :forget practice drops it.
+		// Edits never take a row out of a kept filter; change the query to read the rows again. Flat results put closed rows last.
+	Capture and travel:
+		Press a and type Try this %Welcome and press Enter then Esc to file a task in this project.
+		Press m here, type Inbox and Enter to move this row there; u returns it to this heading.
+		Press f, type Commands and Enter to go to that heading; Ctrl+O returns and Ctrl+I goes forward again.
+		Press f and Enter with nothing typed to open the Inbox; Up and Down choose among names, and Esc leaves.
+		Press Tab, then cw, type a new name for Welcome and Esc; u in the sidebar brings the name back.
+		Press Tab to focus the sidebar, k to visit a place, then Enter to work there; Ctrl+O returns.
+		// In the sidebar a project shows @ for a deadline near or overdue, ∅ with nothing to do, or else how many days it has gone untouched.
+	Move, fold and zoom:
+		Press H to reach this heading, h to fold it, then l to unfold it.
+		Press ] for the next heading and [ to come back.
+		Press } and { to step to the next and previous sibling; ) and ( reach the last and the first.
+		Press zj and zk to jump between rows with rows under them, such as the next one.
+		Press zc on this row to fold it with everything under it, then zo to open it all again.
+			A first step
+			A second step
+		Press zM to fold everything in the pane and zR to open it all; zm and zr fold and open one level at a time.
+		Press Ctrl+D and Ctrl+U to move half a pane; Ctrl+F and Ctrl+B, or PgDn and PgUp, move a whole pane.
+		Press zt, zz and zb to draw this row at the top, the middle and the bottom of the pane.
+		Press Ctrl+E and Ctrl+Y to scroll the pane a row under the cursor; 5 then Ctrl+E scrolls five.
+		// Esc clears a selection first, then a filter, then zooms back out.
+	Today and doing:
+		Press t on this row and the next, then f, type Today and Enter: your picks wait there.
+		This task is picked together with the row above.
+		In Today, J and K reorder the picks; h shows a pick where it lives, and Esc returns to the list.
+		In Today, press a, type a task and Enter: it is captured to the Inbox and picked at once. Esc ends.
+		// Today's header counts what is left, sums estimates, says how many a day you usually finish, and names picks with no estimate and deliveries due within 3 days.
+		// The status line speaks up by itself: a pick carried from an earlier day says how long ago, a large estimate with no step under it asks for a smaller first step, and a near deadline names its check.
+		Press $ then doing and Enter: the row shows how long it has been doing, and x later says what it took.
+		Press R, write where this row's work stands, then Enter: the line reads it back while the cursor rests here. R and a blank line takes it off.
+		Press $ then doing and Enter on this row too: the line says how many rows are doing and which has no left-off note.
+		Press $ then doing and Enter, then $ then open and Enter: work put down without a left-off note says so.
+		Press @ then tomorrow and Enter, then C, write what to check before delivering, and Enter: the line reads both back as the deadline nears.
+		Press F, type now and Enter for each doing row with the steps still open under it; Ctrl+O returns, and $ then open puts the rows above down.
+		Press Tab and visit Waiting and Stale: rows waiting on others, and open rows untouched for two weeks. Ctrl+O returns.
 	Counts and operators:
-		Press 2j to move two shown rows; 2k returns. :numbers and Enter shows each row's distance.
-		Press yy here, then p to put a new copy below; u removes the copy.
+		Press 2j to move two shown rows; 2k returns. :numbers and Enter shows each row's distance, 5G goes to the fifth row, and :numbers hides them again.
+		Press yy here, then p to put a new copy below and P one above; 2u removes both, as a count repeats u and Ctrl+R.
 		Press dd on this row, then u to restore it; d followed by j deletes this row and the next in one step.
+		Press 3x here to close this row and the two below in one step; u reopens them.
+		Press y then } to copy this row and the next sibling, then P to put them above; u removes them.
 		Press >> on this row to indent it under the row above, then << to bring it back; J and K reorder it.
 		Press \! here, j then . to flag the next row too; u twice restores both.
 		This task receives the repeated flag from the row above.
+		Press yy here, then dd on the next row: p puts the deleted row, while gp still puts this copy and gP puts it above. u four times restores both.
+		This task is deleted and put back by the row above.
+		Press dic on this row to delete the steps under it, then u; <ic lifts them out after it, and yis copies this row with all its siblings.
+			A step under this row
+			Another step
 	Selection:
 		Press v here to pick this row and step down; press v again to pick the next.
 		Press \! to flag both selected rows in one step; u takes it back and Esc clears the selection.
 		Press V then j to sweep two rows, x to close both, u to undo, then Esc to clear.
 		This task closes together with the row above in the sweep.
-	Filter:
-		Press / then practice and Enter to keep a text filter; Esc shows the outline again. #practice
-		Type /#practice then Enter to find this tagged row; Ctrl+T switches flat and context views, and Tab completes a sigil being typed. #practice
-		Type /$next then Enter for this project's first workable task; Esc returns to all rows.
-		Type /$first then Enter for the first workable sibling under every parent; Esc returns.
-		Press / then "first workable" and Enter to match that phrase; Esc returns, then n and N walk its matches.
-	Capture and travel:
-		Press a, type a task, then Enter to capture it in the Inbox; Esc ends capture.
-		Press a and type Try this %Welcome and press Enter then Esc to file a task in this project.
-		Press f, type Inbox and Enter to visit it; Ctrl+O returns here and Ctrl+I goes forward again.
-		Press m here, type Inbox and Enter to move this row there; u returns it to this heading.
-		Press Tab to focus the sidebar, k to visit a place, then Enter to work there; Ctrl+O returns.
-	Undo and commands:
-		Press dd on this row, u to undo, Ctrl+R to redo, and u once more to keep it.
-		Type :help and Enter for the reference; ] and [ walk its headings, and Esc returns here.
+		Press V then 2j, o to swap the ends, then k to grow the sweep upward; Esc clears it.
+		Press gv to select again the rows last cleared; Esc clears them.
+		Type :all and Enter to select every shown row, then Esc; under a filter it selects only the matches.
+		Type /#practice and Enter, :all and Enter, then - and \#practice \#drill and Enter: every match is retagged in one step. u restores it.
+		// While rows are selected, x \! \^ t dd yy m L and stamps act on all of them; > < J K move neighbours together, and m with a blank Enter brings them where o would add.
+	Inside a row:
+		Press w to step into this row; w and b move by word, cw changes a word, then Esc twice returns.
+		Press e to step onto the end of the first word, then W, B and E to move by words between blanks; ge and gE go back to the end of the word before.
+		Press w, then 0 and $ to reach the ends of the line and \^ its first word; h and l move a character.
+		Press w, then f and a letter to find it on the line, F backwards; t and T stop just before; ; repeats and , reverses.
+		Press w, then % to jump between these (paired) brackets.
+		Press w, then i to type before the caret or a after it; I and A type at the start and the end.
+		Press w, then x and X delete a character, D the rest of the line, C changes it and s a character; u undoes each.
+		Press w, then r and a letter to replace one and ~ to switch its case; Esc twice, then u restores the row.
+		Press w, then dw, c2e or d$: d, c and y take a motion. u undoes each.
+		In "this quoted phrase" press w, then ci" to change what the quotes hold, or a" to take the quotes too; ciw changes a word, daw deletes it with its blank, and iW and aW count words between blanks.
+		In (these brackets) press w, then di( to empty them or da( to take them too; ib and iB work as i( and i{.
+		Press @ then fri and Enter, then w and ci@ to retype the deadline; da# drops the tag, and i$, i~ and i* take the state, the colour and the repeat the same way. #practice
+		Press w, then gUiw to make a word upper case, guiw lower and g~iw switches it; gUU takes the whole line.
+		Press w, then Ctrl+A to add to the number 41 and Ctrl+X to take from it; 5 then Ctrl+X takes five.
+		Press w, then yiw to copy a word and p or P to put it after or before the caret.
+		Press w, then v and motions to select text; u and U lower and upper it, and o goes to the other end.
+		Press w, then * on a word to filter by it; Esc returns.
+		Press w, change a word, then u and Ctrl+R undo and redo inside this visit, and . repeats the change.
+		Press w, then j and k to move into the rows below and above by drawn line, still in the text.
+		Type /practice and Enter, then w: n and N step from one place the filter found to the next, row to row. #practice
+	Days and repeats:
+		Press @ then fri and Enter for a deadline; the status line names the day while you type it.
+		Press @ then +3d, eow, eom or dec4 and Enter: dates can be relative or named, and one outside this year names its year.
+		Press @ then \@mon and Enter for a start day; * then 2w and Enter repeats this row. Use u twice to restore it.
+		Press @ then fri and Enter, then Ctrl+A and Ctrl+X move the deadline a day later and earlier; 7 then Ctrl+A moves it a week.
+		Press @ then fri and Enter, then @ then ++1w to shift the deadline a week; --3d moves it back, and with a second @ the same shifts a start day.
+		Press * then weekly and Enter, @ then fri and Enter, then x: closing a repeating row moves its date and reopens it.
+		Press - then @ and Enter to remove a deadline; -@@, -* and -~ remove the start, the repeat and the colour.
+		Press $ then waiting, @ then \@today and * then 3d: a waiting row with a start comes back to Today every 3 days while it waits.
+		// Typing a row's line with A shows its dates as YYYY-MM-DD; edit them there too.
+	Bodies:
+		Press Enter on this row, then k: no body · A writes one. Press A, type, Enter for a new line and Tab for a tab, then Esc until you are back.
+		A row with a body shows ≡ after its text, like this one; Enter opens it, then k steps in.
+			> The first paragraph has two sentences. This is the second.
+			>
+			> The second paragraph starts here. It also has a second sentence.
+			>
+			> A third paragraph closes the body.
+		In that body, { and } move by paragraph, ( and ) by sentence, gg and G to the first and last line; j past the last line returns to the rows.
+		In that body, dap deletes a paragraph with the blank line after it and dip without; dd, cc and yy take whole lines, and p and P put them.
+		In that body, o and O open a line below and above, and J joins the next line on; Esc returns, and one u undoes the whole visit.
+		In that body, zc folds it to its first line above the rows, zo keeps it open and za turns it over.
+	Links and trails:
+		Press L here, type the first two words of the next row and Enter: this row now points there with →, and gl follows it.
+		Target row, drawn with ← once linked; gL here goes back to the row that links to it.
+		Type /$blocked and Enter: the linking row is blocked while this one is still to do. Esc returns, and L with a blank Enter removes a link.
+		Press gx here to open https://example.com in your browser; a Mail link or a file path opens the same way.
+		Type /practice and Enter, then Ctrl+T for a flat list and gf on a match: you go to its project with the cursor on the row.
+		Press g; to go back through the rows changed this session, and g, to come forward again.
+		// Ctrl+O and Ctrl+I go back and forward along jumps: f, F, gf, sidebar visits and links.
+	More filters:
+		Press F, then suggest and Enter for what could be picked for Today; slipping lists carried picks and overdue rows.
+		Press F for stuck, rows doing a week or waiting two, and for blocked; Ctrl+O returns from each.
+		Press F for deliveries, tasks due within 3 days or overdue, and for recent, tasks left to do, newest first.
+		Press # then est=10m and Enter here, then F and small: open tasks of 15 minutes or less, or tagged quick. u removes the estimate.
+		Type /#est and Enter for rows with an estimate; /#est=30m holds that value, /#est<15m at most and /#est>1h at least.
+		Type /@overdue and Enter for past deadlines; /@week, /@<fri and /@>+1w read deadlines the same way, and /@@later finds later starts.
+		Type /~7d for rows whose state changed this week and /~~7d for rows edited; a ~ alone lists every row, newest first.
+		Type /$project for every project, /$pinned for pinned rows, /-# for untagged rows and /-$ for notes.
+		Type /$today for rows picked or starting today, /$missed for picks carried from an earlier day, and /$unchecked for deadlines with no check.
+		Type /& for rows with a link, /&practice for links to matching text, and /&. for links to the cursor's row.
+		// The status line reads each filter back in words while you type it.
+	Commands:
+		Type / then Up to bring back the filters used before; stamp lines recall the same way. On : Tab completes a command name, and :sort and a space, then Up, recalls earlier sorts.
+		Type :help, then / and a word: the page finds it as you type, and n and N step through the matches.
+		Type :closed and Enter to hide done and canceled rows; :closed again shows them.
+		Type :fold 1 and Enter to show only these headings; :fold 2 opens them again.
+		Press j into the rows under this one and type :sort then Enter: they sort by text, and u restores them; :sort @ \! $ sorts by deadline, flag and state, ~ by the newest change and a doubled ~ by the newest edit, and \#name by a tag's value.
+			cherry
+			Apple
+			banana
+		One old word here: type :s/old/new and Enter on this row, and every old in it becomes new; any separator works, and a selection changes every selected row. u restores it.
+		Press x on a row, then type :archive and Enter: closed work moves under Archive: at the end of this project. u restores it.
+		Type :review and Enter for the projects, longest untouched first; f, Welcome and Enter returns here.
+		Press ?, i or Space here: keys from other programs name the Docket key that does the job.
+	Outside the app:
+		// :export writes the whole outline to a text file, docket-YYYY-MM-DD.txt in your home folder unless you name one.
+		// :import and a file reads indented rows after the cursor; .taskpaper, .opml and .bike files are read as what they are.
+		// :sync and a folder shares the outline through a synced folder; :sync off stops.
+		// :backup copies the database off this machine now, and hourly by itself, to Docket Backups in iCloud Drive; :backup off stops.
+		// Run with DOCKET_BELL=1 to ring the terminal bell when rows are finished; Docket.app runs this outline in a window of its own on macOS.
+		// In a shell, docket add captures a row, and docket ls prints a filter's matches or the whole outline.
 		Press Tab to focus the sidebar, where Welcome is chosen, and dd to remove this tutorial; u brings it back. :tutor brings a fresh one.

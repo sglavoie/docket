@@ -713,17 +713,17 @@ func TestTheSidebarDeletesAProjectAndUndoesIt(t *testing.T) {
 		t.Fatalf("a waiting d is not shown: %q", got)
 	}
 	h.press("d")
-	if h.m.msg != "deleted 47 rows" || !h.m.sideFocus {
+	if h.m.msg != fmt.Sprintf("deleted %d rows", len(readPaste(tutorText))) || !h.m.sideFocus {
 		t.Fatalf("msg = %q, focus = %v", h.m.msg, h.m.sideFocus)
 	}
 	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "Alpha ∅", "▌ Beta ∅")
 	h.press("u")
-	if h.m.msg != "undo: 47 rows back" {
+	if h.m.msg != fmt.Sprintf("undo: %d rows back", len(readPaste(tutorText))) {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
 	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "Alpha ∅", "Beta ∅", "▌ Welcome")
 	h.press("ctrl+r")
-	if h.m.msg != "redo: 47 rows gone" {
+	if h.m.msg != fmt.Sprintf("redo: %d rows gone", len(readPaste(tutorText))) {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
 	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "Alpha ∅", "▌ Beta ∅")

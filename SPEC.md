@@ -1085,7 +1085,7 @@ in help they retain half-page scrolling.
 
 ### Help
 
-`:help` opens a reference in eight sections, in the tutorial's order. The
+`:help` opens a reference in eight sections. The
 first screen gives the essentials; `]` and `[` go to the next and previous
 heading. `j` and `k`, paging keys and `gg` and `G` scroll; any other key
 closes it. `/` opens a `Search ›` line on the status row: the page goes, as
@@ -1104,7 +1104,12 @@ the pane's width and no wider than 88 columns; keys named inside a
 description are bold and a note on the line above is dim. A section groups
 its lines under bold sub-headings. Narrower than 48 columns the keys sit
 above what they do. `:tutor` teaches on editable outline rows, read through the same
-reader as `:import`. `dd` on its `Welcome` project removes it; another
+reader as `:import`. It covers every key and feature help lists, ordered by
+how much a day uses it: an `Essentials` heading of the daily keys first,
+then a heading per subject, each exercise one row to act on. What changes
+things outside the outline (`:export`, `:import`, `:sync`, `:backup`,
+`docket add` and `docket ls`) is a note to read, not an exercise. `dd` on
+its `Welcome` project removes it; another
 `:tutor` makes a fresh copy with new row identities. Exercises that act on
 the next row have a sibling task to receive the action. The split-and-join
 exercise names the space inserted by a join; sidebar travel starts with
