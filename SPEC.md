@@ -375,7 +375,12 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   user makes that finishes rows says how many the day has finished,
   wherever they are, as `3 done today`; one that closes the last open
   pick says so too, once, as `today is done: every pick is closed · 4
-  done today`. The rows such a change finished as done are lit for a
+  done today`. Finishing a pick in Today with work left leads with
+  `Done · 1 left · Next › Send installer to Ana`. Next names the
+  first open pick ready to start after the cursor in the held Today order,
+  wrapping to the top if needed, and is omitted if none is ready. The cursor
+  and rows stay in place, and any elapsed time follows the cue.
+  The rows such a change finished as done are lit for a
   moment, as a copy lights what it took, wherever they are drawn, so a row
   done is seen to be done: for 300 ms, while its glyph sweeps from a
   circle filling, `◍` then `◉`, to the check, in the accent, a third of
@@ -506,6 +511,10 @@ way; closing it returns to the pane at once.
   the way to set it down: `:all, then $p parks every row here · u brings
   them back`. It is a hint, not a second route: the keys are the ordinary
   ones.
+  In Today with fewer than 72 columns in the pane, the project follows
+  the title and deadline, ahead of secondary metadata. Tags and estimates
+  are drawn on the cursor's row, and a tag the filter matched is still
+  drawn on any row.
   Each thing
   said after a row is led by a dot that stays with it when the row wraps.
   Nothing folds in a flat view, so a note there shows `·` whatever it holds
@@ -1230,10 +1239,13 @@ the next key; nothing is stored in the outline and no key is added.
   logged and does not sync.
 - **Coming back to the window.** The terminal reports when the window
   loses and regains focus. Back after 10 minutes or more, the status line
-  reads the work in hand back, as `back after 25m · doing: Draft report ·
-  left off: Next: reproduce it with an expired token`, or `back after 1d ·
-  3 rows doing: /$doing lists them`, or with nothing doing names where to
-  start. With nothing to take up it says nothing, and it never covers a
+  reads the work in hand back. If the pane's cursor is already on a
+  doing row with a note, it leads with `Left off · Reproduce it with an
+  expired token` and puts the time away after the note. Elsewhere it names
+  the work, as `back after 25m · doing: Draft report · left off: Reproduce
+  it with an expired token` or `back after 1d · 3 rows doing: /$doing lists
+  them`. With nothing doing it names where to start. With nothing to
+  take up it says nothing, and it never covers a
   message that something was not written. A terminal that reports no
   focus says none of it.
 - **The week behind.** The first launch of a week, Monday to Sunday, or
@@ -2130,7 +2142,7 @@ with neither leaves nothing, and a quit that failed leaves only its error.
 `docket --version` prints `docket version V (commit: C, built: T)`, the
 parentheses left out of a plain `go build`.
 
-These are the only commands; everything else is done in the outline.
+These are the commands for use from a shell.
 
 ### Docket.app
 
@@ -2141,6 +2153,10 @@ by itself; [`macos/README.md`](macos/README.md) is its contract. Quick capture
 is `docket add`, and the overdue count it shows is `docket ls '@overdue'`.
 Quick capture completes a sigil being typed as the capture line does, and a
 `%name` with a top-level project, from what `docket ls` prints.
+Before Enter submits the line, it previews the destination, the first
+unmatched `%name` and the resolved deadline and start date. Its internal
+`--capture-preview` query uses the Go capture parser and a read-only
+outline snapshot.
 Its Today widget draws what `docket ls '$today'` and `docket ls '@overdue'`
 print, and Spotlight finds the open rows `docket ls` prints; choosing one
 types `Esc`, `f`, the row's text and `Enter`, so Go to shows it and nothing

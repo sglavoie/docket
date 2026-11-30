@@ -522,6 +522,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
             return "Docket could not be found. Check Settings › Advanced."
         }
         quickCapture.onCaptured = { [weak self] in self?.refreshReadings() }
+        quickCapture.readPreview = { [weak self] line, done in
+            guard let target = self?.commandTarget else { return done(nil) }
+            DocketCommand.run(target, arguments: ["--capture-preview", line], timeout: 3) { result in
+                let preview = result.succeeded
+                    ? try? JSONDecoder().decode(DocketCapturePreview.self, from: Data(result.stdout.utf8))
+                    : nil
+                done(preview)
+            }
+        }
         quickCapture.readVocabulary = { [weak self] done in
             guard let target = self?.commandTarget else { return done(nil) }
             // The whole outline, as :export writes it: its tags, contexts and places.

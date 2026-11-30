@@ -29,9 +29,7 @@ struct DocketCommandTarget: Equatable {
     let environment: [String: String]
 }
 
-/// Runs `docket add` and `docket ls` beside the window's session. Both are
-/// separate windows on the database under SPEC.md's Two windows, so they need
-/// nothing from the running one.
+/// Runs short-lived Docket commands beside the window's session.
 enum DocketCommand {
     private static let queue = DispatchQueue(label: "io.github.sglavoie.docket.command", qos: .userInitiated, attributes: .concurrent)
 
@@ -92,6 +90,26 @@ enum DocketCommand {
             stdout: String(decoding: out, as: UTF8.self),
             stderr: String(decoding: err, as: UTF8.self)
         )
+    }
+}
+
+/// How the Go capture parser reads a draft, before anything is added.
+struct DocketCapturePreview: Decodable {
+    let destination: String
+    let unmatched: String?
+    let due: String?
+    let start: String?
+
+    var message: String {
+        var parts: [String]
+        if let unmatched {
+            parts = ["No match for \(unmatched)", destination == "Inbox" ? "Inbox" : "Files in \(destination)"]
+        } else {
+            parts = ["Files in \(destination)"]
+        }
+        if let due { parts.append("Due \(due)") }
+        if let start { parts.append("Starts \(start)") }
+        return parts.joined(separator: " · ")
     }
 }
 

@@ -134,6 +134,17 @@ func (m *Model) doingSays(lead string) string {
 	return said
 }
 
+// focusedResume is the note on a doing row already under the pane's cursor.
+func (m *Model) focusedResume() string {
+	if m.sideFocus || m.help || m.ask != nil || m.edit != nil {
+		return ""
+	}
+	if r := m.tree.Row(m.current()); r != nil && r.Fields[sigil.FieldState] == sigil.Doing {
+		return r.Fields[fieldResume]
+	}
+	return ""
+}
+
 // startHere names one row to begin with when nothing is in hand: the
 // soonest near delivery still open, else, after time away, the first row
 // /small finds, since a cold start goes best on a small step, else the
@@ -275,8 +286,8 @@ func (m *Model) markSeen() {
 }
 
 // welcomeBack reads the work in hand back when the window has its focus
-// again after a while away, as `back after 25m · doing: Draft report · left
-// off: …`, or names where to start when nothing is in hand. It says nothing
+// again after a while away. With the cursor already on the work, the note
+// leads. With nothing in hand, it names where to start. It says nothing
 // over a message that something was not written, and nothing when there is
 // nothing to take up.
 func (m *Model) welcomeBack() {
@@ -286,9 +297,18 @@ func (m *Model) welcomeBack() {
 		return
 	}
 	m.blurred = 0
+	back := "back after " + awayFor(away)
+	week := m.lookBack()
+	if note := m.focusedResume(); note != "" {
+		m.msg = "Left off · " + note + " · " + back
+		if week != "" {
+			m.msg += " · " + week
+		}
+		return
+	}
 	var said []string
-	if back := m.lookBack(); back != "" {
-		said = append(said, back)
+	if week != "" {
+		said = append(said, week)
 	}
 	if doing := m.doingSays("doing"); doing != "" {
 		said = append(said, doing)
@@ -298,7 +318,7 @@ func (m *Model) welcomeBack() {
 	if len(said) == 0 {
 		return
 	}
-	m.msg = "back after " + awayFor(away) + " · " + strings.Join(said, " · ")
+	m.msg = back + " · " + strings.Join(said, " · ")
 }
 
 // metaLookedBack is the Monday of the week whose look back was last said

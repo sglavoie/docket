@@ -179,4 +179,46 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
         XCTAssertEqual(panel.text, "Call #money Sam")
         XCTAssertEqual(editor.selectedRange.location, 12)
     }
+
+    func testDraftPreviewKeepsCompletionHelpAndSurvivesTypingTheTitle() {
+        let asked = expectation(description: "Preview the draft")
+        panel.readPreview = { line, done in
+            XCTAssertEqual(line, "Call Sam @fri %cl")
+            done(DocketCapturePreview(destination: "Client Work", unmatched: nil, due: "Fri, Dec 4", start: nil))
+            asked.fulfill()
+        }
+        panel.show()
+        type("Call Sam @fri %cl")
+        wait(for: [asked], timeout: 2)
+        XCTAssertEqual(panel.previewText, "Files in Client Work · Due Fri, Dec 4")
+        XCTAssertEqual(panel.statusText, QuickCapturePanel.listHint)
+        type(" again")
+        XCTAssertEqual(panel.previewText, "Files in Client Work · Due Fri, Dec 4")
+    }
+
+    func testDraftPreviewDiscardsAnOldAnswerAndWarnsAboutFallback() {
+        let first = expectation(description: "First draft")
+        let second = expectation(description: "Edited draft")
+        var stale: ((DocketCapturePreview?) -> Void)?
+        panel.readPreview = { line, done in
+            if line == "Call Sam %cl" {
+                stale = done
+                first.fulfill()
+            } else {
+                XCTAssertEqual(line, "Call Sam %clzz")
+                done(DocketCapturePreview(destination: "Inbox", unmatched: "%clzz", due: nil, start: nil))
+                second.fulfill()
+            }
+        }
+        panel.show()
+        type("Call Sam %cl")
+        wait(for: [first], timeout: 2)
+        type("zz")
+        stale?(DocketCapturePreview(destination: "Client Work", unmatched: nil, due: nil, start: nil))
+        XCTAssertEqual(panel.previewText, "")
+        wait(for: [second], timeout: 2)
+        XCTAssertEqual(panel.previewText, "No match for %clzz · Inbox")
+        panel.hide()
+        XCTAssertEqual(panel.previewText, "")
+    }
 }

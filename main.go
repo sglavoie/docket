@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/sglavoie/docket/internal/outline"
 	"github.com/sglavoie/docket/internal/store"
 	"github.com/sglavoie/docket/internal/tui"
 )
@@ -61,8 +63,27 @@ const usage = `usage: docket              open the outline
        docket ls            print the whole outline, as :export writes it
        docket --version     print the version`
 
+// capturePreview is the Quick Capture panel's read-only query. A draft with
+// no routing sigil can only go to the Inbox and needs no database snapshot.
+func capturePreview(line string, now func() int64) error {
+	var tree *outline.Tree
+	if strings.Contains(line, "%") {
+		path, err := dbPath()
+		if err != nil {
+			return err
+		}
+		tree, err = store.ReadOutline(path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("read %s: %w", path, err)
+		}
+	}
+	return json.NewEncoder(os.Stdout).Encode(tui.PreviewCapture(tree, line, now))
+}
+
 func run() error {
 	args := os.Args[1:]
+	// The outline reads the day from this clock; tests hand it one of their own.
+	now := func() int64 { return time.Now().UnixMilli() }
 	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 		fmt.Println(usage)
 		return nil
@@ -70,6 +91,9 @@ func run() error {
 	if len(args) > 0 && args[0] == "--version" {
 		fmt.Println(versionLine())
 		return nil
+	}
+	if len(args) == 2 && args[0] == "--capture-preview" {
+		return capturePreview(args[1], now)
 	}
 	if len(args) > 0 && args[0] != "add" && args[0] != "ls" {
 		return errors.New("unknown command " + args[0] + "\n" + usage)
@@ -83,8 +107,6 @@ func run() error {
 		return fmt.Errorf("open %s: %w", path, err)
 	}
 	defer st.Close()
-	// The outline reads the day from this clock; tests hand it one of their own.
-	now := func() int64 { return time.Now().UnixMilli() }
 	// One snapshot a day, taken before anything in the outline is changed.
 	// A failure is said on screen and does not stop the work. A session
 	// left open takes the later days' itself.

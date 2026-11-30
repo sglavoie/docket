@@ -178,6 +178,13 @@ later. A line Docket refuses stays in the field with Docket's reason. Esc, or
 clicking elsewhere, puts the panel away and keeps the line for next time; an
 empty Enter closes it.
 
+While a draft is in the field, the panel previews its destination and the
+calendar dates it reads, as `Files in Docket › Releases · Due Fri, Dec 4`.
+The first unmatched destination word is called out, as
+`No match for %relase · Inbox`. The preview uses the running binary's
+capture parser and a read-only database snapshot. A binary override that
+predates previews still supports capture and completion.
+
 A sigil being typed lists what it could become under the field, as the
 capture line completes it: the `#tags` and `##contexts` in use, most used
 first and with how many rows carry each; the `$states`; the date words after

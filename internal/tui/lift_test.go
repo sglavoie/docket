@@ -119,13 +119,17 @@ func TestComingBackReadsTheWorkInHand(t *testing.T) {
 	if got := away(5 * time.Minute); strings.Contains(got, "back after") {
 		t.Fatalf("five minutes away said %q", got)
 	}
-	if got := away(2*time.Hour + 10*time.Minute); got != "back after 2h10m · doing: Second · left off: Next: the tests" {
+	if got := away(2*time.Hour + 10*time.Minute); got != "Left off · Next: the tests · back after 2h10m" {
 		t.Fatalf("one doing: %q", got)
 	}
 	// The next key takes it away.
 	h.press("j")
 	if got := h.status(); strings.Contains(got, "back after") {
 		t.Fatalf("the read-back outlived a key: %q", got)
+	}
+	h.press("k")
+	if got := away(25 * time.Minute); got != "back after 25m · doing: Second · left off: Next: the tests" {
+		t.Fatalf("doing elsewhere: %q", got)
 	}
 	h.press("gg", "j", "$", `"doing"`, "enter")
 	if got := away(26 * time.Hour); got != "back after 1d · 2 rows doing: /$doing lists them" {

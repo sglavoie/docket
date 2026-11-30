@@ -88,7 +88,7 @@ type word struct {
 // and in a flat view its project. What a list says of a row in columns at
 // the right edge follows it only when the pane has no room for them. A closed or parked row is dimmed
 // whole and raises no alarm.
-func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
+func (m *Model) rowWords(r *outline.Row, onCursor, flat, compactToday bool) []word {
 	l := sigil.FromFields(r.Fields)
 	quiet := l.Closed() || l.State == sigil.Parked || l.Later(m.today())
 	day := m.today().Format("2006-01-02")
@@ -107,6 +107,17 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 	}
 
 	var out []word
+	// A project is named in its colour, except in the lists read by age.
+	// Its dot stays dim and wraps with the name.
+	showProject := func() {
+		if where, project := m.whereFlat(r); where != "" {
+			aged := m.at.list == kindWaiting || m.at.list == kindStale
+			if color := m.projectColor(project); color != "" && !quiet && !aged {
+				where = color + where
+			}
+			out = append(out, word{m.colors().dim, "· " + where})
+		}
+	}
 	// A heading and a project carry the outline's shape: a heading is drawn
 	// bold in the accent colour, a project bold. A heading with every task
 	// under it done has nothing left to say, so it keeps its weight and
@@ -187,6 +198,9 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 		// A label such as "@Nov 20" stays in one piece.
 		out = append(out, word{paint(style), label})
 	}
+	if compactToday {
+		showProject()
+	}
 	// Today names the day a row starts on already, as it names the pick.
 	if start != "" && (start != day || m.at.list != kindToday) {
 		label, _ := sigil.DueLabel(start, m.today())
@@ -200,7 +214,9 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 			out = append(out, word{mark, "#" + tag})
 			continue
 		}
-		out = append(out, word{paint(m.tagColor(tag)), "#" + tag})
+		if !compactToday || onCursor {
+			out = append(out, word{paint(m.tagColor(tag)), "#" + tag})
+		}
 	}
 	if l.State == sigil.Doing {
 		// The row in hand says how long it has been in hand, as wall-clock
@@ -268,15 +284,8 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 				}
 			}
 		}
-		if where, project := m.whereFlat(r); where != "" {
-			// A project is named in its colour; the dot stays dim. Waiting
-			// and Stale are read by the heat of their ages, so there the
-			// name stays dim and no hue competes with that column.
-			aged := m.at.list == kindWaiting || m.at.list == kindStale
-			if color := m.projectColor(project); color != "" && !quiet && !aged {
-				where = color + where
-			}
-			also(where)
+		if !compactToday {
+			showProject()
 		}
 	}
 	if m.at.query != "" && !m.at.matched[r.ID] {
@@ -1040,6 +1049,7 @@ func (m *Model) pending() string {
 func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 	listH := max(h-1, 1)
 	flat := m.at.list != "" || (m.at.query != "" && m.at.flat)
+	compactToday := m.at.list == kindToday && w < sidebarFrom
 	prefix := func(i int) int { return m.numberCols() + 2 + 2*m.vis[i].depth + 2 }
 
 	// A project named in the sidebar is typed there, not in the pane.
@@ -1106,7 +1116,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor) {
 		if edit != nil && edit.row == v.id {
 			return editing.lines
 		}
-		return wrap(m.rowWords(m.tree.Row(v.id), i == m.cursor, flat), max(w-prefix(i)-cols, 1))
+		return wrap(m.rowWords(m.tree.Row(v.id), i == m.cursor, flat, compactToday), max(w-prefix(i)-cols, 1))
 	}
 	// In Today a rule sets the day's own rows apart from the picks carried
 	// from an earlier day. It takes a line of its own above the first

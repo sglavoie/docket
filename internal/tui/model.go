@@ -677,8 +677,33 @@ func (m *Model) picksLeft() int {
 // that closes the last open pick says so, once. An undo, a sync pass or the
 // day turning over says nothing, and nor does a key that has something of
 // its own to say.
-func (m *Model) sayDayDone(left, done int) {
+func (m *Model) sayDayDone(left, done int, picksBefore map[string]bool) {
 	if !m.recorded || m.msg != "" {
+		return
+	}
+	c := m.closing
+	remaining := m.picksLeft()
+	handoff := false
+	if remaining > 0 && m.at.list == kindToday {
+		for id := range c.rows {
+			if picksBefore[id] {
+				handoff = true
+				break
+			}
+		}
+	}
+	var timing string
+	if len(c.rows) == 1 && c.doing {
+		timing = m.completionTime(c.since, c.line, !handoff)
+	}
+	if handoff {
+		m.msg = "Done · " + strconv.Itoa(remaining) + " left"
+		if next := m.nextTodayAfter(m.current()); next != "" {
+			m.msg += " · Next › " + next
+		}
+		if timing != "" {
+			m.msg += " · " + timing
+		}
 		return
 	}
 	tally := ""
@@ -686,11 +711,10 @@ func (m *Model) sayDayDone(left, done int) {
 		tally = strconv.Itoa(m.doneToday) + " done today"
 	}
 	var said []string
-	if c := m.closing; len(c.rows) == 1 && c.doing {
-		// One row taken from doing to done says what it took.
-		said = append(said, m.took(c.since, c.line))
+	if timing != "" {
+		said = append(said, timing)
 	}
-	if left > 0 && m.picksLeft() == 0 && len(m.lists[kindToday]) > 0 {
+	if left > 0 && remaining == 0 && len(m.lists[kindToday]) > 0 {
 		said = append(said, "today is done: every pick is closed")
 	}
 	if tally != "" {
@@ -2122,6 +2146,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		outlineKey := !m.help && m.edit == nil && m.ask == nil && !m.sideFocus
 		tree, gen := m.tree, m.tree.Gen()
 		left, done := m.picksLeft(), m.doneToday
+		picksBefore := m.inToday
 		shown, help, typing := m.shownKey(), m.help, m.typingFilter()
 		m.recorded, m.closing = false, closing{}
 		switch {
@@ -2155,7 +2180,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sayDoing()
 		m.sayPutDown()
 		m.sayDue()
-		m.sayDayDone(left, done)
+		m.sayDayDone(left, done, picksBefore)
 		m.lightClosed()
 		// Another place, or help opening, eases in; closing help returns at once.
 		if m.help && !help || !m.help && !typing && !m.typingFilter() && m.shownKey() != shown {

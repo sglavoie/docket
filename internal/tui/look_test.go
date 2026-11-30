@@ -207,3 +207,23 @@ func TestTheBackgroundsSitOnAnyTheme(t *testing.T) {
 		}
 	}
 }
+func TestCompactTodayKeepsDeadlineAndProjectAheadOfTags(t *testing.T) {
+	h := start(t)
+	h.pasteText("Docket\n\tDraft notes #writing\n\tSend installer @tom #est=15m #release")
+	h.press("f", `"docket"`, "enter", "gg", "2", "t", "f", `"today"`, "enter")
+	h.m.Update(tea.WindowSizeMsg{Width: 57, Height: 16})
+	h.want("▌ ○ Draft notes · Docket #writing", "  ○ Send installer @tomorrow · Docket")
+
+	h.press("j")
+	if got := h.rowLine("Send installer"); !strings.HasPrefix(got, "▌ ○ Send installer @tomorrow · Docket #est=15m") {
+		t.Fatalf("focused row = %q", got)
+	}
+	if strings.Contains(h.rows(), "#writing") || !strings.Contains(h.rows(), "#release") {
+		t.Fatalf("compact tags = %q", h.rows())
+	}
+
+	h.m.Update(tea.WindowSizeMsg{Width: 130, Height: 16})
+	if got := h.rowLine("Draft notes"); !strings.Contains(got, "#writing · Docket") {
+		t.Fatalf("wide row = %q", got)
+	}
+}

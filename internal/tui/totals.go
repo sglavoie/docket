@@ -124,14 +124,22 @@ func (m *Model) doingAge(id string, l sigil.Line) (word, bool) {
 	return word{style, "· " + duration(minutes)}, true
 }
 
-// took is what closing one doing row says it took: `done in 1h40m`, with
-// its #est beside it when readable, or the day it went doing when that was
-// an earlier day.
-func (m *Model) took(since int64, l sigil.Line) string {
+// completionTime reports how long a finished row was marked doing:
+// `done in 1h40m` on its own, or `took 1h40m` after a completion cue.
+// It names the day it went doing if that was an earlier day.
+func (m *Model) completionTime(since int64, l sigil.Line, standalone bool) string {
 	if day := m.dayOf(since); day != m.dayOf(m.now()) {
-		return "done · doing since " + dayWords(day, m.today())
+		text := "doing since " + dayWords(day, m.today())
+		if standalone {
+			return "done · " + text
+		}
+		return text
 	}
-	s := "done in " + duration(math.Floor(float64(max(m.now()-since, 0))/60000))
+	lead := "took "
+	if standalone {
+		lead = "done in "
+	}
+	s := lead + duration(math.Floor(float64(max(m.now()-since, 0))/60000))
 	if est, ok := estimateOf(l); ok {
 		s += " · est " + duration(est)
 	}

@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -313,15 +314,63 @@ func (s *Store) Commit(ops []outline.Op, now int64) error {
 
 // Load reads the whole outline into memory.
 func (s *Store) Load() (*outline.Tree, error) {
-	// Noted first: anything written while the rows are read is seen as new.
-	if err := s.db.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM ops`).Scan(&s.seq); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
 		return nil, err
 	}
-	s.foreign = false
+	defer tx.Rollback()
+	var seq int64
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM ops`).Scan(&seq); err != nil {
+		return nil, err
+	}
+	tree, err := readTree(tx)
+	if err != nil {
+		return nil, err
+	}
+	s.seq, s.foreign = seq, false
+	return tree, nil
+}
+
+// ReadOutline takes a consistent snapshot without initializing the database,
+// taking a backup, or identifying it for sync.
+func ReadOutline(path string) (*outline.Tree, error) {
+	// Open passes a file URI to SQLite. Read that same filename, including
+	// for a setting with URI delimiters or percent escapes in it.
+	if end := strings.IndexAny(path, "?#"); end >= 0 {
+		path = path[:end]
+	}
+	if decoded, err := url.PathUnescape(path); err == nil {
+		path = decoded
+	}
+	if _, err := os.Stat(path); err != nil {
+		return nil, err
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	dsn := (&url.URL{
+		Scheme: "file", OmitHost: true, Path: abs,
+		RawQuery: "mode=ro&_pragma=busy_timeout(2000)",
+	}).String()
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	return readTree(tx)
+}
+
+func readTree(tx *sql.Tx) (*outline.Tree, error) {
 	byID := map[string]*outline.Row{}
 	var rows []*outline.Row
 	moved := map[string]string{}
-	rs, err := s.db.Query(`SELECT id, parent, pos, moved, created, modified FROM rows`)
+	rs, err := tx.Query(`SELECT id, parent, pos, moved, created, modified FROM rows`)
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +388,7 @@ func (s *Store) Load() (*outline.Tree, error) {
 	if err := rs.Err(); err != nil {
 		return nil, err
 	}
-	fs, err := s.db.Query(`SELECT row, name, value FROM fields WHERE value != ''`)
+	fs, err := tx.Query(`SELECT row, name, value FROM fields WHERE value != ''`)
 	if err != nil {
 		return nil, err
 	}
@@ -357,7 +406,7 @@ func (s *Store) Load() (*outline.Tree, error) {
 		return nil, err
 	}
 	// When each row's fields were last written, read from their stamps.
-	es, err := s.db.Query(`SELECT row, name, stamp FROM fields`)
+	es, err := tx.Query(`SELECT row, name, stamp FROM fields`)
 	if err != nil {
 		return nil, err
 	}

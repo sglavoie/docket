@@ -1,9 +1,36 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sglavoie/docket/internal/sigil"
 )
+
+func TestTodayCompletionOffersTheNextReadyPickInHeldOrder(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Docket\n\tEarlier\n\tDraft $doing\n\tAwaiting $waiting\n\tLater @@+2d\n\tFollow\n\tLast")
+	h.press("f", `"docket"`, "enter", "gg", "6", "t", "f", `"today"`, "enter", "G", "K", "gg", "j")
+	order, draft := slices.Clone(h.m.at.rows), h.m.current()
+
+	h.press("x")
+	if got := h.status(); !strings.HasPrefix(got, "Done · 5 left · Next › Last") {
+		t.Fatalf("status = %q", got)
+	}
+	if h.m.current() != draft || !slices.Equal(h.m.at.rows, order) {
+		t.Fatalf("finishing moved the cursor or a row: %q", h.rows())
+	}
+	h.press("u")
+	if h.m.current() != draft || h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Doing {
+		t.Fatalf("undo failed to restore the focused task: %q", h.rows())
+	}
+
+	h.press("G", "x")
+	if got := h.status(); !strings.HasPrefix(got, "Done · 5 left · Next › Earlier") {
+		t.Fatalf("wrapped status = %q", got)
+	}
+}
 
 func TestClosingTheLastPickSaysTheDayIsDone(t *testing.T) {
 	h := two(t)

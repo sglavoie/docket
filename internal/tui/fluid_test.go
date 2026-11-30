@@ -277,3 +277,32 @@ func TestCaptureOnTheDayItNames(t *testing.T) {
 		})
 	}
 }
+
+func TestCapturePreviewUsesTheSameRoutingAndDatesAsAdd(t *testing.T) {
+	h := start(t).wide()
+	h.clock = time.Date(2026, 11, 30, 12, 0, 0, 0, time.Local)
+	h.pasteText("Docket\n\tReleases:\n\t\tExisting")
+	tree, err := store.ReadOutline(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := "Send installer %docket %releases %zzzz @fri @@tom"
+	want := CapturePreview{Destination: "Docket › Releases", Unmatched: "%zzzz", Due: "Fri, Dec 4", Start: "Tue, Dec 1"}
+	if got := PreviewCapture(tree, line, h.now); got != want {
+		t.Fatalf("preview = %+v, want %+v", got, want)
+	}
+	if got := PreviewCapture(nil, `Read \@fri %zzzz`, h.now); got != (CapturePreview{Destination: "Inbox", Unmatched: "%zzzz"}) {
+		t.Fatalf("empty outline and literal date = %+v", got)
+	}
+	if got := List(tree, h.st, "@Dec4", h.now); len(got) != 0 {
+		t.Fatalf("preview added a row: %v", got)
+	}
+	said, err := Capture(tree, h.st, []string{line}, h.now)
+	if err != nil || strings.Join(said, "") != "added to "+want.Destination {
+		t.Fatalf("capture said %q, err %v", said, err)
+	}
+	got := List(tree, h.st, "@Dec4", h.now)
+	if len(got) != 1 || !strings.Contains(got[0], "Send installer %zzzz") || !strings.HasSuffix(got[0], want.Destination) {
+		t.Fatalf("capture with the previewed deadline = %q", got)
+	}
+}

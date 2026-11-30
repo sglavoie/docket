@@ -29,6 +29,8 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     var unavailableReason: () -> String? = { nil }
     /// Called after a row was added, so counts can be read again.
     var onCaptured: () -> Void = {}
+    /// Reads the draft with the same parser and routing as submission.
+    var readPreview: ((_ line: String, _ done: @escaping (DocketCapturePreview?) -> Void) -> Void)?
 
     /// Reads the outline's tags, contexts and places off the main thread and
     /// calls back on the main thread; nil when it could not.
@@ -70,6 +72,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
 
     private(set) lazy var panel: NSPanel = makePanel()
     private let field = NSTextField()
+    private let preview = NSTextField(labelWithString: "")
     private let status = NSTextField(labelWithString: "")
     private let suggestionTable = NSTableView()
     private let suggestionScroll = NSScrollView()
@@ -79,6 +82,11 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     private var completionCaret = 0
     private(set) var isSending = false
     private var closeAfterSuccess: DispatchWorkItem?
+    private var previewWords: [String]?
+    private var previewGeneration = 0
+    private var previewWork: DispatchWorkItem?
+    private var previewQueued: (line: String, generation: Int)?
+    private var previewInFlight = false
 
     var isVisible: Bool { panel.isVisible }
     var text: String {
@@ -86,6 +94,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         set { field.stringValue = newValue }
     }
     var statusText: String { status.stringValue }
+    var previewText: String { preview.stringValue }
 
     func toggle() {
         isVisible ? hide() : show()
@@ -108,6 +117,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         window.makeKey()
         window.makeFirstResponder(field)
         field.currentEditor()?.selectedRange = NSRange(location: field.stringValue.utf16.count, length: 0)
+        updatePreview()
     }
 
     func hide() {
@@ -115,6 +125,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         contextRequest += 1
         clearCompletion()
         panel.orderOut(nil)
+        clearPreview()
     }
 
     /// Opens the panel holding `draft`. A line already typed and not yet sent is
@@ -163,6 +174,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
                 self.panel.makeFirstResponder(self.field)
                 self.select(caret: draft.caret, length: draft.selectionLength)
                 self.say(self.currentHint, warning: false)
+                self.updatePreview()
             case .failure(let refusal):
                 self.say(refusal.status(for: app), warning: true)
             }
@@ -181,6 +193,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         isSending = true
         contextRequest += 1
         clearCompletion()
+        clearPreview()
         field.isEditable = false
         say("Adding…", warning: false)
         submit(line) { [weak self] ok, message in
@@ -251,8 +264,70 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     func controlTextDidChange(_ notification: Notification) {
         closeAfterSuccess?.cancel()
         refreshCompletion()
+        updatePreview()
         if !isSending, unavailableReason() == nil {
             say(completion == nil ? currentHint : Self.listHint, warning: false)
+        }
+    }
+
+    // MARK: Draft preview
+
+    private func clearPreview() {
+        previewGeneration += 1
+        previewWork?.cancel()
+        previewQueued = nil
+        previewWords = nil
+        preview.stringValue = ""
+        preview.toolTip = nil
+        preview.isHidden = true
+        fitToContent()
+    }
+
+    private func updatePreview() {
+        guard readPreview != nil, isVisible, !isSending, unavailableReason() == nil else { return }
+        let line = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else {
+            if previewWords != nil { clearPreview() }
+            return
+        }
+        // Plain words do not affect the destination or dates. Keep the
+        // preview settled while typing them and let Go interpret the sigils.
+        let words = line.split(whereSeparator: \.isWhitespace)
+            .filter { $0.hasPrefix("%") || $0.hasPrefix("@") }.map(String.init)
+        guard words != previewWords else { return }
+        previewWords = words
+        previewGeneration += 1
+        previewWork?.cancel()
+        previewQueued = nil
+        preview.stringValue = ""
+        preview.toolTip = nil
+        preview.isHidden = false
+        fitToContent()
+        let generation = previewGeneration
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.previewGeneration == generation else { return }
+            self.previewQueued = (line, generation)
+            self.loadPreview()
+        }
+        previewWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: work)
+    }
+
+    private func loadPreview() {
+        guard !previewInFlight, let queued = previewQueued, let readPreview else { return }
+        previewQueued = nil
+        previewInFlight = true
+        readPreview(queued.line) { [weak self] answer in
+            guard let self else { return }
+            self.previewInFlight = false
+            if self.previewGeneration == queued.generation {
+                self.preview.stringValue = answer?.message ?? ""
+                self.preview.toolTip = answer?.message
+                self.preview.textColor = answer?.unmatched == nil ? .secondaryLabelColor : .systemOrange
+                self.preview.isHidden = answer == nil
+                self.fitToContent()
+            }
+            self.loadPreview()
         }
     }
 
@@ -351,14 +426,14 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         acceptSuggestion()
     }
 
-    /// Fits the panel to the list, keeping its top edge where it is.
+    /// Fits the panel to its preview and suggestions, keeping its top edge.
     private func fitToContent() {
         let rows = min(completion?.items.count ?? 0, Self.visibleSuggestions)
         let listHeight = CGFloat(rows) * Self.rowHeight
         suggestionScroll.isHidden = rows == 0
         suggestionHeight?.constant = listHeight
         var frame = panel.frame
-        let height = Self.baseHeight + (rows == 0 ? 0 : listHeight + 8)
+        let height = Self.baseHeight + (preview.isHidden ? 0 : 23) + (rows == 0 ? 0 : listHeight + 8)
         guard frame.height != height else { return }
         frame.origin.y += frame.height - height
         frame.size.height = height
@@ -483,6 +558,10 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         field.delegate = self
         field.setAccessibilityLabel("Quick capture")
 
+        preview.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        preview.lineBreakMode = .byTruncatingMiddle
+        preview.isHidden = true
+
         status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         status.lineBreakMode = .byTruncatingTail
         status.textColor = .secondaryLabelColor
@@ -511,7 +590,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         let suggestionHeight = suggestionScroll.heightAnchor.constraint(equalToConstant: 0)
         self.suggestionHeight = suggestionHeight
 
-        let stack = NSStackView(views: [field, suggestionScroll, status])
+        let stack = NSStackView(views: [field, preview, suggestionScroll, status])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
@@ -522,6 +601,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
             stack.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -20),
             stack.centerYAnchor.constraint(equalTo: background.centerYAnchor),
             field.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            preview.widthAnchor.constraint(equalTo: stack.widthAnchor),
             status.widthAnchor.constraint(equalTo: stack.widthAnchor),
             suggestionScroll.widthAnchor.constraint(equalTo: stack.widthAnchor),
             suggestionHeight,

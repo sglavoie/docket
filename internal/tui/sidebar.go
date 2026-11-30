@@ -670,6 +670,27 @@ func (m *Model) sortToday(rows []string, carried, sunk map[string]bool) {
 	})
 }
 
+// nextTodayAfter reads the held order from the cursor, wrapping once. A
+// retained row that has been unpicked, or work that cannot start, is skipped.
+func (m *Model) nextTodayAfter(id string) string {
+	rows := m.at.rows
+	today := m.today()
+	start := slices.Index(rows, id) + 1
+	for _, part := range [][]string{rows[start:], rows[:start]} {
+		for _, id := range part {
+			if !m.inToday[id] {
+				continue
+			}
+			r := m.tree.Row(id)
+			l := sigil.FromFields(r.Fields)
+			if l.State == sigil.Open && l.Text != "" && !l.Later(today) && !m.blocked(r, l) {
+				return m.named(id)
+			}
+		}
+	}
+	return ""
+}
+
 func (m *Model) reorderToday(id string, down bool) {
 	if m.at.query != "" {
 		m.flat()
@@ -1254,6 +1275,43 @@ func (m *Model) route(line string) (entry, []string, string) {
 		words = append(words, w)
 	}
 	return target, words, unmatched
+}
+
+// CapturePreview describes where a draft would go and the dates it resolves
+// to. The same route and sigil parser are used when the draft is submitted.
+type CapturePreview struct {
+	Destination string `json:"destination"`
+	Unmatched   string `json:"unmatched,omitempty"`
+	Due         string `json:"due,omitempty"`
+	Start       string `json:"start,omitempty"`
+}
+
+func PreviewCapture(tree *outline.Tree, line string, now func() int64) CapturePreview {
+	m := &Model{tree: tree, now: now}
+	if tree == nil {
+		m.tree = outline.NewTree(nil)
+	} else {
+		m.scan()
+	}
+	target, words, unmatched := m.route(line)
+	today := m.today()
+	parsed := sigil.Parse(strings.Join(words, " "), m.defaultsToNotes(target.rowID()), today)
+	date := func(value string) string {
+		day, err := time.ParseInLocation(time.DateOnly, value, today.Location())
+		if err != nil {
+			return ""
+		}
+		if day.Year() != today.Year() {
+			return day.Format("Mon, Jan 2, 2006")
+		}
+		return day.Format("Mon, Jan 2")
+	}
+	return CapturePreview{
+		Destination: target.label,
+		Unmatched:   unmatched,
+		Due:         date(parsed.Due),
+		Start:       date(parsed.Start),
+	}
 }
 
 // capture files a typed line where route says. Opened from Today, the line

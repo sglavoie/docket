@@ -56,6 +56,25 @@ func TestCommitSurvivesReopen(t *testing.T) {
 	}
 }
 
+func TestReadOutlineFindsTheSameSQLiteFileAsOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "docket%20test.db?legacy")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Commit([]outline.Op{{Kind: outline.Insert, Row: "a", Pos: "V"}}, 1000); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := ReadOutline(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree.Row("a") == nil {
+		t.Fatal("snapshot missed the committed row")
+	}
+}
+
 func TestStampsStayOrderedAcrossReopenAndClockStepBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "docket.db")
 	s, err := Open(path)
