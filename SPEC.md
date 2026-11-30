@@ -473,6 +473,14 @@ and no count, acts in the sidebar.
 
 The pane shows the rows under one row, or a list.
 
+Another place, reached from the sidebar, a zoom, a jump or a filter chosen,
+eases in: for 160 ms the pane is drawn from 30% of the way out of the
+background to its own colours, easing out, so the first frame is still drawn
+with the key (rule 5) and stepping quickly through the sidebar never shows
+an empty pane. The sidebar and the bottom line stay put. A filter narrowing
+as it is typed, a motion and a fold fade nothing. `:help` eases in the same
+way; closing it returns to the pane at once.
+
 - **A project, the Inbox, or Projects** is the outline, edited where it sits.
   The Inbox is an ordinary row with the fixed identity `inbox`, kept first
   among the top-level rows and never drawn among them. The `filters` row is
@@ -2401,6 +2409,10 @@ a row unseen.
    names its first row. A tag value with a unit compares as a length of
    time. The first launch of a week says what the week before finished.
    Nothing is stored in the outline and no key is added. *Built.*
+
+37. **Ease.** Another place eases into the pane over 160 ms, and help
+   eases in as it opens. Nothing is stored in the
+   outline and no key is added. *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any

@@ -287,6 +287,8 @@ type Model struct {
 	msg          string
 	bodyDrawn    bodyCache // the body last drawn, wrapped
 	pendingCmd   tea.Cmd   // command produced by normalKey for Update to deliver
+	fadeAt       time.Time // when the place on screen began to ease in; zero when none
+	fadeGen      int       // which fade the frames on their way belong to
 	recorded     bool      // a key made an undo step, so its outcome is the user's
 }
 
@@ -2088,6 +2090,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.closeFrame = msg.frame
 		}
 		return m, nil
+	case fadeMsg:
+		return m, m.stepFade(msg)
 	case copyDoneMsg:
 		m.copyDone(msg.done)
 	case syncDoneMsg:
@@ -2118,6 +2122,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		outlineKey := !m.help && m.edit == nil && m.ask == nil && !m.sideFocus
 		tree, gen := m.tree, m.tree.Gen()
 		left, done := m.picksLeft(), m.doneToday
+		shown, help, typing := m.shownKey(), m.help, m.typingFilter()
 		m.recorded, m.closing = false, closing{}
 		switch {
 		case m.help && m.helpFind != nil:
@@ -2152,6 +2157,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sayDue()
 		m.sayDayDone(left, done)
 		m.lightClosed()
+		// Another place, or help opening, eases in; closing help returns at once.
+		if m.help && !help || !m.help && !typing && !m.typingFilter() && m.shownKey() != shown {
+			m.startFade()
+		}
 		if m.quit {
 			m.syncQuit()
 			m.copyQuit()

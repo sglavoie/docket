@@ -1380,7 +1380,9 @@ func (m *Model) paneSize() (int, int) {
 func (m *Model) View() tea.View {
 	w, h := m.size()
 	if m.help {
-		v := tea.NewView(m.paintText(m.helpView()))
+		help := strings.Split(m.helpView(), "\n")
+		m.fadeLines(help, m.reveal())
+		v := tea.NewView(m.paintText(strings.Join(help, "\n")))
 		v.AltScreen = true
 		v.ReportFocus = true
 		v.Cursor = m.helpCaret()
@@ -1396,6 +1398,7 @@ func (m *Model) View() tea.View {
 		sw := m.sideWidth()
 		side, sc := m.sideView(sw, bodyH)
 		pane, c := m.paneLines(w-sw-3, bodyH)
+		m.fadeLines(pane, m.reveal())
 		for i := range pane {
 			lines = append(lines, side[i]+m.colors().dim+" │ "+sgrReset+pane[i])
 		}
@@ -1413,6 +1416,7 @@ func (m *Model) View() tea.View {
 		lines, caret = m.sideView(min(w, m.sideFit()), bodyH)
 	default:
 		lines, caret = m.paneLines(w, bodyH)
+		m.fadeLines(lines, m.reveal())
 	}
 
 	status, col := m.statusLine(w)
