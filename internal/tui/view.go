@@ -773,7 +773,7 @@ func days(ms int64) string {
 
 // statusLine is the bottom row, the prompt's caret column, and any capture
 // preview that needs the row above it.
-func (m *Model) statusLine(w int, inlineResume string) (string, int, string) {
+func (m *Model) statusLine(w int, inlineResume string, offers []entry) (string, int, string) {
 	if a := m.ask; a != nil {
 		label := askLabels[a.kind]
 		lw := ansi.StringWidth(label)
@@ -877,12 +877,13 @@ func (m *Model) statusLine(w int, inlineResume string) (string, int, string) {
 			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
 		case a.kind == askCommand:
 			line += "   " + m.colors().dim + ansi.Truncate(commandOffers(string(a.ed.buf)), room, "…") + sgrReset
+		case a.kind == askLink && len(offers) > 0:
+			// The matches are listed above the prompt.
 		case picker(a.kind):
 			// The first name is the one Enter takes.
 			offer := m.colors().dim + "nothing matches" + sgrReset
-			hits := m.offers(a, strings.TrimSpace(string(a.ed.buf)))
-			from := max(0, min(a.choice, len(hits)-1))
-			for i, e := range hits[from:] {
+			from := max(0, min(a.choice, len(offers)-1))
+			for i, e := range offers[from:] {
 				// A row says where it lives, since its text alone may not.
 				where := ""
 				if e.hint != "" {
@@ -1400,15 +1401,16 @@ const listDepth = 10
 func (m *Model) listOver(lines, items []string, at, x, w int) {
 	// The header stays, so the list never hides what the pane is, and the
 	// list keeps to the pane, so it never hides the sidebar's names.
-	if width, _ := m.size(); width >= sidebarFrom {
-		x = max(x, m.sideWidth()+4)
+	left := 0
+	if w >= sidebarFrom {
+		left = m.sideWidth() + 3
 	}
 	depth := min(len(items), listDepth, len(lines)-1)
-	m.listAt(lines, items, at, x, w, len(lines)-depth, depth)
+	m.listAt(lines, items, at, x, left, w, len(lines)-depth, depth)
 }
 
-// listAt draws a list of depth rows from row first down, at column x.
-func (m *Model) listAt(lines, items []string, at, x, w, first, depth int) {
+// listAt draws depth rows starting at row first, between columns left and w.
+func (m *Model) listAt(lines, items []string, at, x, left, w, first, depth int) {
 	n := len(items)
 	if depth <= 0 {
 		return
@@ -1423,8 +1425,8 @@ func (m *Model) listAt(lines, items []string, at, x, w, first, depth int) {
 	if n > depth {
 		bar = 1 // a column showing how far down the list stands
 	}
-	inner := min(widest+2, max(w-bar, 3))
-	x = max(0, min(x, w-inner-bar))
+	inner := min(widest+2, max(w-left-bar, 3))
+	x = max(left, min(x, w-inner-bar))
 	c := m.colors()
 	// The thumb's share of the bar is the share of the list in view.
 	thumb, thumbAt := max(1, depth*depth/n), top*depth/n
@@ -1445,9 +1447,9 @@ func (m *Model) listAt(lines, items []string, at, x, w, first, depth int) {
 			}
 		}
 		row := first + r
-		left := ansi.Truncate(lines[row], x, "")
-		left += strings.Repeat(" ", x-ansi.StringWidth(left))
-		lines[row] = left + sgrReset + cell + ansi.TruncateLeft(lines[row], x+inner+bar, "")
+		before := ansi.Truncate(lines[row], x, "")
+		before += strings.Repeat(" ", x-ansi.StringWidth(before))
+		lines[row] = before + sgrReset + cell + ansi.TruncateLeft(lines[row], x+inner+bar, "")
 	}
 }
 
@@ -1504,12 +1506,27 @@ func (m *Model) View() tea.View {
 		m.fadeLines(lines, m.reveal())
 	}
 
-	status, col, capturePreview := m.statusLine(w, inlineResume)
+	a := m.ask
+	var offers []entry
+	if a != nil && picker(a.kind) {
+		offers = m.offers(a, strings.TrimSpace(string(a.ed.buf)))
+	}
+	status, col, capturePreview := m.statusLine(w, inlineResume, offers)
 	if col >= 0 {
 		caret = tea.NewCursor(col, len(lines))
 		caret.Shape = tea.CursorBar
 	}
-	if a := m.ask; a != nil && len(a.menu) > 0 && col >= 0 {
+	if a != nil && a.kind == askLink && len(offers) > 0 {
+		items := make([]string, len(offers))
+		dim := m.colors().dim
+		for i, e := range offers {
+			items[i] = e.label
+			if e.hint != "" {
+				items[i] += dim + " (" + e.hint + ")"
+			}
+		}
+		m.listOver(lines, items, min(a.choice, len(items)-1), ansi.StringWidth(askLabels[a.kind]), w)
+	} else if a != nil && len(a.menu) > 0 && col >= 0 {
 		// The list starts under the first letter it completes.
 		from := min(a.menuAt, len(a.ed.buf))
 		m.listOver(lines, a.menu, a.choice-1, col-ansi.StringWidth(string(a.ed.buf[from:])), w)
@@ -1536,7 +1553,7 @@ func (m *Model) View() tea.View {
 				depth = min(len(names), listDepth, above)
 				first = y - depth
 			}
-			m.listAt(lines, m.valueItems(e, names), at, caret.X-ansi.StringWidth(string(e.buf[min(from, len(e.buf)):])), w, first, depth)
+			m.listAt(lines, m.valueItems(e, names), at, caret.X-ansi.StringWidth(string(e.buf[min(from, len(e.buf)):])), 0, w, first, depth)
 		}
 	}
 	lines = append(lines, status)

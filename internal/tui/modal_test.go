@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 // textRow is a project open on one task holding line, the cursor on it.
@@ -444,6 +446,44 @@ func TestGoToReachesAnyRow(t *testing.T) {
 	}
 }
 
+func TestLinkPickerListsMatchesAboveThePrompt(t *testing.T) {
+	h := places(t)
+	h.press("f", `"bread"`, "enter", "L", `"milk"`)
+	items := []string{"Buy milk (Alpha › Heading)", "Sell milk (Alpha › Heading)"}
+	h.wantList(items, items[0])
+	if got := h.bottom(); got != "Link to › milk" {
+		t.Fatalf("prompt = %q", got)
+	}
+	h.press("down")
+	h.wantList(items, items[1])
+	h.press("up")
+	h.wantList(items, items[0])
+	h.press("x")
+	h.wantList(nil, "")
+	if got := h.bottom(); !strings.Contains(got, "nothing matches") {
+		t.Fatalf("prompt = %q", got)
+	}
+	h.press("backspace", "down", "enter")
+	h.wantList(nil, "")
+	h.want("▌ ○ Buy bread → Sell milk")
+}
+
+func TestLinkPickerScrollsWithinThePane(t *testing.T) {
+	h := countOutline(t, 5)
+	h.press("G", "A").pasteText(strings.Repeat(" extra", 15)).press("esc", "gg")
+	h.m.Update(tea.WindowSizeMsg{Width: 76, Height: 5})
+	side, header := h.side(), h.header()
+	h.press("L", `"task"`)
+	h.wantList([]string{"Task 00 (Project)", "Task 01 (Project)", "Task 02 (Project)"}, "Task 00 (Project)")
+	h.press("down", "down", "down")
+	h.wantList([]string{"Task 01 (Project)", "Task 02 (Project)", "Task 03 (Project)"}, "Task 03 (Project)")
+	if h.side() != side || h.header() != header {
+		t.Fatal("the link picker covered the sidebar or header")
+	}
+	h.press("esc")
+	h.wantList(nil, "")
+}
+
 func TestARowLinksToAnother(t *testing.T) {
 	h := places(t)
 	h.press("f", `"bread"`, "enter", "o", `"Eggs"`, "esc", "k")
@@ -479,9 +519,7 @@ func TestARowLinksToAnother(t *testing.T) {
 	}
 	// A blank Link to offers none, which takes the link off.
 	h.press("L")
-	if !strings.Contains(h.bottom(), "none") {
-		t.Fatalf("offers = %q", h.bottom())
-	}
+	h.wantList([]string{"none", "Alpha", "Beta", "Alpha › Heading"}, "none")
 	h.press("enter")
 	h.want("  ○ Buy bread → Buy milk today", "▌ ○ Eggs")
 	// A link to a row that is gone says so.

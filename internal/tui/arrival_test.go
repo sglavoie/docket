@@ -496,7 +496,7 @@ func TestFilterPhraseNotStyledAsSigils(t *testing.T) {
 		for _, r := range `"a very long phrase with a price of $5 and state $open` {
 			h.press(string(r))
 		}
-		line, _, _ := h.m.statusLine(28, "")
+		line, _, _ := h.m.statusLine(28, "", nil)
 		text := strings.TrimPrefix(line, darkPalette.accent+"Filter › "+sgrReset)
 		if !strings.Contains(text, "$open") || strings.Contains(text, darkPalette.accent) || strings.Contains(text, darkPalette.warn) {
 			t.Fatalf("scrolled phrase = %q", text)

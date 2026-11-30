@@ -724,8 +724,9 @@ picker matches nothing. One saying that something was not written is in the
 alert colour, as on the status line.
 
 The pickers list their matches as you type, best first. `Down` and `Up`
-walk them, and `Enter` takes the one at the front. A name matches by its start, the start of a word, anywhere
-inside, or its letters in order. `Esc` leaves a picker without acting.
+walk them, and `Enter` takes the selected match. A name matches by its start,
+the start of a word, anywhere inside, or its letters in order. `Esc` leaves a
+picker without acting.
 
 **Recall.** On the filter, stamp and command lines `Up` brings back the
 line last kept there, and again the one before; `Down` comes forward, and
@@ -743,8 +744,10 @@ nothing: there the arrows walk the matches.
 
 A row can point at one other row. `L` asks for it by name, as `f` does but
 without the lists and the Inbox, and sets it on the
-cursor's row, a count of rows or the selection as one undo step. The row
-then shows `→` and the text of the row it points at, as that row reads now,
+cursor's row, a count of rows or the selection as one undo step. Matches
+appear one per line above the prompt, with the selected match highlighted.
+The list scrolls to keep the selection in view. After linking, the row
+shows `→` and the text of the row it points at, as that row reads now,
 or `→ gone` once that row is deleted. `gl` follows the link: it is a jump,
 so `Ctrl+O` comes back. On a row that has a link, a blank query offers
 `none` at the front, which takes the link off. A row cannot point at itself.
