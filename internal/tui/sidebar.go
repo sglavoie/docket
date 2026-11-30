@@ -340,6 +340,7 @@ func (m *Model) scan() {
 	m.outlineOrder = map[string]int{}
 	m.next = map[string]bool{}
 	m.first = map[string]bool{}
+	m.ready = map[string]bool{}
 	m.missed = map[string]bool{}
 	m.pointers = map[string][]string{}
 	firstFound := map[string]bool{}
@@ -422,7 +423,9 @@ func (m *Model) scan() {
 			// A project's next action is its first row, in outline order,
 			// that can be worked on now: so the order of its rows is its
 			// priority.
-			if (l.State == sigil.Open || l.State == sigil.Doing) && !l.Later(today) {
+			if (l.State == sigil.Open || l.State == sigil.Doing) &&
+				l.Text != "" && l.Start <= day && !m.blocked(r, l) {
+				m.ready[id] = true
 				if stat != nil && !found {
 					m.next[id], found = true, true
 				}
@@ -691,17 +694,7 @@ func (m *Model) nextTodayAfter(id string) string {
 }
 
 func (m *Model) readyPick(id string) bool {
-	if !m.inToday[id] {
-		return false
-	}
-	r := m.tree.Row(id)
-	l := sigil.FromFields(r.Fields)
-	return l.State == sigil.Open && m.canWorkOn(r, l)
-}
-
-// canWorkOn checks whether an open or doing task can be acted on today.
-func (m *Model) canWorkOn(r *outline.Row, l sigil.Line) bool {
-	return l.Text != "" && !l.Later(m.today()) && !m.blocked(r, l)
+	return m.inToday[id] && m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open
 }
 
 func (m *Model) reorderToday(id string, down bool) {

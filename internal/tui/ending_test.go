@@ -68,6 +68,50 @@ func TestTodayCountsReadyPicksApartFromBlockedAndDeferredPicks(t *testing.T) {
 	}
 }
 
+func TestReadinessFollowsACompletedPrerequisiteAndUndo(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Release\n\tInstall the build @today\n\tBuild the release\n\tChase sign-off $waiting *3d @@today\n\tDeferred @@+2d\n\tParked $parked\n\t\tUnder parked\nClosed $done\n\tUnder closed")
+	h.press("f", `"Release"`, "enter", "gg", "L", `"Build the release"`, "enter", "t", "j", "j", "j", "t")
+	h.press("f", `"Today"`, "enter")
+
+	wantList := func(query string, titles ...string) {
+		t.Helper()
+		var got []string
+		for _, line := range List(h.m.tree, h.st, query, h.now) {
+			fields, _, _ := strings.Cut(line, "\t")
+			got = append(got, sigil.Parse(fields, false, h.m.today()).Text)
+		}
+		if !slices.Equal(got, titles) {
+			t.Fatalf("ls %q = %q, want %q", query, got, titles)
+		}
+	}
+	const planFilter = "$today -$missed $ready|done"
+	wantList("$ready", "Build the release")
+	wantList("$next", "Build the release")
+	wantList("$first", "Build the release")
+	wantList("$today $open", "Install the build", "Deferred")
+	wantList("$today $waiting", "Chase sign-off")
+	wantList(planFilter)
+	wantList("@today", "Install the build")
+	if got := h.m.startHere(false); got != "start here: Build the release · /suggest lists more" {
+		t.Fatalf("start before completion = %q", got)
+	}
+
+	h.press("f", `"Build the release"`, "enter", "x")
+	wantList("$next", "Install the build")
+	wantList("$first", "Install the build")
+	wantList(planFilter, "Install the build")
+	if got := h.m.startHere(false); !strings.HasPrefix(got, "start here: Install the build, due ") {
+		t.Fatalf("start after completion = %q", got)
+	}
+	h.press("u")
+	wantList("$next", "Build the release")
+	wantList(planFilter)
+	h.press("f", `"Deferred"`, "enter", "t", "f", `"Install the build"`, "enter", "t")
+	wantList("$today", "Chase sign-off")
+	wantList(planFilter)
+}
+
 func TestTodayDistinguishesWaitingPicksFromWorkLeft(t *testing.T) {
 	h := start(t).wide()
 	h.pasteText("Docket\n\tSend the draft\n\tGet sign-off $waiting #est=1h\n\tHear back $waiting\n\tExtra pick")

@@ -19,16 +19,16 @@ final class NoticeTests: XCTestCase {
 
     // MARK: What each says
 
-    func testPlanTheDaySaysNothingIsPickedWithWhatApplies() {
+    func testPlanTheDaySaysNoNewReadyPicksWithWhatApplies() {
         XCTAssertEqual(
             DocketNoticePlan.body(picked: [], carried: Self.rows(4), dueToday: Self.rows(2), overdue: Self.rows(1)),
-            "Nothing picked for Today · 2 due today · 1 overdue · 4 carried"
+            "No new ready picks · 2 due today · 1 overdue · 4 carried"
         )
         XCTAssertEqual(
             DocketNoticePlan.body(picked: [], carried: [], dueToday: [], overdue: Self.rows(1)),
-            "Nothing picked for Today · 1 overdue"
+            "No new ready picks · 1 overdue"
         )
-        XCTAssertEqual(DocketNoticePlan.body(picked: [], carried: [], dueToday: [], overdue: []), "Nothing picked for Today")
+        XCTAssertEqual(DocketNoticePlan.body(picked: [], carried: [], dueToday: [], overdue: []), "No new ready picks")
     }
 
     func testPlanTheDayCountsWhatIsDueTodayWithNoCheck() {
@@ -37,7 +37,7 @@ final class NoticeTests: XCTestCase {
         XCTAssertEqual(
             DocketNoticePlan.body(
                 picked: [], carried: [], dueToday: Self.rows(2), overdue: Self.rows(1), unchecked: Self.rows(1)),
-            "Nothing picked for Today · 2 due today · 1 without a check · 1 overdue"
+            "No new ready picks · 2 due today · 1 without a check · 1 overdue"
         )
         XCTAssertEqual(
             DocketNoticePlan.body(
@@ -49,7 +49,7 @@ final class NoticeTests: XCTestCase {
             DocketNoticePlan.body(picked: Self.rows(3), carried: [], dueToday: [], overdue: [], unchecked: Self.rows(1)))
         // The monitor hands the fifth listing through.
         let answers = [[], [], Self.rows(1), [], Self.rows(1)]
-        XCTAssertEqual(DocketNotice.plan.body(answers), "Nothing picked for Today · 1 due today · 1 without a check")
+        XCTAssertEqual(DocketNotice.plan.body(answers), "No new ready picks · 1 due today · 1 without a check")
     }
 
     func testPlanTheDayWithADayPickedSaysOnlyWhatIsDueOrOverdue() {
@@ -70,11 +70,11 @@ final class NoticeTests: XCTestCase {
     }
 
     func testEachReadsItsOwnListingsInOrder() {
-        XCTAssertEqual(DocketNotice.plan.filters.first, "$today -$missed")
+        XCTAssertEqual(DocketNotice.plan.filters.first, "$today -$missed $ready|done")
         XCTAssertEqual(DocketNotice.checkIn.filters, ["$today"])
         XCTAssertEqual(
             DocketNotice.plan.body([[], Self.rows(4), Self.rows(2), Self.rows(1), []]),
-            "Nothing picked for Today · 2 due today · 1 overdue · 4 carried"
+            "No new ready picks · 2 due today · 1 overdue · 4 carried"
         )
         XCTAssertNil(DocketNotice.plan.body([[]]), "a short answer says nothing")
     }
@@ -165,7 +165,7 @@ final class NoticeTests: XCTestCase {
         h.answers["$missed"] = Self.rows(4)
         h.monitor.refresh()
         h.monitor.refresh()
-        XCTAssertEqual(h.posted, ["Plan the day: Nothing picked for Today · 4 carried"])
+        XCTAssertEqual(h.posted, ["Plan the day: No new ready picks · 4 carried"])
         XCTAssertEqual(h.reads.count, 1)
         XCTAssertEqual(h.asked, 1)
 
@@ -185,7 +185,7 @@ final class NoticeTests: XCTestCase {
 
     func testASilentNoticeIsSpentForTheDayWithoutAskingMacOS() throws {
         let h = try Harness()
-        h.answers["$today -$missed"] = Self.rows(2)
+        h.answers[DocketNoticePlan.plannedFilter] = Self.rows(2)
         h.monitor.refresh()
         h.monitor.refresh()
         XCTAssertTrue(h.posted.isEmpty)
@@ -199,7 +199,7 @@ final class NoticeTests: XCTestCase {
         h.clock = Self.at(16)
         h.answers["$today"] = Self.rows(1)
         h.monitor.refresh()
-        XCTAssertEqual(h.posted, ["Plan the day: Nothing picked for Today", "Check in: 1 of 1 pick still open"])
+        XCTAssertEqual(h.posted, ["Plan the day: No new ready picks", "Check in: 1 of 1 pick still open"])
 
         let off = try Harness()
         off.preferences[.plan]?.enabled = false
@@ -232,7 +232,7 @@ final class NoticeTests: XCTestCase {
         fail = false
         h.clock = Self.at(9, 1)
         h.monitor.refresh()
-        XCTAssertEqual(h.posted, ["Plan the day: Nothing picked for Today"])
+        XCTAssertEqual(h.posted, ["Plan the day: No new ready picks"])
     }
 
     func testAReadThatEndsOnTheNextDayPostsNothing() throws {

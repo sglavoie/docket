@@ -597,8 +597,8 @@ struct PreferencesView: View {
 
             Section {
                 noticeRow(.plan, $model.noticePlan)
-                note("When nothing is picked for today, with what is due, overdue and carried. "
-                    + "With a day picked, only what is due or overdue outside Today, if anything.")
+                note("When today's new picks have no ready or done task, with what is due, overdue and carried. "
+                    + "Otherwise, only what is due or overdue outside Today, if anything.")
                 noticeRow(.checkIn, $model.noticeCheckIn)
                 note("While Today still holds open picks, as 3 of 5 picks still open.")
                 if model.noticePermission == .refused {

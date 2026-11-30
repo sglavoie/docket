@@ -40,6 +40,7 @@ Welcome
 		Press / then "first workable" and Enter to match that phrase; Esc returns, then n and N walk its matches.
 		Type /$next then Enter for this project's first workable task; Esc returns to all rows.
 		Type /$first then Enter for the first workable sibling under every parent; /$first -<$ keeps the next action under each heading and project. Esc returns.
+		Type /$ready then Enter for every task you can work on today. Esc returns.
 		Type /#practice|! and Enter for rows tagged practice or flagged: a bar joins alternatives.
 		Type /practice -"first workable" and Enter: a leading minus leaves out what follows it.
 		Type /( practice | workable ) -#practice and Enter: brackets group terms, with blanks around them, and -( leaves a group out.

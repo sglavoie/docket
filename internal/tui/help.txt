@@ -202,6 +202,7 @@ $first -<$	next action under each heading and project
 $today	picked or starting today
 $missed	carried into Today from an earlier day, still open
 $blocked	a task still to do whose link points at a task still to do
+$ready	an open or doing task that can be worked on today
 $unchecked	a task still to do with a deadline and no check written
 
 == Combine

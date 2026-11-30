@@ -863,20 +863,22 @@ Three more acts use the same line:
   `>` is skipped while typing and `<<` or `>>` starts literal text. A
   top-level row has no parent, so `<term` never holds for it.
   `$next` holds for each active project's next action: its first row, in
-  outline order, that is open or doing, has no start day still ahead, and is
-  not parked, under a parked row, or in a closed project, so the order of a
-  project's rows is its priority. It is one row per project, not per
+outline order, that matches `$ready`, so the order of a project's rows is
+its priority. It is one row per project, not per
   heading; the Inbox has none.
   It combines like any state word (`$next #home`, `-$next`,
   `$next|waiting`), so `/$next`, `Tab` and
   `:save next` keep the daily list of what could be done.
-  `$first` holds for the first workable sibling under each parent: open
-  or doing, no start day still ahead, not parked or under a parked row,
-  and not in a closed project. It includes the Inbox and combines like
+`$first` holds for the first sibling matching `$ready` under each parent.
+It includes the Inbox and combines like
   any state word (`$first #home`, `$first|waiting`). `$first -<$` gives
   the next action under each heading and project, leaving out children
   of tasks. Both phrases and `$first` work in saved filters and with `n`
   and `N`, just as they do on the filter line.
+`$ready` holds for an open or doing task with text, no future start day
+and no unresolved dependency, outside parked work and closed projects.
+Today uses the same rule for its ready count, and Start here and the
+completion cue choose from its open tasks.
   `$today` holds for a row in Today, picked or starting on the day, and is
   read like `$next`: a filter word, not a state.
   `$missed` holds for a pick carried into Today from an earlier day, a
@@ -1227,12 +1229,12 @@ hand it names one row to start on. Each is said on the status line until
 the next key; nothing is stored in the outline and no key is added.
 
 - **Start here.** With no row doing, one row is named: the soonest near
-  delivery still open, as `start here: Tax report, due Wed`, else, after
-  time away (a launch after two days or more, or coming back to the window
-  after a day or more), the first row `/small` finds, as `start here: Email
+  delivery that is open and ready, as `start here: Tax report, due Wed`, else,
+  after time away (a launch after two days or more, or coming back to the window
+  after a day or more), the first open, ready row `/small` finds, as `start here: Email
   Ana, a small one · /small lists more`, since a cold start stalls least
-  on a small step, else the first pick still open in Today's order, as `start here: Draft report,
-  first in Today`, else the first row `/suggest` finds, as `start here:
+  on a small step, else the first open, ready pick in Today's order, as `start here: Draft report,
+  first in Today`, else the first open, ready row `/suggest` finds, as `start here:
   Call the bank · /suggest lists more`. A row waiting on someone else is
   never the one named. Choosing among many is where a start stalls, so it
   names one; it moves nothing (rule 2).
@@ -1947,7 +1949,7 @@ grammar cannot read also stays prose (`@alice`, `#123`, `$5`). `\#tag` keeps a r
 | `@@date` | `start` | The same forms as `@date` |
 | `*interval` | `repeat` | A count and `d`, `w`, `m` or `y` (`*3d`, `*2w`), or `daily`, `weekly`, `monthly`, `yearly` |
 | `//` | `state` | The word `//` leading the line: the row is a note (see Default state) |
-| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$today`, `$missed` and `$project` are read by the filter only: they are not states |
+| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed` and `$project` are read by the filter only: they are not states |
 | `##context` | `context` | A tag's name, without a value: `##home`, `##phone`. A row has one; a later one replaces it. `##` alone and `##1` stay prose |
 | `~colour` | `color` | A colour name: `red`, `orange`, `yellow`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `magenta`, `pink`, `brown`, `gray` (also `grey`, `violet`); or a hex value, `#rgb` or `#rrggbb`, stored as `#rrggbb`. Read on any row, drawn on projects only. The filter reads `~` as a time instead |
 | `%name` | | On the capture line only: the project or heading to file the row in |
@@ -2183,8 +2185,8 @@ otherwise; nothing else in Docket rings it.
 Two notices say it is time to look, each at most once a day at the first
 minute's read at or after its time, caught up later that day if the Mac slept,
 and silent with nothing to say: Plan the day, 09:00 by default, when `docket
-ls '$today -$missed'` prints nothing, as `Nothing picked for Today · 2 due
-today · 1 overdue · 4 carried` (with a day picked, only what is due or overdue
+ls '$today -$missed $ready|done'` prints nothing, as `No new ready picks · 2 due
+today · 1 overdue · 4 carried` (with a ready or completed pick for today, only what is due or overdue
 outside Today, if anything; what is due today outside Today with no check
 note, `docket ls '@today $unchecked -$today'`, is counted after what is due
 today, as `2 due today · 1 without a check`); and Check in, 14:00 by default, while Today holds

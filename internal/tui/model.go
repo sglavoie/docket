@@ -228,6 +228,7 @@ type Model struct {
 	overdue    int                 // tasks still to do past their deadline, out of parked work, derived in scan
 	next       map[string]bool     // each active project's next action, derived in scan
 	first      map[string]bool     // each parent's first workable child, derived in scan
+	ready      map[string]bool     // tasks that can be worked on today, derived in scan
 	inToday    map[string]bool     // the rows in Today, derived in scan
 	waitPicks  int                 // Today's picks still waiting, derived in scan
 	missed     map[string]bool     // picks from an earlier day still open, derived in scan
@@ -865,11 +866,8 @@ func (m *Model) rebuild() {
 		if m.at.list != kindToday || m.inToday[id] || t.done > 0 {
 			m.paneTotal.add(t)
 		}
-		if m.at.list == kindToday && m.inToday[id] && t.todo > 0 && t.waiting == 0 {
-			r := m.tree.Row(id)
-			if m.canWorkOn(r, sigil.FromFields(r.Fields)) {
-				m.paneReady++
-			}
+		if m.at.list == kindToday && m.inToday[id] && m.ready[id] {
+			m.paneReady++
 		}
 	}
 	if m.at.query != "" {

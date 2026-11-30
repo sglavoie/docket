@@ -281,12 +281,11 @@ and types nothing.
 Docket.app says twice a day that it is time to look, through macOS
 notifications, each at most once a day and silent when it has nothing to say:
 
-- **Plan the day**, 09:00 by default, when nothing is picked for today, that is
-  when `docket ls '$today -$missed'` prints nothing (a task starting today is in
-  Today, so it counts as picked): `Nothing picked for Today`, then what applies
+- **Plan the day**, 09:00 by default, when today's new picks have no ready or
+  completed task (`docket ls '$today -$missed $ready|done'`): `No new ready picks`, then what applies
   of `2 due today` (`docket ls '@today $open|doing|waiting -$today'`), `1
   overdue` (`docket ls '@overdue -$today'`) and `4 carried` (`docket ls
-  '$missed'`). With a day already picked it says only what is due today or
+  '$missed'`). With a ready or completed pick for today it says only what is due today or
   overdue outside Today, as `1 due today · 2 overdue`, and is not posted when
   nothing is. What is due today with nothing written to check before it
   goes (`docket ls '@today $unchecked -$today'`) is counted after what is due

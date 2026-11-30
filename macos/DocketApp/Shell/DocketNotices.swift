@@ -7,7 +7,7 @@ import UserNotifications
 /// Mac slept or Docket.app was not running is caught up at the next read that
 /// day, never for a day that is over. Choosing one shows Docket on Today.
 enum DocketNotice: String, CaseIterable {
-    /// In the morning, when nothing is picked for today.
+    /// In the morning, when today's new picks have no ready or done task.
     case plan
     /// In the afternoon, while Today still holds open picks.
     case checkIn
@@ -75,15 +75,15 @@ enum DocketNotice: String, CaseIterable {
     }
 }
 
-/// Plan the day: said when nothing is picked for today, that is when
-/// `docket ls '$today -$missed'` prints nothing, with what applies of what is
-/// due today, overdue and carried. With a day already picked it says only
+/// Plan the day: said when today's new picks have no ready or done task,
+/// with what applies of what is due today, overdue and carried. Otherwise it says only
 /// what is due or overdue outside Today, and is silent when nothing is. What
 /// is due today with nothing written to check before it goes is counted after
 /// what is due today, as `2 due today · 1 without a check`.
 enum DocketNoticePlan {
+    static let plannedFilter = "$today -$missed $ready|done"
     static let filters = [
-        "$today -$missed",
+        plannedFilter,
         "$missed",
         "@today $open|doing|waiting -$today",
         "@overdue -$today",
@@ -100,7 +100,7 @@ enum DocketNoticePlan {
         if !overdue.isEmpty { parts.append("\(overdue.count) overdue") }
         if picked.isEmpty {
             if !carried.isEmpty { parts.append("\(carried.count) carried") }
-            return (["Nothing picked for Today"] + parts).joined(separator: " · ")
+            return (["No new ready picks"] + parts).joined(separator: " · ")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

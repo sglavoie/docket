@@ -146,15 +146,13 @@ func (m *Model) focusedResume() string {
 }
 
 // startHere names one row to begin with when nothing is in hand: the
-// soonest near delivery still open, else, after time away, the first row
-// /small finds, since a cold start goes best on a small step, else the
-// first pick still open in Today's order, else the first row /suggest
-// finds. A row waiting on someone else is never the one named.
+// soonest near delivery, else, after time away, the first /small match,
+// else the first pick in Today's order, else the first /suggest match.
+// Each candidate must be open and ready.
 func (m *Model) startHere(away bool) string {
 	m.scan()
 	open := func(id string) bool {
-		r := m.tree.Row(id)
-		return m.live(id) && r.Fields[sigil.FieldState] == sigil.Open
+		return m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open
 	}
 	for _, id := range m.near {
 		if open(id) {
