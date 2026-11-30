@@ -1,6 +1,10 @@
 install_dir := env("HOME") / ".local/bin"
 binary_name := "bin/docket"
 
+# List the recipes
+default:
+    @just --list
+
 # `docket --version` names the commit and the build time, so Docket.app's
 # Settings can tell two builds apart.
 build:
