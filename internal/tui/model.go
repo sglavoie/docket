@@ -229,6 +229,7 @@ type Model struct {
 	next       map[string]bool     // each active project's next action, derived in scan
 	first      map[string]bool     // each parent's first workable child, derived in scan
 	ready      map[string]bool     // tasks that can be worked on today, derived in scan
+	unlocked   map[string]string   // open, ready tasks and their unacknowledged prerequisite completion
 	inToday    map[string]bool     // the rows in Today, derived in scan
 	waitPicks  int                 // Today's picks still waiting, derived in scan
 	missed     map[string]bool     // picks from an earlier day still open, derived in scan
@@ -678,14 +679,28 @@ func (m *Model) picksLeft() int {
 // sayDayDone marks a day's work as it is done. A change the user made that
 // finishes rows says how many the day has finished, as `3 done today`; one
 // that closes the last open pick says so, once. An undo, a sync pass or the
-// day turning over says nothing, and nor does a key that has something of
-// its own to say.
-func (m *Model) sayDayDone(left, done int, picksBefore map[string]bool) {
+// day turning over says nothing. An unlocked cue leads the ordinary Today
+// handoff.
+func (m *Model) sayDayDone(left, done int, picksBefore, readyBefore map[string]bool) {
 	if !m.recorded {
 		return
 	}
 	c := m.closing
 	remaining := m.picksLeft()
+	if cue := m.unlockCue(readyBefore); cue != "" {
+		m.at.nextToday = ""
+		if m.msg == "" {
+			m.msg = "Done"
+		}
+		m.msg += " · " + cue
+		if left > 0 && remaining == 0 && len(m.lists[kindToday]) > 0 {
+			m.msg += " · every Today pick closed"
+		}
+		if len(c.rows) == 1 && c.doing {
+			m.msg += " · " + m.completionTime(c.since, c.line, false)
+		}
+		return
+	}
 	handoff := false
 	if m.at.list == kindToday {
 		for id := range c.rows {
@@ -758,14 +773,15 @@ func (m *Model) sayDoing() {
 // for a row that was doing, when it went doing. It also notes a row set
 // doing that was not.
 type closing struct {
-	rows    map[string]bool
-	doing   bool
-	since   int64
-	line    sigil.Line
-	started bool
-	starts  map[string]bool // the rows set doing that were not
-	put     map[string]bool // the rows taken off doing, to wait or for later
-	dued    map[string]bool // the rows given a deadline, or another one
+	rows          map[string]bool
+	prerequisites map[string]bool // rows that could have blocked a successor before this change
+	doing         bool
+	since         int64
+	line          sigil.Line
+	started       bool
+	starts        map[string]bool // the rows set doing that were not
+	put           map[string]bool // the rows taken off doing, to wait or for later
+	dued          map[string]bool // the rows given a deadline, or another one
 }
 
 // note reads one recorded group: a row set done that was not done before.
@@ -811,6 +827,12 @@ func (c *closing) note(m *Model, ops, inv []outline.Op) {
 			c.rows = map[string]bool{}
 		}
 		c.rows[op.Row] = true
+		if state != "" && state != sigil.Canceled {
+			if c.prerequisites == nil {
+				c.prerequisites = map[string]bool{}
+			}
+			c.prerequisites[op.Row] = true
+		}
 		r := m.tree.Row(op.Row)
 		c.doing = state == sigil.Doing && r != nil
 		if c.doing {
@@ -831,6 +853,13 @@ func (m *Model) Notice(msg string) { m.msg = msg }
 func (m *Model) rebuild() {
 	cur := m.current()
 	m.scan()
+	if m.at.list == kindUnlocked && m.at.unlockScan != m.scanned {
+		m.at.unlockScan = m.scanned
+		m.at.rows = m.lists[kindUnlocked]
+		if m.at.query != "" {
+			m.refilter()
+		}
+	}
 	if m.at.list == kindToday {
 		m.sortToday(m.at.rows, m.at.carried, m.at.sunk)
 		if m.at.nextToday != "" && !m.readyPick(m.at.nextToday) {
@@ -919,12 +948,12 @@ func (m *Model) rebuild() {
 	}
 	m.cursor = max(0, min(m.cursor, len(m.vis)-1))
 	for id := range m.picked {
-		if !m.live(id) {
+		if !m.live(id) || m.at.list == kindUnlocked && m.unlocked[id] == "" {
 			delete(m.picked, id)
 			delete(m.sweepBase, id)
 		}
 	}
-	if m.at.list == kindToday {
+	if m.at.list == kindToday || m.at.list == kindUnlocked {
 		m.seek(cur)
 	}
 }
@@ -1979,6 +2008,9 @@ func (m *Model) setFields(id string, want map[string]string) []outline.Op {
 		ops = append(ops, outline.Op{Kind: outline.Set, Row: id, Field: name, Value: value})
 		if name == sigil.FieldState {
 			ops = append(ops, outline.Op{Kind: outline.Set, Row: id, Field: sigil.FieldChanged, Value: strconv.FormatInt(m.now(), 10)})
+			if value == sigil.Done {
+				ops = append(ops, outline.Op{Kind: outline.Set, Row: id, Field: fieldCompletion, Value: store.NewID()})
+			}
 		}
 	}
 	return ops
@@ -2177,7 +2209,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		outlineKey := !m.help && m.edit == nil && m.ask == nil && !m.sideFocus
 		tree, gen := m.tree, m.tree.Gen()
 		left, done := m.picksLeft(), m.doneToday
-		picksBefore := m.inToday
+		picksBefore, readyBefore := m.inToday, m.ready
 		shown, help, typing := m.shownKey(), m.help, m.typingFilter()
 		m.recorded, m.closing = false, closing{}
 		switch {
@@ -2211,7 +2243,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sayDoing()
 		m.sayPutDown()
 		m.sayDue()
-		m.sayDayDone(left, done, picksBefore)
+		m.sayDayDone(left, done, picksBefore, readyBefore)
 		m.lightClosed()
 		// Another place, or help opening, eases in; closing help returns at once.
 		if m.help && !help || !m.help && !typing && !m.typingFilter() && m.shownKey() != shown {
@@ -2532,6 +2564,12 @@ func (m *Model) command(line string) {
 		m.open(entry{kind: kindReview})
 	case "archive":
 		m.archive()
+	case "ack":
+		if len(words) != 1 {
+			m.msg = ":ack acknowledges the row or selection"
+			return
+		}
+		m.acknowledgeUnlocks()
 	case "save", "forget":
 		m.keepFilter(words[0] == "save", strings.Join(words[1:], " "))
 	case "numbers":

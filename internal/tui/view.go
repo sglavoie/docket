@@ -554,6 +554,9 @@ func (m *Model) paneHeader(w int, ruler string) string {
 		// None of Waiting is the user's to do: it is waited on.
 		summary = m.paneTotal.said(m.paneTotal.waiting, "waiting")
 	}
+	if m.at.list == kindUnlocked {
+		summary = m.paneTotal.said(m.paneTotal.todo, "unlocked")
+	}
 	if m.at.root == inboxID && m.at.list == "" && m.at.query == "" {
 		// The Inbox is emptied by filing, so it counts what the sidebar
 		// counts beside it: every row in it not yet closed, notes too.
@@ -744,6 +747,8 @@ func (m *Model) emptyText() string {
 		return "Nothing picked for today. Press t on a row to pick it."
 	case m.at.list == kindWaiting:
 		return "Nothing is waiting. Stamp a row $waiting to list it here."
+	case m.at.list == kindUnlocked:
+		return "No unlocked tasks to acknowledge."
 	case m.at.list == kindStale:
 		return "Nothing has gone stale."
 	case m.at.list == kindReview:
@@ -921,6 +926,9 @@ func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int
 			// A long Stale list names the way to set it down.
 			left = staleHint
 		}
+		if left == "" && m.at.list == kindUnlocked && m.unlocked[m.current()] != "" {
+			left = ":ack clears the cue · t picks it for Today"
+		}
 	case m.sideFocus:
 		left = "j k choose · Enter work in it"
 		if m.sel.kind == kindProject {
@@ -941,6 +949,9 @@ func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int
 		// their marks are drawn in and only the hint is dim.
 		count := m.colors().accent + strconv.Itoa(n) + " selected" + sgrReset + m.colors().dim
 		right = count + " · Esc clears"
+		if !hasMessage && left == "" && m.at.list == kindUnlocked && m.ask == nil && m.pending() == "" && m.sweep == "" {
+			left = m.colors().dim + ":ack acknowledges the selection" + sgrReset
+		}
 		if m.sweep != "" {
 			// A sweep is a mode, and a mode is said while it lasts.
 			right = count + " · V keeps · Esc clears"

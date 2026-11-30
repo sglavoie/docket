@@ -106,6 +106,7 @@ $state	`$open` `$doing` `$waiting` `$done` `$canceled` `$parked` `$note`
 · 1h40m	after a doing row: how long since it went doing, warning past its #est; closing it says what it took
 2 ready	in Today's header: picks you can act on; waiting and held picks count separately
 › Next	after finishing a Today pick, the next ready row keeps a gutter mark and a label when it fits
+Unlocked	after finishing a prerequisite, the status line names the newly ready work
 Left off	in Today, the focused doing row reads its `R` note when it fits; otherwise read the status line
 usually 3 a day	the median done on the 28 days before, shown when the header has room
 picked … ago	on a pick carried from an earlier day with no task under it: `Enter`, then `o` writes a smaller first step
@@ -175,10 +176,11 @@ F	open a saved or built-in filter by name; blank `Enter` the first
 /slipping	built in: carried picks and overdue rows
 /stuck	built in: doing a week, waiting two; `:save` one to replace it
 /blocked	built in: tasks whose link points at a task still to do
+/unlocked	built in: opens Unlocked, also in the sidebar while it has items
 /deliveries	built in: tasks due within 3 days or overdue, soonest first
 /recent	built in: tasks left to do, newest first
 /small	built in: open tasks of `#est=15m` or less, or `#quick`, to start cold
-Held rows	edits never remove matches; change the query to read again
+Held rows	edits hold matches; Unlocked updates as work becomes ready or is handled
 Closed last	flat results and Today put done and canceled rows at the foot
 
 == Fields
@@ -202,6 +204,7 @@ $first -<$	next action under each heading and project
 $today	picked or starting today
 $missed	carried into Today from an earlier day, still open
 $blocked	a task still to do whose link points at a task still to do
+$unlocked	an open, ready task with an unacknowledged prerequisite completion
 $ready	an open or doing task that can be worked on today
 $unchecked	a task still to do with a deadline and no check written
 
@@ -227,7 +230,7 @@ Tab	sidebar focus; `j` `k` and paging keys visit; `Enter` works there
 == Links and trails
 L gl	link to a row, follow it; blank `L` `Enter` removes the link
 gx	open the first web address, Mail link or file path in the text
-gL	go back to the row that links here (`←`)
+gL	go back to the row that links here (`←`), or show its unlocked tasks
 gf	go to the whole project the row is filed in, cursor on the row
 Ctrl+O Ctrl+I	back, forward along jumps (`f`, `F`, `gf`, sidebar visits, row links)
 	a terminal unable to distinguish `Ctrl+I` from `Tab` gives `Tab`
@@ -252,6 +255,7 @@ Tab	on `:`, complete the command name; again for the next, `Shift+Tab` back
 	later keys break ties; ties stay ordered; no keys sorts by text
 :s/old/new	replace text in the row or selection; any separator, as `s,a/b,c`
 :archive	move closed work under the project's `Archive:` heading
+:ack	acknowledge the unlocked cue on the row or selection, leaving the tasks open
 :review	projects, longest untouched first
 
 == Files and machines

@@ -15,6 +15,7 @@ a rule here changes this file first.
    it is. Only the user reorders: by moving a row, or by pinning it with `^`.
    Today and a flat filter draw closed rows after the rest, but they read
    that order only when opened, so a row closed there stays put until then.
+   Unlocked is a list of cues. Each cue leaves when it is handled.
 3. **One way to do each thing.** No menu or palette repeats a key. Reaching
    the same rows by a count, a selection or a motion is the grammar, not a
    second route.
@@ -82,6 +83,8 @@ a rule here changes this file first.
 | `body` | 23 | Free text under the row's line, lines and blanks kept as typed; never read for sigils |
 | `resume` | 28 | Where the row's work was left off: one line, written with `R` (see Left off) |
 | `check` | 31 | What to verify before the row is delivered: one line, written with `C` (see Deliveries) |
+| `completion` | 39 | Identity of a task completion, so the next completion can be acknowledged on its own |
+| `unlockack/…` | 39 | Acknowledgement of one prerequisite completion, kept independently of later ones |
 
 ## Storage
 
@@ -372,14 +375,15 @@ it widens only while the pane keeps the 45 columns it has at 72, so a
 wider window gives the room to a long name before the pane.
 Everything in it is derived by one pass over the tree. Nothing is stored.
 
-- **Four lists, and they stay four.** Inbox counts its rows not yet done or
+- **The lists.** Inbox counts its rows not yet done or
   canceled, so it empties as they are filed or finished; Today counts
   picks not yet closed, and shows a dimmed `✓` once every pick is closed,
   so a finished day is told from one with nothing picked. A change the
   user makes that finishes rows says how many the day has finished,
   wherever they are, as `3 done today`; one that closes the last open
   pick says so too, once, as `today is done: every pick is closed · 4
-  done today`. Finishing a pick in Today with work left leads with
+  done today`. Finishing a pick in Today with work left and no newly
+  unlocked task leads with
   `Done · 1 left · Next › Send installer to Ana`. Next names the
   first open pick ready to start after the cursor in the held Today order,
   wrapping to the top if needed. A `›` in the next row's gutter stays as the
@@ -410,8 +414,9 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   the user's to do, so they are in the text colour; Waiting's and Stale's
   are not, so they are dim, and past 99 they say only `99+`, since a number
   that large reads as a debt and not as a count. The list's own header
-  gives it exactly, as `374 waiting`.
-- **Saved filters** follow the four lists, each as `/name`, in the order
+  gives it exactly, as `374 waiting`. Unlocked appears after Waiting while
+  it has unacknowledged work (see Unlocked work).
+- **Saved filters** follow the lists, each as `/name`, in the order
   they were saved, set apart from the lists by a blank line, since they are
   the user's places and the lists are every outline's. The built-in
   filters follow them (see Saved filters and review). They carry no count,
@@ -772,7 +777,8 @@ in this row`.
 A row that live rows link to shows `←` and the row that links to it, as
 that row reads now, or how many do, as `← 3`; the answer comes from the
 scan, so drawing it walks nothing. `gL` goes back to the one row that
-links to it, as a jump. When several do, the status line says `3 rows link
+links to it, as a jump. Several backlinks with unlocked work use the
+rule under Unlocked work. Otherwise, when several link, the status line says `3 rows link
 here: /&. lists them`, and with none, `no row links here: L on another row
 makes one`.
 
@@ -890,6 +896,8 @@ completion cue choose from its open tasks.
   at a task that is not done or canceled: work held up by other work. A
   note that links to a task is a reference, not a wait, and is not
   blocked. It is read like `$next`.
+  `$unlocked` holds for the tasks in Unlocked, so it combines with other
+  terms, as `$unlocked #work`.
   `$unchecked` holds for a delivery with no check note (see Deliveries),
   near or not, so `@today $unchecked` is what goes out today unverified.
   It is read like `$next`.
@@ -1310,6 +1318,29 @@ The day is said once, before the first thing the delivery lacks, and a
 deadline already past is `due today`. A closed row, a note and a parked
 row are no delivery and say none of it.
 
+### Unlocked work
+
+Finishing a prerequisite in any pane says `Done · Unlocked › Install the
+build` when one open task becomes ready, even outside Today. Several say
+`Done · 3 tasks unlocked`. In Today this cue takes the place of the usual
+Next suggestion. The cursor stays put in the outline and Today picks are
+kept as they were.
+Undo, redo and sync update the list without speaking the completion cue.
+
+When a completed prerequisite has several backlinks and some still have
+an unlocked cue, `gL` jumps to the single unlocked task or opens Unlocked
+filtered to that prerequisite when there are several. Esc drops the filter.
+
+Unlocked lists open, ready tasks that link to a completed row, newest
+prerequisite completion first and outline order for ties. A deferred
+task appears once it becomes ready. Use the sidebar entry when present,
+or `F` and `unlocked` for the same list. `:ack` on a task or selection
+clears its cue and keeps its state, link and Today pick. A started or
+otherwise ineligible task leaves the list, and can return when eligible.
+The last cue leaving hides the sidebar entry and leaves an empty list
+when it was open. The acknowledgement is undoable, syncs with the
+outline, and applies only to that prerequisite completion.
+
 ### Saved filters and review
 
 `:save name` keeps the pane's filter, with the row it was made under and
@@ -1322,7 +1353,7 @@ not a second route to a key (rule 3). Each is a row
 under a hidden top-level row with the fixed identity `filters`, so saving
 and forgetting are undone, backed up and synced like any other change.
 
-**Built-in filters.** Every outline also has eight filters it never
+**Built-in filters.** Every outline also has nine filters it never
 stores, for the passes a day and a week ask for, each over Projects. The
 first is read in context: `/now` (`$doing | ^$doing $open`), the work in
 hand, each doing row where it lives with the steps still open under it, so
@@ -1331,7 +1362,8 @@ the eye. The rest are flat:
 `/suggest` (`( $doing | @week | $next ) -$today`), what could be picked
 for Today; `/slipping` (`$missed | @overdue`), what the days are leaving
 behind; `/stuck` (`$doing -~7d | $waiting -~2w`), what has stalled;
-`/blocked` (`$blocked`), what waits on other work; and `/deliveries`
+`/blocked` (`$blocked`), what waits on other work; `/unlocked`
+(`$unlocked`), which opens the live Unlocked list; and `/deliveries`
 (`$open|doing|waiting @<+3d`), the near deliveries, soonest first; and
 `/recent` (`$open|doing|waiting ~`), what is left to do, newest first; and
 `/small` (`$open ( #est<15m | #quick ) -@@later`), what is small enough to
@@ -1633,10 +1665,11 @@ otherwise.
 | `C` | Write what to check before the row is delivered, read back as its deadline nears | 31 |
 | `L` `gl` | Link the row to another; follow the link | 13 |
 | `gx` | Open the row's first web address, Mail link or file | 16, 33 |
-| `gL` | Go back to the row linking here | 19, 33 |
+| `gL` | Go back to the row linking here, or show the unlocked backlinks | 19, 33, 39 |
 | `v` `V` | Pick a row; sweep with motions; `o` while sweeping swaps its ends | 4, 11, 24 |
 | `gv` | Select again the rows last cleared | 24 |
 | `/` `:` | Filter, command; on the filter line `Tab` completes and `Ctrl+T` switches flat and in context | 4, 33 |
+| `:ack` | Acknowledge the unlocked cue on the row or selection | 39 |
 | `#` `@` `$` `*` `-` `~` | Stamp sigils on rows; `~` a colour, so selected projects take one at once | 4, 19 |
 
 A Vim key the outline does not bind (`i`, `s`, `S`, `r`, `X`,
@@ -2445,6 +2478,10 @@ a row unseen.
    and the deadline or workload that calls for attention. Capture keeps
    its destination in sight above a long draft and calls out an unmatched
    `%name`. *Built.*
+
+39. **Unlocked.** Completion names newly ready successors. Unlocked
+   lists handoffs until handled, and `:ack` clears the cue on open work.
+   *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any

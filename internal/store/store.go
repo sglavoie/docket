@@ -416,7 +416,7 @@ func readTree(tx *sql.Tx) (*outline.Tree, error) {
 		if err := es.Scan(&id, &name, &stamp); err != nil {
 			return nil, err
 		}
-		if r := byID[id]; r != nil && !outline.Quiet[name] {
+		if r := byID[id]; r != nil && !outline.Quiet(name) {
 			r.Edited = max(r.Edited, stampMillis(stamp))
 		}
 	}

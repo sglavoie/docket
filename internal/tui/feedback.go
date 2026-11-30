@@ -16,29 +16,30 @@ import (
 // fieldWords names each stored field as the status line speaks of it.
 // A field not named here is bookkeeping and is not mentioned.
 var fieldWords = map[string]string{
-	sigil.FieldText:    "text",
-	fieldBody:          "body",
-	sigil.FieldState:   "state",
-	sigil.FieldFlag:    "flag",
-	sigil.FieldPin:     "pin",
-	sigil.FieldDue:     "deadline",
-	sigil.FieldStart:   "start day",
-	sigil.FieldTags:    "tags",
-	sigil.FieldContext: "context",
-	sigil.FieldRepeat:  "repeat",
-	sigil.FieldToday:   "Today pick",
-	fieldTodayPos:      "Today order",
-	fieldLink:          "link",
-	fieldQuery:         "saved filter",
-	fieldResume:        "left-off note",
-	fieldCheck:         "check",
+	sigil.FieldText:              "text",
+	fieldBody:                    "body",
+	sigil.FieldState:             "state",
+	sigil.FieldFlag:              "flag",
+	sigil.FieldPin:               "pin",
+	sigil.FieldDue:               "deadline",
+	sigil.FieldStart:             "start day",
+	sigil.FieldTags:              "tags",
+	sigil.FieldContext:           "context",
+	sigil.FieldRepeat:            "repeat",
+	sigil.FieldToday:             "Today pick",
+	fieldTodayPos:                "Today order",
+	fieldLink:                    "link",
+	fieldQuery:                   "saved filter",
+	fieldResume:                  "left-off note",
+	fieldCheck:                   "check",
+	outline.FieldUnlockAckPrefix: "acknowledgement",
 }
 
 // fieldOrder is the order fields are named in, most telling first.
 var fieldOrder = []string{
 	sigil.FieldText, fieldBody, sigil.FieldState, sigil.FieldFlag, sigil.FieldPin, sigil.FieldDue,
 	sigil.FieldStart, sigil.FieldTags, sigil.FieldContext, sigil.FieldRepeat, sigil.FieldToday,
-	fieldTodayPos, fieldLink, fieldResume, fieldCheck, fieldQuery,
+	fieldTodayPos, fieldLink, fieldResume, fieldCheck, outline.FieldUnlockAckPrefix, fieldQuery,
 }
 
 func rowCount(n int) string {
@@ -92,10 +93,14 @@ func (m *Model) describeReplay(verb string, group []outline.Op, priorState strin
 		case op.Field == outline.FieldDeleted:
 			removed[op.Row] = true
 		default:
-			if changed[op.Field] == nil {
-				changed[op.Field] = map[string]bool{}
+			field := op.Field
+			if strings.HasPrefix(field, outline.FieldUnlockAckPrefix) {
+				field = outline.FieldUnlockAckPrefix
 			}
-			changed[op.Field][op.Row] = true
+			if changed[field] == nil {
+				changed[field] = map[string]bool{}
+			}
+			changed[field][op.Row] = true
 		}
 	}
 	for _, set := range []map[string]bool{restored, removed} {
@@ -353,6 +358,7 @@ var commandUses = []struct{ use, does string }{
 	{"sort [keys]", "order siblings once: @ deadline, ! flag, $ state, ~ changed, ~~ edited, #tag value, else text"},
 	{"fold level", "keep that many levels open; zM zR fold, open all"},
 	{"archive", "move closed rows under Archive:"},
+	{"ack", "acknowledge unlocked work on the row or selection"},
 	{"review", "active projects, longest untouched first"},
 	{"save name", "keep this filter as /name"},
 	{"forget name", "drop a saved filter"},
@@ -544,6 +550,8 @@ func (m *Model) sideSays() string {
 		switch {
 		case e.kind == kindStale:
 			says = append(says, fmt.Sprintf("open and doing rows untouched for %d days", int(staleAfter.Hours()/24)))
+		case e.kind == kindUnlocked:
+			says = append(says, "ready after a prerequisite finished · :ack clears the cue")
 		case e.kind == kindToday && e.done && e.count == 0:
 			says = append(says, "✓ every pick is closed")
 		case e.kind == kindProject:

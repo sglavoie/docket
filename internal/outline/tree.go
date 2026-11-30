@@ -6,13 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Field names. A field is a string value on a row; the empty string is unset.
 const (
-	FieldText    = "text"
-	FieldDeleted = "deleted"
-	FieldPin     = "pin" // a pinned row is drawn before its unpinned siblings
+	FieldText            = "text"
+	FieldDeleted         = "deleted"
+	FieldPin             = "pin" // a pinned row is drawn before its unpinned siblings
+	FieldUnlockAckPrefix = "unlockack/"
 )
 
 // Row is one line of the outline. The root of the tree is the empty ID.
@@ -28,7 +30,9 @@ type Row struct {
 
 // Quiet fields are view state written on a row, such as its place in
 // Today: writing one is not an edit of the row.
-var Quiet = map[string]bool{"todaypos": true}
+func Quiet(field string) bool {
+	return field == "todaypos" || strings.HasPrefix(field, FieldUnlockAckPrefix)
+}
 
 func (r *Row) Text() string  { return r.Fields[FieldText] }
 func (r *Row) Deleted() bool { return r.Fields[FieldDeleted] != "" }
@@ -175,7 +179,7 @@ func (t *Tree) Apply(op Op, now int64) (Op, error) {
 		}
 		t.link(r)
 		r.Modified = now
-		if !Quiet[op.Field] {
+		if !Quiet(op.Field) {
 			r.Edited = now
 		}
 		return Op{Kind: Set, Row: r.ID, Field: op.Field, Value: prev}, nil

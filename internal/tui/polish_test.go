@@ -199,7 +199,7 @@ func TestFiltersHaveAPickerOfTheirOwn(t *testing.T) {
 	h.press("f", `"/sugg"`)
 	h.wantStatus("Go to › /sugg   nothing matches")
 	h.press("esc", "F")
-	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/blocked", "/deliveries", "/recent", "/small"}, "/now")
+	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/blocked", "/unlocked", "/deliveries", "/recent", "/small"}, "/now")
 	h.wantStatus("Filters ›")
 	h.press(`"now"`, "enter")
 	if !strings.HasPrefix(h.header(), "Projects") {

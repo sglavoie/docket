@@ -42,6 +42,7 @@ const (
 	kindInbox    = "inbox"
 	kindToday    = "today"
 	kindWaiting  = "waiting"
+	kindUnlocked = "unlocked"
 	kindStale    = "stale"
 	kindProjects = "projects"
 	kindProject  = "project"
@@ -67,17 +68,18 @@ const (
 )
 
 // place is what the outline pane shows: the rows under root, or a flat list
-// whose rows were fixed when it was opened. A list never drops a row because
-// its state changed under the cursor; it is read again when reopened.
+// whose rows were fixed when it was opened. Unlocked is live so its
+// acknowledged or started tasks can leave as they are handled.
 type place struct {
-	root      string
-	list      string
-	rows      []string
-	kept      map[string]bool // closed rows still shown because they closed here
-	carried   map[string]bool // in Today, the picks carried from an earlier day when it was opened
-	sunk      map[string]bool // in Today, the rows closed when it was opened, drawn last
-	nextToday string          // the next ready pick after a completion here
-	returnRow string          // row to seek in the previous place when Esc leaves this zoom
+	root       string
+	list       string
+	rows       []string
+	kept       map[string]bool // closed rows still shown because they closed here
+	carried    map[string]bool // in Today, the picks carried from an earlier day when it was opened
+	sunk       map[string]bool // in Today, the rows closed when it was opened, drawn last
+	nextToday  string          // the next ready pick after a completion here
+	unlockScan scanKey         // the scan an open Unlocked list has read
+	returnRow  string          // row to seek in the previous place when Esc leaves this zoom
 
 	// A filter narrows the place to the rows answering query. Like a list,
 	// it holds the rows it found until the query changes.
@@ -341,6 +343,7 @@ func (m *Model) scan() {
 	m.next = map[string]bool{}
 	m.first = map[string]bool{}
 	m.ready = map[string]bool{}
+	m.unlocked = map[string]string{}
 	m.missed = map[string]bool{}
 	m.pointers = map[string][]string{}
 	firstFound := map[string]bool{}
@@ -426,6 +429,12 @@ func (m *Model) scan() {
 			if (l.State == sigil.Open || l.State == sigil.Doing) &&
 				l.Text != "" && l.Start <= day && !m.blocked(r, l) {
 				m.ready[id] = true
+				if l.State == sigil.Open {
+					if completion := m.unacknowledgedCompletion(r); completion != "" {
+						m.unlocked[id] = completion
+						lists[kindUnlocked] = append(lists[kindUnlocked], id)
+					}
+				}
 				if stat != nil && !found {
 					m.next[id], found = true, true
 				}
@@ -504,6 +513,9 @@ func (m *Model) scan() {
 	sort.SliceStable(lists[kindWaiting], func(i, j int) bool {
 		return m.changedAt(lists[kindWaiting][i]) < m.changedAt(lists[kindWaiting][j])
 	})
+	sort.SliceStable(lists[kindUnlocked], func(i, j int) bool {
+		return m.unlockTime(lists[kindUnlocked][i]) > m.unlockTime(lists[kindUnlocked][j])
+	})
 	sort.SliceStable(lists[kindStale], func(i, j int) bool {
 		return m.tree.Row(lists[kindStale][i]).Modified < m.tree.Row(lists[kindStale][j]).Modified
 	})
@@ -543,13 +555,16 @@ func (m *Model) scan() {
 			inbox++
 		}
 	}
-	m.side = append([]entry{
+	m.side = []entry{
 		{kind: kindInbox, label: "Inbox", count: inbox},
 		{kind: kindToday, label: "Today", count: picked, done: picked == 0 && len(lists[kindToday]) > 0},
 		{kind: kindWaiting, label: "Waiting", count: len(lists[kindWaiting])},
-		{kind: kindStale, label: "Stale", count: len(lists[kindStale])},
-	}, nil...)
-	// The saved filters follow the four lists, in the order they were saved.
+	}
+	if n := len(lists[kindUnlocked]); n > 0 {
+		m.side = append(m.side, entry{kind: kindUnlocked, label: "Unlocked", count: n})
+	}
+	m.side = append(m.side, entry{kind: kindStale, label: "Stale", count: len(lists[kindStale])})
+	// The saved filters follow the lists, in the order they were saved.
 	for _, f := range m.filters {
 		// The built-in ones are reached with f: saved under its own name,
 		// one becomes the user's and takes a place here.
@@ -613,6 +628,12 @@ func (m *Model) open(e entry) {
 			}
 		}
 		m.refilter()
+	case kindUnlocked:
+		m.sel.id = ""
+		m.at = place{list: kindUnlocked}
+		if e.id != "" {
+			m.at.query, m.at.here = "&.", e.id
+		}
 	default:
 		m.at = place{list: e.kind, rows: slices.Clone(m.lists[e.kind])}
 		if e.kind == kindToday {
@@ -942,7 +963,11 @@ func (m *Model) targets(kind string) []entry {
 	if kind == askFilters {
 		out := make([]entry, 0, len(m.filters))
 		for _, f := range m.filters {
-			out = append(out, entry{kind: kindFilter, id: f.Name, label: "/" + f.Name})
+			if f.Builtin && f.Name == kindUnlocked {
+				out = append(out, entry{kind: kindUnlocked, label: "/unlocked"})
+			} else {
+				out = append(out, entry{kind: kindFilter, id: f.Name, label: "/" + f.Name})
+			}
 		}
 		return out
 	}
@@ -950,7 +975,11 @@ func (m *Model) targets(kind string) []entry {
 	if kind == askJump {
 		out = append(out,
 			entry{kind: kindToday, label: "Today"},
-			entry{kind: kindWaiting, label: "Waiting"},
+			entry{kind: kindWaiting, label: "Waiting"})
+		if len(m.lists[kindUnlocked]) > 0 {
+			out = append(out, entry{kind: kindUnlocked, label: "Unlocked"})
+		}
+		out = append(out,
 			entry{kind: kindStale, label: "Stale"},
 			entry{kind: kindProjects, label: "Projects"})
 	}
@@ -1138,7 +1167,20 @@ func (m *Model) goBack() {
 	case 1:
 		m.jump(entry{kind: kindRow, id: from[0]})
 	default:
-		m.msg = strconv.Itoa(len(from)) + " rows link here: /&. lists them"
+		var unlocked []string
+		for _, id := range from {
+			if m.unlocked[id] != "" {
+				unlocked = append(unlocked, id)
+			}
+		}
+		switch len(unlocked) {
+		case 0:
+			m.msg = strconv.Itoa(len(from)) + " rows link here: /&. lists them"
+		case 1:
+			m.jump(entry{kind: kindRow, id: unlocked[0]})
+		default:
+			m.jump(entry{kind: kindUnlocked, id: cur})
+		}
 	}
 }
 

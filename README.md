@@ -77,6 +77,10 @@ The same sigils filter the outline with `/`, as `/#home $next`, `/@week` or
 filter by name, among them the built-in `/now`: what you are doing, with the
 steps still open under it.
 
+Completing a prerequisite names the work it unlocks. Open Unlocked from the
+sidebar or with `F` and `unlocked`. Use `:ack` on a row or selection to clear
+its cue and leave the tasks open.
+
 ## From a shell
 
 ```bash
