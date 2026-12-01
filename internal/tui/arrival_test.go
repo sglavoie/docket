@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"image/color"
 	"maps"
 	"reflect"
@@ -729,7 +730,7 @@ func TestRepeatReopensRowsUnder(t *testing.T) {
 				before := []string{
 					beforeParent,
 					"    ✓ Direct @tomorrow @@today",
-					"    ▾ Notes: 2/2",
+					"    ▾ Notes: ━━━━━ 2/2",
 					"      ✓ Nested",
 					"        ✓ Deep @fri @@tomorrow",
 					"    ✕ Canceled",
@@ -744,7 +745,7 @@ func TestRepeatReopensRowsUnder(t *testing.T) {
 				h.want(before...)
 				after := append([]string(nil), before...)
 				after[0] = afterParent
-				after[2] = "    ▾ Notes: 0/2"
+				after[2] = "    ▾ Notes: ───── 0/2"
 				for _, i := range []int{1, 3, 4, 6} {
 					after[i] = strings.Replace(after[i], "✓", "○", 1)
 				}
@@ -845,7 +846,7 @@ func TestHeaderCountsAndSums(t *testing.T) {
 	wantHeader("Projects  · 6 to do · 20h")
 	h.press("g", "g", "enter", "h")
 	wantHeader("Project  · 6 to do · 20h")
-	if !strings.Contains(h.rows(), "▸ Storage: 1/6") || strings.Contains(h.rows(), "Build") {
+	if !strings.Contains(h.rows(), "▸ Storage: ━──── 1/6") || strings.Contains(h.rows(), "Build") {
 		t.Fatalf("folded outline =\n%s", h.rows())
 	}
 	h.press("enter")
@@ -890,7 +891,12 @@ func TestHeadingProgress(t *testing.T) {
 	wantProgress := func(storage, nested string) {
 		t.Helper()
 		rows := h.rows()
-		for _, want := range []string{"Storage: " + storage, "Nested: " + nested, "Empty:"} {
+		withBar := func(count string) string {
+			var d, t int
+			fmt.Sscanf(count, "%d/%d", &d, &t)
+			return ansi.Strip(h.m.progressBar("", d, t)) + " " + count
+		}
+		for _, want := range []string{"Storage: " + withBar(storage), "Nested: " + withBar(nested), "Empty:"} {
 			if !strings.Contains(rows, want) {
 				t.Fatalf("missing %q in\n%s", want, rows)
 			}
@@ -910,7 +916,7 @@ func TestHeadingProgress(t *testing.T) {
 	h.press("u")
 	wantProgress("2/3", "1/2")
 	h.press("g", "g", "h")
-	if rows := h.rows(); !strings.Contains(rows, "▸ Storage: 2/3") || strings.Contains(rows, "Nested:") {
+	if rows := h.rows(); !strings.Contains(rows, "▸ Storage: ━━━── 2/3") || strings.Contains(rows, "Nested:") {
 		t.Fatalf("folded progress:\n%s", rows)
 	}
 	h.press("l")

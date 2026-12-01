@@ -239,13 +239,13 @@ whichever was written last.
 
 ```
   Inbox                1 │ docket-rewrite  · 3 to do
-  Today                3 │   ▾ Storage: 1/3
-  Waiting              2 │ ▌   ○ Decide op-log format ! @fri
-  Stale                9 │       · per-field, clock-stamped
-                         │     ● Prototype row parser
-▌ Projects               │     ✓ Audit grammar reuse
+  Today                3 │   ▾ Storage: ━━─── 1/3
+  Waiting              2 │ ▌ │ ○ Decide op-log format ! @fri
+  Stale                9 │   │ │ · per-field, clock-stamped
+                         │   │ ● Prototype row parser
+▌ Projects               │   │ ✓ Audit grammar reuse
   docket-rewrite         │   ▾ TUI:
-  blog               12d │     ○ Sidebar counts
+  blog               12d │   │ ○ Sidebar counts
   tax-2026         @ 3d  │
   homelab              ∅ │
                          │
@@ -264,15 +264,17 @@ separately, as `1 waiting` and `1 on hold`, as room allows. Today says
 `all 5 done` in the accent colour when nothing is left. When the only
 remaining picks shown are waiting, it says `2 waiting` and skips estimates
 and workload cues. An unpicked row stays in the pane but stops counting as
-remaining work. Deadlines due today or already overdue take precedence
-over secondary counts and workload context. The earliest near deadline
+remaining work. A deadline due today or already overdue is then the only
+thing said: the counts and workload below wait for a calm day, so the
+header of a day with an alarm reads as one fact, as `10 ready · 48
+overdue`. The earliest near deadline
 reads as `next due Wed` in the warning colour, or as an overdue count in
 the alert colour. The usual day is the median of the rows
 done on each of the 28 days before today that finished anything, by the day
 `changed` names, the lower of the middle two when there is an even number
 of them. It is available once five such days exist.
 
-As room allows, Today adds the count done, the total estimate, and the
+On a day with no such deadline, as room allows, Today adds the count done, the total estimate, and the
 number of picks left with no readable `#est` and no task under them, as
 `2 unsized`. When two or more deliveries are near it can also show how
 many, the last day they are due by and the name of the soonest, ties in
@@ -280,7 +282,10 @@ outline order, as `3 due by Wed · first: Tax report`. The usual workload,
 as `usually 3 a day`, is secondary and dim. With
 enough history and room, the last seven days appear as bars, today last,
 as `7d ▂▅ ▃▇▁`. Each day is drawn against the busiest of the seven, with
-a blank when nothing finished and today's bar in the text colour.
+a blank when nothing finished and today's bar in the text colour. When
+the last pick of the day closes, the bars stand up one day after another,
+oldest first and today last, each from the lowest bar, 75 ms a day, and
+then stay at their heights: a finished day is seen as well as said.
 
 None of Waiting is the user's to do, so it counts its
 rows still waiting instead, as `270 waiting`. The Inbox is emptied by
@@ -345,16 +350,37 @@ the pane, so a selected row is not taken for the cursor, and a copy's
 flash stands as far from it in turn. On that background dim text is drawn
 a step nearer the text colour, so it keeps a contrast of 4.5 to 1 there in
 both palettes.
-The sidebar, review and Stale draw age on a smooth gradient: the
-text colour for one just begun, warming through pale yellow, yellow and
-orange to red for the oldest, so however young the oldest is, it is red.
-The sidebar and review draw a project's age against the oldest active
-project. Stale uses the oldest row shown. Waiting uses dim text for age.
+The sidebar, review and Stale draw age on one fixed scale, in days: dim
+under 14, the Stale rule, then the text colour warming smoothly through
+pale yellow, yellow and orange to red at 42 and past it. The scale reads
+no other age, so a quiet sidebar stays quiet and only work left alone for
+weeks is coloured. Waiting uses dim text for age.
 The focused pane shades its header in a muted indigo of its own, so focus
 is plain even in a pane with no rows and the shade is not taken for the
 cursor on the first row; dim text keeps 4.5 to 1 on it in both palettes.
 With sidebar focus its entry is shaded instead; the pane’s header and
-cursor lose their tint, while selections remain shaded. Indentation stays blank.
+cursor lose their tint, while selections remain shaded.
+
+**Closed rows recede.** A done or canceled row is dim on the day it
+closed, by the day `changed` names, and recedes toward the pane each day
+after, half of the way from dim by 28 days, and no further. A project then
+reads as the work it has left, while what was finished lately still shows.
+The cursor's row and a selected row keep dim, so each reads where it
+stands.
+
+**The row in hand breathes.** While exactly one row is doing and the
+window has focus, its `●` eases from the accent toward the pane and back
+over 2.4 seconds, drawn again every 150 ms, so the one thing in hand is the
+one thing that moves. Two rows doing, help, or a window behind others
+hold it still in the accent, and no frame is drawn.
+
+**Indent guides.** Each ancestor the pane shows draws a faint `│` under its
+glyph down the rows beneath it, a step from the pane toward dim, so the
+outline's shape is seen without being read. The guide of the cursor's own
+siblings, under their parent, is drawn in dim instead, so the group the
+cursor stands in reads at a glance; with sidebar focus none is. A wrapped
+row carries its own guide on its later lines when its children follow, so
+the line runs unbroken into them. A flat view has no depth and draws none.
 
 **Behind other windows.** The terminal's title counts what waits, as
 `Docket · inbox 2 · today 3 · overdue 1`: the Inbox and Today as the
@@ -431,9 +457,10 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   the warning colour for a deadline within a week or the alert colour and
   bold for one overdue, so the two are not told apart by colour alone, then
   `∅` when
-  it holds no task to do, else the whole days since anything inside changed:
-  dim, and in the text colour from 14 days, the Stale rule, so the project
-  left alone is the one the eye finds. The two stand in columns at the
+  it holds no task to do, else the whole days since anything inside changed,
+  on the fixed age scale (see Screen), so the project left alone for weeks
+  is the one the eye finds. One mark speaks for an entry: beside a deadline
+  mark the age stays dim. The two stand in columns at the
   sidebar's right edge, as review's do: the mark in one of its own whenever
   any project carries one, left blank on the rest, and the age or `∅`
   right-aligned in the other, so a mark is read down one column whether or
@@ -502,6 +529,13 @@ with the key (rule 5) and stepping quickly through the sidebar never shows
 an empty pane. The sidebar and the bottom line stay put. A filter narrowing
 as it is typed, a motion and a fold fade nothing. `:help` eases in the same
 way; closing it returns to the pane at once.
+
+A jump within the pane, by `gg`, `G`, `Home`, `End` or the paging keys,
+glides: when it moves the pane three rows or more, the rows are drawn in
+four frames 16 ms apart, easing out from where the pane was toward where
+it settles, so the eye keeps its place. The cursor is where the jump put it
+from the first frame (rule 5); only the rows drawn around it travel. `j`,
+`k` and the other motions scroll at once.
 
 - **A project, the Inbox, or Projects** is the outline, edited where it sits.
   The Inbox is an ordinary row with the fixed identity `inbox`, kept first
@@ -1525,7 +1559,10 @@ reopened`. For several rows they count what came back, went, moved, or
 changed fields, as in `undo: 3 rows back` or `redo: text and tags changed on
 2 rows`. A row that came back or went is
 counted with the rows under it, as a delete counts them. A counted
-undo says how many steps it took, as `undo: 3 steps`.
+undo says how many steps it took, as `undo: 3 steps`. The rows a step brought back,
+with the rows under them, or changed are lit for a moment as a copy lights
+what it took, so what came back is seen as well as read; a row a step took
+away lights nothing.
 
 **Structural motions** read the shown rows by depth and change no fold.
 `}` and `{` go to the next and previous sibling, passing over the rows under
@@ -2020,8 +2057,15 @@ warning colour, so a mistyped `@firday` is seen before `Enter`. A day
 being typed at the end of a row, the capture or the stamp line, once it
 reads, is named in full on the status line with how far off it is, as
 `@+10d is Wed Nov 25 · in 10 days` or `@@eow is Sun Nov 22 · in 7 days`,
-so the day `Enter` keeps is seen first; while the date words are listed
-over the rows, the list names them instead. The filter reads its days
+so the day `Enter` keeps is seen first, followed by how many deliveries
+outside parked work are due that day already, the row being typed left
+out, as `· 3 due then`. With no values listed, two weeks are drawn where
+the list would hang, from the Monday of the day's week, under a header of
+weekdays and the month: the day reversed, today underlined, days gone dim,
+and each day to come with deliveries due in the warning colour, or the alert
+colour and bold from three, so a full day is seen before the deadline is
+kept. While the date words are listed over the rows, the list names them
+instead. The filter reads its days
 back in words already, so it says nothing more. A
 `~colour` is drawn in the colour it names instead, so it is seen before
 it is kept. At the end of the line, `Right` extends a sigil with the first
@@ -2069,7 +2113,12 @@ children and a dimmed `·` otherwise, so its depth is read off the same column. 
 counts the rows it hides after its text (`+3`): a task, which keeps its
 state glyph, and a note, unless it is a heading that says its progress. A row ending in a colon shows
 dimmed `done/total` after its text when it has tasks beneath it, at any depth,
-folded or not. Canceled and parked rows are left out of the total.
+folded or not, led by a bar of five cells, as `━━─── 2/5`: a cell filled in
+dim for each fifth done, rounded, the rest faint, never empty once anything
+is done and never full while anything is left. Headings are compared down
+the pane without reading a number. While a row under a heading is lit as
+done, the bar's filled edge is lit in the accent, so the heading is seen
+to move. Canceled and parked rows are left out of the total.
 A `doing` row says how long it has been doing after its fields, dimmed and
 led by a dot as an age is in a list: `· 1h40m` when it went doing today,
 from one minute up, and `· doing since Nov 18` when it went doing on an earlier
@@ -2497,6 +2546,15 @@ a row unseen.
 39. **Unlocked.** Completion names newly ready successors. Unlocked
    lists handoffs until handled, and `:ack` clears the cue on open work.
    *Built.*
+
+40. **Calm.** The screen shows more than it says. Ages read on a fixed
+   scale and one mark speaks for a sidebar entry; a day with an alarm
+   says only that in Today's header. Indent guides draw the outline's
+   shape, closed rows recede as they age, and headings fill a bar. A day
+   being typed shows its weeks and what is due on them. The row in hand
+   breathes, a finished day raises its week, an undo lights what came
+   back, and a jump glides. Nothing is stored in the outline and no key
+   is added. *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any

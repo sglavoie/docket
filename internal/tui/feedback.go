@@ -700,25 +700,107 @@ func sigilForm(w string) string {
 
 // dateOffer names, while a day is typed at the end of a row, the capture or
 // the stamp line, the day it reads as, so @+10d or @dec4 is checked before
-// it is kept: `@+10d is Sat Nov 28 · in 10 days`. The filter reads its days
+// it is kept: `@+10d is Sat Nov 28 · in 10 days`, and how many deliveries
+// are due that day already, as `· 3 due then`. The filter reads its days
 // back in words already, so it says nothing here.
 func (m *Model) dateOffer(e *editor, surface string) string {
-	if surface == askFilter || e.caret != len(e.buf) || len(e.buf) == 0 {
+	w, day, _ := m.dateTyped(e, surface)
+	if day == "" {
 		return ""
+	}
+	said := w + " is " + dayName(day, m.today())
+	if n := m.dueThen(day); n > 0 {
+		said += " · " + strconv.Itoa(n) + " due then"
+	}
+	return said
+}
+
+// dateTyped is the day word being typed at the end of e, the day it reads
+// as, and the rune it starts at; the day is "" when none is being typed.
+func (m *Model) dateTyped(e *editor, surface string) (string, string, int) {
+	if surface == askFilter || e.caret != len(e.buf) || len(e.buf) == 0 {
+		return "", "", 0
 	}
 	line := string(e.buf)
 	w := line[strings.LastIndexAny(line, " \t")+1:]
 	rest, ok := strings.CutPrefix(w, "@")
 	if !ok {
-		return ""
+		return "", "", 0
 	}
 	rest = strings.TrimPrefix(rest, "@")
-	today := m.today()
-	day, ok := sigil.ParseDate(rest, today)
+	day, ok := sigil.ParseDate(rest, m.today())
 	if !ok {
-		return ""
+		return "", "", 0
 	}
-	return w + " is " + dayName(day, today)
+	return w, day, len(e.buf) - len([]rune(w))
+}
+
+// dueThen is how many deliveries are due on day, leaving out the row being
+// typed, whose own deadline is what the day is being chosen for.
+func (m *Model) dueThen(day string) int {
+	m.scan()
+	n := m.dueOn[day]
+	if e := m.edit; e != nil && !e.side && !e.body && m.tree.Row(e.row) != nil {
+		if l := sigil.FromFields(m.tree.Row(e.row).Fields); delivery(l) && l.Due == day {
+			n--
+		}
+	}
+	return n
+}
+
+// calendarWeeks is how many weeks the calendar shows while a day is typed.
+const calendarWeeks = 2
+
+// dateCalendar draws, while a day is typed, the weeks around it from the
+// Monday of its week: the day reversed, today underlined, days gone dim, and
+// each day to come by the deliveries due on it, in the warning colour for one or
+// two and the alert colour, bold, for three or more, so a full day is seen
+// before the deadline is kept. It is nil while no day is typed.
+func (m *Model) dateCalendar(e *editor, surface string) ([]string, int) {
+	_, day, from := m.dateTyped(e, surface)
+	if day == "" {
+		return nil, 0
+	}
+	at, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return nil, 0
+	}
+	c := m.colors()
+	// The list cell resets nothing inside it, so every change of style
+	// is undone by its own code and the cell keeps its background.
+	const plain = "\x1b[22;24;27m"
+	today := m.today().Format("2006-01-02")
+	start := at.AddDate(0, 0, -((int(at.Weekday()) + 6) % 7))
+	lines := []string{c.dim + "Mo Tu We Th Fr Sa Su " + at.Format("Jan 2006")}
+	for wk := range calendarWeeks {
+		var b strings.Builder
+		for d := range 7 {
+			t := start.AddDate(0, 0, wk*7+d)
+			key := t.Format("2006-01-02")
+			// A day gone is no choice, whatever was due on it.
+			style := c.text
+			switch n := m.dueThen(key); {
+			case key < today:
+				style = c.dim
+			case n >= 3:
+				style = c.alert + sgrBold
+			case n > 0:
+				style = c.warn
+			}
+			if key == today {
+				style += sgrUnderline
+			}
+			if key == day {
+				style += sgrReverse + sgrBold
+			}
+			if d > 0 {
+				b.WriteString(" ")
+			}
+			b.WriteString(style + fmt.Sprintf("%2d", t.Day()) + plain + c.text)
+		}
+		lines = append(lines, b.String())
+	}
+	return lines, from
 }
 
 // dayName is a day written out in full, with how far away it is.

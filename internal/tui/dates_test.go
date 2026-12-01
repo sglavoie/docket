@@ -176,8 +176,8 @@ func TestReviewListsProjectsLongestUntouchedFirst(t *testing.T) {
 }
 
 // Review reads a project's age as the sidebar draws it: nothing for one
-// touched today, and otherwise on the gradient against the oldest project,
-// so the project left alone longest is the one drawn red.
+// touched today, and otherwise on the fixed scale, so two young projects
+// both stay dim and only one left for weeks is warmed.
 func TestReviewDrawsAgesAsTheSidebarDoes(t *testing.T) {
 	h := two(t)
 	h.clock = h.clock.Add(15 * 24 * time.Hour)
@@ -187,66 +187,54 @@ func TestReviewDrawsAgesAsTheSidebarDoes(t *testing.T) {
 		h.edge("▌   Alpha", "2 to do  15d"),
 		strings.TrimRight(h.edge("    Beta v2", "∅     "), " "),
 	)
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 1, 1)+"15d") {
-		t.Fatalf("the oldest age is not red:\n%q", raw)
+	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 15)+"15d") {
+		t.Fatalf("15 days is not drawn on the scale:\n%q", raw)
 	}
 	h.clock = h.clock.Add(3 * 24 * time.Hour)
 	h.press(":", `"review"`, "enter")
 	raw := h.m.View().Content
-	if !strings.Contains(raw, ageStyle(darkPalette, 1, 1)+"18d") {
-		t.Fatalf("the oldest age is not red:\n%q", raw)
+	if !strings.Contains(raw, ageStyle(darkPalette, 18)+"18d") {
+		t.Fatalf("18 days is not drawn on the scale:\n%q", raw)
 	}
-	if !strings.Contains(raw, ageStyle(darkPalette, 3, 18)+"3d") {
-		t.Fatalf("a younger age is not drawn against the oldest:\n%q", raw)
+	if !strings.Contains(raw, darkPalette.dim+"3d") {
+		t.Fatalf("a young age is not dim:\n%q", raw)
 	}
 }
 
-// Waiting and Stale draw a row's age against the oldest row shown.
-func TestWaitingAndStaleDrawAgesAgainstTheOldest(t *testing.T) {
+// Stale draws a row's age on the sidebar's fixed scale.
+func TestStaleDrawsAgesOnTheScale(t *testing.T) {
 	h := two(t) // Two is waiting
-	h.clock = h.clock.Add(3 * 24 * time.Hour)
-	h.press("f", `"waiting"`, "enter")
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 1, 1)+"3d") {
-		t.Fatalf("the only wait, and so the longest, is not red:\n%q", raw)
-	}
-	h.clock = h.clock.Add(12 * 24 * time.Hour)
+	h.clock = h.clock.Add(15 * 24 * time.Hour)
 	// One has sat open and untouched as long.
 	h.press("f", `"stale"`, "enter")
 	h.want(h.edge("▌ ○ One @Nov 16 · Alpha", "15d"))
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 1, 1)+"15d") {
-		t.Fatalf("the oldest stale age is not red:\n%q", raw)
+	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 15)+"15d") {
+		t.Fatalf("the stale age is not on the scale:\n%q", raw)
 	}
 }
 
-// An age runs smoothly from the text colour, for one just begun, through
-// pale yellow, yellow and orange to red for the oldest, in both palettes.
+// An age stays dim below ageCalm days, then runs smoothly from the text
+// colour through pale yellow, yellow and orange to red at ageRed, in both
+// palettes, whatever the other ages are.
 func TestAgeGradient(t *testing.T) {
 	rgb := func(c [3]float64) string {
 		return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", int(c[0]), int(c[1]), int(c[2]))
 	}
 	for _, p := range []palette{darkPalette, lightPalette} {
-		if got := ageStyle(p, 0, 40); got != p.text {
-			t.Errorf("a new age is %q, not the text colour %q", got, p.text)
+		for _, d := range []int64{0, 1, ageCalm - 1} {
+			if got := ageStyle(p, d); got != p.dim {
+				t.Errorf("age %d is %q, not dim", d, got)
+			}
 		}
-		if got := ageStyle(p, 0, 0); got != p.text {
-			t.Errorf("with nothing old, an age is %q, not the text colour", got)
-		}
+		span := int64(ageRed - ageCalm)
 		for i, c := range p.ages {
-			if got := ageStyle(p, int64(i*10), 40); got != rgb(c) {
-				t.Errorf("stop %d is %q, want %q", i, got, rgb(c))
+			d := ageCalm + span*int64(i)/int64(len(p.ages)-1)
+			if got := ageStyle(p, d); got != rgb(c) {
+				t.Errorf("stop %d (%dd) is %q, want %q", i, d, got, rgb(c))
 			}
 		}
-		// Between two stops it is between them, a step at a time.
-		var prev [3]int
-		for d := int64(0); d <= 400; d++ {
-			var c [3]int
-			fmt.Sscanf(ageStyle(p, d, 400), "\x1b[38;2;%d;%d;%dm", &c[0], &c[1], &c[2])
-			for k := range c {
-				if d > 0 && (c[k]-prev[k] > 3 || prev[k]-c[k] > 3) {
-					t.Fatalf("age %d/400 jumps from %v to %v", d, prev, c)
-				}
-			}
-			prev = c
+		if got := ageStyle(p, 400); got != rgb(p.ages[len(p.ages)-1]) {
+			t.Errorf("an age past ageRed is %q, not red", got)
 		}
 	}
 }

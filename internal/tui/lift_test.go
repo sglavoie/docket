@@ -370,3 +370,32 @@ func TestFinishingARowRingsTheBellOnlyWhenAsked(t *testing.T) {
 		t.Fatal("an undo rang the bell")
 	}
 }
+
+// Closing the last pick of the day stands the week's bars up one day after
+// another, today last, and then leaves them at their heights.
+func TestAFinishedDayRaisesTheWeek(t *testing.T) {
+	riseEvery = time.Millisecond
+	t.Cleanup(func() { riseEvery = 0 })
+	h := start(t).wide()
+	h.pasteText("Pick $open")
+	for _, d := range []int{1, 2, 4, 10, 20} {
+		h.doneOn(d, 1)
+	}
+	h.press("gg", "t", "f", `"Today"`, "enter", "x")
+	if h.m.riseFrame != 1 || !strings.HasSuffix(h.header(), "7d") {
+		t.Fatalf("the rise does not start with no bars: %q", h.header())
+	}
+	// Six days ago, five, four, three, two, yesterday, today: each stands
+	// up from the lowest bar in its turn.
+	steps := map[int]string{3: "7d   ▁", 4: "7d   █", 5: "7d   █ ▁", 6: "7d   █ █▁", 7: "7d   █ ██▁", 8: "7d   █ ███"}
+	for frame := 3; frame <= 8; frame++ {
+		h.m.Update(riseMsg{h.m.riseGen, frame})
+		if got := h.header(); !strings.HasSuffix(got, steps[frame]) {
+			t.Fatalf("frame %d: %q, want it to end %q", frame, got, steps[frame])
+		}
+	}
+	h.m.Update(riseMsg{h.m.riseGen, 0})
+	if got := h.header(); !strings.HasSuffix(got, "7d   █ ███") {
+		t.Fatalf("after the rise: %q", got)
+	}
+}

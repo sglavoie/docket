@@ -159,7 +159,7 @@ func TestPastedRowsUseTheirParentsDefault(t *testing.T) {
 	h.pasteText("[ ] Parent\n  Step\n  // Detail\n    Under note\n  [ ] Subtask $done\n  [x] Finished $open\nHeading:\n  Child")
 	h.want("    ○ First", "    ○ Second", "    ○ Parent",
 		"      ○ Step", "      ▾ Detail", "        ○ Under note", "      ○ Subtask", "      ✓ Finished",
-		"    ▾ Heading: 0/1", "▌     ○ Child")
+		"    ▾ Heading: ───── 0/1", "▌     ○ Child")
 }
 
 // These fixtures use stored fields, deliberately bypassing Parse so a lossy

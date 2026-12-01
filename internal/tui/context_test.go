@@ -18,7 +18,7 @@ func TestAContextLeadsTheTitleInItsColour(t *testing.T) {
 	if got := h.field("Plan", sigil.FieldContext); got != "phone" {
 		t.Fatalf("context = %q", got)
 	}
-	h.want("  ▾ Errands: 0/3", "    ○ [phone] Call Ann #ann", "    ○ [town] Buy milk", "▌   ○ [phone] Plan")
+	h.want("  ▾ Errands: ───── 0/3", "    ○ [phone] Call Ann #ann", "    ○ [town] Buy milk", "▌   ○ [phone] Plan")
 	raw := h.raw()
 	if strings.Count(raw, h.m.tagColor("phone")+"[phone]") != 2 || !strings.Contains(raw, h.m.tagColor("town")+"[town]") {
 		t.Fatalf("contexts are not drawn in their colours:\n%q", raw)

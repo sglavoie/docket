@@ -361,7 +361,7 @@ func projectsWithNext(t *testing.T) *harness {
 		"    ● Fix login #home",
 		"    ○ Write docs #home",
 		"  ▾ Beta",
-		"    ▾ Spec: 0/1",
+		"    ▾ Spec: ───── 0/1",
 		"      ○ Draft spec",
 		"    ○ Other",
 		"  ◌ Gamma",
@@ -379,7 +379,7 @@ func TestNextIsTheFirstWorkableRowOfEachProject(t *testing.T) {
 		"  ▾ Alpha",
 		"▌   ● Fix login #home",
 		"  ▾ Beta",
-		"    ▾ Spec: 0/1",
+		"    ▾ Spec: ───── 0/1",
 		"      ○ Draft spec",
 	)
 	h.press("ctrl+t")

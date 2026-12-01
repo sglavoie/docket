@@ -90,3 +90,50 @@ func (m *Model) fadeLines(lines []string, reveal float64) {
 		}) + sgrReset
 	}
 }
+
+// glideFrames is how many frames a jump's scroll is drawn in, glideEvery
+// apart. Tests set glideEvery to nothing, as they do a copy's flash, and turn
+// it on where they look for it.
+const glideFrames = 4
+
+var glideEvery = 16 * time.Millisecond
+
+// glideMin is the fewest rows the pane must move for a jump to glide; a
+// shorter move is drawn at once.
+const glideMin = 3
+
+// glideMsg draws frame of a glide, unless a later one has taken over.
+type glideMsg struct{ gen, frame int }
+
+// startGlide eases the pane toward where a jump leaves it, over a few
+// frames, from where it was drawn, so the eye keeps its place: G, gg and
+// the paging keys. The cursor is where the jump put it from the first frame
+// (rule 5); only the rows drawn around it travel.
+func (m *Model) startGlide() {
+	if glideEvery == 0 {
+		return
+	}
+	m.glideGen++
+	m.glideFrom, m.glideFrame = m.top, 1
+	gen := m.glideGen
+	cmds := []tea.Cmd{m.pendingCmd}
+	for frame := 2; frame <= glideFrames; frame++ {
+		cmds = append(cmds, tea.Tick(glideEvery*time.Duration(frame-1), func(time.Time) tea.Msg { return glideMsg{gen, frame} }))
+	}
+	cmds = append(cmds, tea.Tick(glideEvery*glideFrames, func(time.Time) tea.Msg { return glideMsg{gen, 0} }))
+	m.pendingCmd = tea.Batch(cmds...)
+}
+
+// glideTop is the row the pane is drawn from while a glide runs, eased out
+// from where it was toward top, the row the pane settles on.
+func (m *Model) glideTop(top int) int {
+	if m.glideFrame == 0 || m.glideFrame > glideFrames {
+		return top
+	}
+	if d := top - m.glideFrom; d < glideMin && d > -glideMin {
+		return top
+	}
+	t := float64(m.glideFrame) / float64(glideFrames+1)
+	eased := 1 - math.Pow(1-t, 3)
+	return m.glideFrom + int(math.Round(float64(top-m.glideFrom)*eased))
+}

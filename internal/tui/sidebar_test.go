@@ -157,7 +157,7 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	// The next morning the pick left undone is still in Today and says
 	// since when; the one closed yesterday is not. Nothing was written.
 	next := resume(t, h.path, st, h.clock.Add(24*time.Hour)).wide()
-	if next.header() != "Today  · 1 ready · next due today · 1 unsized" {
+	if next.header() != "Today  · 1 ready · next due today" {
 		t.Fatalf("launched on %q", next.header())
 	}
 	next.want("▌ ○ One @today · Alpha · picked Nov 15")
@@ -535,7 +535,7 @@ func TestMoveReachesAHeading(t *testing.T) {
 		children(h, heading, "Existing", "First", "Second")
 		h.press("u", "esc")
 		children(h, heading, "Existing")
-		h.want("  ▾ Storage: 0/1", "    ○ Existing", "▌ ○ First", "  ○ Second")
+		h.want("  ▾ Storage: ───── 0/1", "    ○ Existing", "▌ ○ First", "  ○ Second")
 	})
 	t.Run("equal ranks prefer project then Down reaches heading", func(t *testing.T) {
 		h := start(t).wide()
@@ -736,20 +736,27 @@ func TestTheSidebarDeletesAProjectAndUndoesIt(t *testing.T) {
 	}
 }
 
-// The sidebar is there to show what needs attention, so the project left
-// alone longest is drawn red, however young, and the gradient that leads to
-// it is drawn against that age.
+// The sidebar is there to show what needs attention, so a young project's
+// age stays dim and only one left for weeks is warmed, on a fixed scale, so
+// the oldest of a quiet sidebar is not painted red for being the oldest.
+// A project with a deadline mark keeps its age dim: one mark speaks.
 func TestANeglectedProjectsAgeStandsOut(t *testing.T) {
 	h := two(t)
 	h.clock = h.clock.Add(3 * 24 * time.Hour)
 	h.press("j")
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 1, 1)+"3d") {
-		t.Fatalf("the oldest age is not red:\n%q", raw)
+	if raw := h.m.View().Content; !strings.Contains(raw, darkPalette.dim+"3d") {
+		t.Fatalf("a young age is not dim:\n%q", raw)
 	}
-	h.clock = h.clock.Add(12 * 24 * time.Hour)
+	h.clock = h.clock.Add(40 * 24 * time.Hour)
 	h.press("k")
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 1, 1)+"15d") {
-		t.Fatalf("the oldest age is not red:\n%q", raw)
+	// Alpha is overdue, so its mark speaks and its age stays dim.
+	if raw := h.m.View().Content; !strings.Contains(raw, darkPalette.dim+"43d") {
+		t.Fatalf("an age beside a deadline mark is not dim:\n%q", raw)
+	}
+	// Review has no marks, so it reads the age warmed.
+	h.press("tab", ":", `"review"`, "enter")
+	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 43)+"43d") {
+		t.Fatalf("an old age is not red:\n%q", raw)
 	}
 }
 

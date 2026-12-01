@@ -319,20 +319,20 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 		h.press("g", "g", "j", "j")
 		steps, generation := len(h.m.undo), h.m.tree.Gen()
 		command(h, "fold 2")
-		h.want("  ▾ Alpha: 0/2", "▌   ▸ Branch: 0/1", "    ○ Other", "  ▾ Beta: 0/1", "    ○ Outside")
+		h.want("  ▾ Alpha: ───── 0/2", "▌   ▸ Branch: ───── 0/1", "    ○ Other", "  ▾ Beta: ───── 0/1", "    ○ Outside")
 		command(h, "fold 1")
-		h.want("▌ ▸ Alpha: 0/2", "  ▸ Beta: 0/1")
+		h.want("▌ ▸ Alpha: ───── 0/2", "  ▸ Beta: ───── 0/1")
 		h.press("z", "R")
-		h.want("▌ ▾ Alpha: 0/2", "    ▾ Branch: 0/1", "      ○ Leaf #match", "    ○ Other", "  ▾ Beta: 0/1", "    ○ Outside")
+		h.want("▌ ▾ Alpha: ───── 0/2", "    ▾ Branch: ───── 0/1", "      ○ Leaf #match", "    ○ Other", "  ▾ Beta: ───── 0/1", "    ○ Outside")
 		h.press("j", "j", "3", "z", "M")
-		h.want("▌ ▸ Alpha: 0/2", "  ▸ Beta: 0/1")
+		h.want("▌ ▸ Alpha: ───── 0/2", "  ▸ Beta: ───── 0/1")
 		if len(h.m.folded) != 3 || len(h.m.undo) != steps || h.m.tree.Gen() != generation {
 			t.Fatal("fold-all must cover hidden descendants without changing tree or undo")
 		}
 		again := reopen(t, h)
-		again.want("▌ ▸ Alpha: 0/2", "  ▸ Beta: 0/1")
+		again.want("▌ ▸ Alpha: ───── 0/2", "  ▸ Beta: ───── 0/1")
 		command(again, "fold 2")
-		again.want("▌ ▾ Alpha: 0/2", "    ▸ Branch: 0/1", "    ○ Other", "  ▾ Beta: 0/1", "    ○ Outside")
+		again.want("▌ ▾ Alpha: ───── 0/2", "    ▸ Branch: ───── 0/1", "    ○ Other", "  ▾ Beta: ───── 0/1", "    ○ Outside")
 		again.press("z", "R")
 		if len(again.m.folded) != 0 || len(again.m.vis) != 6 {
 			t.Fatal("zR did not restore every level")
@@ -373,7 +373,7 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 		}
 		// zM takes the whole pane, whatever is selected.
 		h.press("z", "M")
-		h.want("▌ ▸ Branch: 0/1", "  ○ Other")
+		h.want("▌ ▸ Branch: ───── 0/1", "  ○ Other")
 		if len(h.m.folded) != 1 {
 			t.Fatal("zM escaped the pane root")
 		}
@@ -624,7 +624,7 @@ func TestAFlatRowNamesWhatTheHeaderDoesNot(t *testing.T) {
 	h.press("esc", "g", "g", "}", "enter", "/", `"$open"`, "ctrl+t", "enter")
 	h.want("▌ ○ Fix login ! #bug", "  ○ Write docs @fri #docs", "  ○ Refactor auth #bug", "  ○ Ship it · Later")
 	h.press("/", "ctrl+u", `"-$"`, "enter")
-	h.want("▌ · Later: 0/1")
+	h.want("▌ · Later: ───── 0/1")
 }
 
 // What is said after a flat row keeps its dot when the row wraps.
@@ -650,7 +650,7 @@ func TestOverdueIsBoldAndTodayCountsWhatIsDone(t *testing.T) {
 		t.Fatalf("overdue mark is not bold:\n%q", raw)
 	}
 	h.press("f", `"Today"`, "enter")
-	if h.header() != "Today  · 2 ready · 1 overdue · 2 unsized" {
+	if h.header() != "Today  · 2 ready · 1 overdue" {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.press("x")
@@ -692,7 +692,7 @@ func TestAFinishedHeadingGivesUpItsColour(t *testing.T) {
 		"  ▾ Project",
 		"    ○ First",
 		"    ○ Second",
-		"    ▾ Later: 1/1",
+		"    ▾ Later: ━━━━━ 1/1",
 		"▌     ✓ Idea",
 	)
 	if raw := h.m.View().Content; strings.Contains(raw, c.accent+sgrBold+"Later:") || !strings.Contains(raw, c.dim+sgrBold+"Later:") {
@@ -1113,7 +1113,9 @@ func TestACommandNameReadsInAnyCase(t *testing.T) {
 	}
 }
 
-func init() { flashFor, recolorAfter, closeFlashFor, fadeFor = 0, 0, 0, 0 }
+func init() {
+	flashFor, recolorAfter, closeFlashFor, fadeFor, pulseEvery, riseEvery, glideEvery = 0, 0, 0, 0, 0, 0, 0
+}
 
 // A copy lights what it took for a moment, rows beneath included, over the
 // selection, and only its own timer puts the light out.

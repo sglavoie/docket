@@ -169,6 +169,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 		out = append(out, word{style, bodyMark})
 	}
 	if strings.HasSuffix(l.Text, ":") && under.total > 0 {
+		out = append(out, word{"", m.progressBar(r.ID, under.done, under.total)})
 		out = append(out, word{m.colors().dim, fmt.Sprintf("%d/%d", under.done, under.total)})
 	}
 	if l.Flag {
@@ -301,7 +302,82 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 			out[i].style = m.colors().dim
 		}
 	}
+	if fade := m.closedFade(r); fade != "" && !onCursor && !m.picked[r.ID] {
+		for i := range out {
+			if rest, ok := strings.CutPrefix(out[i].style, m.colors().dim); ok {
+				out[i].style = fade + rest
+			}
+		}
+	}
 	return out
+}
+
+// barCells is how many cells a heading's progress bar takes.
+const barCells = 5
+
+// progressBar draws how much of a heading is done: a cell filled in dim for
+// each fifth of its tasks done, the rest faint, so the headings of a
+// project are compared down the pane without reading a number. While a row
+// under it is lit as done, the filled edge is lit in the accent, so the
+// heading is seen to move.
+func (m *Model) progressBar(id string, done, total int) string {
+	c := m.colors()
+	filled := (done*barCells + total/2) / total
+	if done > 0 && filled == 0 {
+		filled = 1 // something done is never drawn as nothing
+	}
+	if done < total && filled == barCells {
+		filled = barCells - 1 // nor is something left drawn as all done
+	}
+	edge := c.dim
+	if m.closeFrame > 0 && filled > 0 && m.litUnder(id) {
+		edge = c.accent
+	}
+	var b strings.Builder
+	if filled > 0 {
+		b.WriteString(c.dim + strings.Repeat("━", filled-1) + edge + "━")
+	}
+	b.WriteString(c.guide + strings.Repeat("─", barCells-filled) + sgrReset)
+	return b.String()
+}
+
+// litUnder reports a row lit as just done somewhere under id.
+func (m *Model) litUnder(id string) bool {
+	for lit := range m.flashed {
+		for p := m.tree.Row(lit).Parent; p != ""; p = m.tree.Row(p).Parent {
+			if p == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// closedFadeDays is how many days a closed row takes to recede fully, and
+// closedFadeMax how far from dim toward the pane it goes by then.
+const (
+	closedFadeDays = 28
+	closedFadeMax  = 0.5
+)
+
+// closedFade is the colour a done or canceled row is drawn in in place of
+// dim: dim on the day it closed, receding toward the pane day by day after,
+// so a project reads as the work it has left and what was finished lately
+// still shows. It is "" for a row that is not closed or closed today. The
+// cursor's row and a selected one keep dim, so they read where they stand.
+func (m *Model) closedFade(r *outline.Row) string {
+	switch r.Fields[sigil.FieldState] {
+	case sigil.Done, sigil.Canceled:
+	default:
+		return ""
+	}
+	days := (m.now() - m.changedAt(r.ID)) / (24 * time.Hour).Milliseconds()
+	if days < 1 {
+		return ""
+	}
+	c := m.colors()
+	by := closedFadeMax * min(float64(days)/closedFadeDays, 1)
+	return towards(rgbOfSGR(c.dim), c.ground, by)
 }
 
 // listCells is what Waiting, Stale and review say of a row in the columns
@@ -317,8 +393,8 @@ func (m *Model) listCells(r *outline.Row, quiet bool) []word {
 		}
 		return []word{{m.colors().dim, age}}
 	case kindStale:
-		// The age reads against the oldest row shown, as in the sidebar.
-		style := ageStyle(m.colors(), m.listAge(r), m.oldestRow)
+		// The age reads on the sidebar's fixed scale.
+		style := ageStyle(m.colors(), m.listAge(r)/(24*time.Hour).Milliseconds())
 		if quiet {
 			style = m.colors().dim
 		}
@@ -337,7 +413,7 @@ func (m *Model) listCells(r *outline.Row, quiet bool) []word {
 		// today, and against the oldest project otherwise.
 		age := word{}
 		if st.age > 0 {
-			age = word{ageStyle(m.colors(), int64(st.age), int64(m.oldestProject)), strconv.Itoa(st.age) + "d"}
+			age = word{ageStyle(m.colors(), int64(st.age)), strconv.Itoa(st.age) + "d"}
 		}
 		return []word{left, age}
 	}
@@ -632,7 +708,9 @@ func (m *Model) paneHeader(w int, ruler string) string {
 }
 
 // todaySummary keeps the remaining work and the cue for the next decision
-// at the front. Each secondary detail has to fit on the line in full.
+// at the front. A deadline due today or overdue is then all it says; a calm
+// day adds the secondary details, each only when it fits on the line in
+// full.
 func (m *Model) todaySummary(w int) string {
 	c := m.colors()
 	t := m.paneTotal
@@ -675,7 +753,11 @@ func (m *Model) todaySummary(w int) string {
 		}
 	}
 	if urgent {
+		// A deadline due today or past is the one thing the day has to
+		// say, so nothing else is said beside it: the rest waits for a
+		// calm day with room for it.
 		add(deadline, deadlineColor)
+		return tail
 	}
 	if !waitingOnly && t.waiting > 0 {
 		add(strconv.Itoa(t.waiting)+" waiting", c.dim)
@@ -683,9 +765,7 @@ func (m *Model) todaySummary(w int) string {
 	if onHold > 0 {
 		add(strconv.Itoa(onHold)+" on hold", c.dim)
 	}
-	if !urgent {
-		add(deadline, deadlineColor)
-	}
+	add(deadline, deadlineColor)
 	if t.todo > 0 && t.done > 0 {
 		add(strconv.Itoa(t.done)+" done", c.dim)
 	}
@@ -1112,13 +1192,6 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			edit.top = p.y - listH + 1
 		}
 	}
-	// Stale draws each age against the oldest row shown.
-	m.oldestRow = 0
-	if m.at.list == kindStale {
-		for _, v := range m.vis {
-			m.oldestRow = max(m.oldestRow, m.listAge(m.tree.Row(v.id)))
-		}
-	}
 	m.listColumns(w)
 	cols := columnsWidth(m.colW)
 	// Reuse the editing layout for height accounting and drawing. A listed
@@ -1198,6 +1271,9 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 		m.top--
 	}
 
+	// A jump's scroll eases in from where the pane was drawn.
+	from := m.glideTop(m.top)
+
 	lines := make([]string, 0, h)
 	lines = append(lines, "") // the header, once the rows say how far they reach
 
@@ -1223,7 +1299,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			}
 			lines = append(lines, strings.Repeat(" ", bodyX)+body[n])
 		}
-	case m.top == 0 && len(body) > 0:
+	case from == 0 && len(body) > 0:
 		// A body taller than the room above the cursor's row gives up its
 		// first lines, so the cursor is always seen.
 		skip := 0
@@ -1234,13 +1310,13 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			lines = append(lines, strings.Repeat(" ", bodyX)+body[n])
 		}
 	}
-	if ruleAfter && (bodyEdit || m.top == 0) && len(lines) < h {
+	if ruleAfter && (bodyEdit || from == 0) && len(lines) < h {
 		lines = append(lines, m.colors().dim+strings.Repeat(" ", bodyX)+strings.Repeat("─", max(w-bodyX-2, 1))+sgrReset)
 	}
 	drawn, whole := 0, true // the rows on screen, and whether the last is all there
 	inlineResume := ""
 	showResume := m.at.list == kindToday && !m.sideFocus && m.edit == nil && m.ask == nil && len(m.picked) == 0 && m.sweep == "" && m.pending() == ""
-	for i := m.top; i < len(m.vis) && len(lines) < h && !bodyEdit; i++ {
+	for i := from; i < len(m.vis) && len(lines) < h && !bodyEdit; i++ {
 		v := m.vis[i]
 		drawn++
 		r := m.tree.Row(v.id)
@@ -1257,6 +1333,12 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			state = sigil.Parse(string(e.buf), notes, m.today()).State
 		}
 		glyph := m.stateGlyph(state, kids, m.isFolded(v.id))
+		if state == sigil.Doing && m.pulseOn() {
+			glyph = m.pulseGlyph()
+		}
+		if fade := m.closedFade(r); fade != "" && i != m.cursor && !m.picked[v.id] {
+			glyph = strings.Replace(glyph, m.colors().dim, fade, 1)
+		}
 		if m.closeFrame > 0 && m.flashed[v.id] && state == sigil.Done {
 			// A row just finished draws its circle filling to a check.
 			glyph = m.colors().accent + closeSweep[m.closeFrame-1] + sgrReset
@@ -1277,7 +1359,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 		if m.picked[v.id] {
 			mark = m.colors().accent + "┃" + sgrReset
 		}
-		indent := strings.Repeat("  ", v.depth)
+		indent := m.guides(i, false)
 		// With :numbers, each row says how far it is from the cursor, so a
 		// count is read off the screen and not guessed.
 		number, blank := "", strings.Repeat(" ", m.numberCols())
@@ -1314,7 +1396,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 					caret.Shape = tea.CursorBlock
 				}
 			}
-			line := blank + gutter + mark + indent + "  " + text
+			line := blank + gutter + mark + m.guides(i, true) + text
 			if n == 0 {
 				line = number + gutter + mark + indent + glyph + " " + text
 				if m.at.list == kindToday && m.at.nextToday == v.id && !isEdit {
@@ -1373,6 +1455,57 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 		lines[1+len(body)] = m.colors().dim + "  " + ansi.Truncate(m.emptyText(), max(w-2, 1), "…") + sgrReset
 	}
 	return lines, caret, inlineResume
+}
+
+// guideMark is the indent guide, one under each ancestor's glyph.
+const guideMark = "│"
+
+// guides is the indent before row i's glyph, with a faint guide under the
+// glyph of each ancestor the pane shows, so the shape of the outline is seen.
+// The guide of the cursor's own siblings is drawn a step brighter, so the
+// group the cursor stands in reads at a glance. A wrapped line also carries
+// the row's own guide, under its glyph, when its children follow.
+func (m *Model) guides(i int, wrapped bool) string {
+	v := m.vis[i]
+	depth := v.depth
+	if wrapped {
+		if i+1 < len(m.vis) && m.vis[i+1].depth > depth {
+			depth++
+		} else {
+			return strings.Repeat("  ", v.depth+1)
+		}
+	}
+	if depth == 0 {
+		return ""
+	}
+	// The cursor's group: the guide at its parent's depth, among the rows
+	// under the same parent.
+	active, parent := -1, ""
+	if m.cursor < len(m.vis) && !m.sideFocus {
+		c := m.vis[m.cursor]
+		if c.depth > 0 {
+			active, parent = c.depth-1, m.tree.Row(c.id).Parent
+		}
+	}
+	c := m.colors()
+	var b strings.Builder
+	for k := range depth {
+		style := c.guide
+		if k == active {
+			id := v.id
+			if !(wrapped && k == v.depth) {
+				for up := v.depth - k - 1; up > 0 && id != ""; up-- {
+					id = m.tree.Row(id).Parent
+				}
+				id = m.tree.Row(id).Parent
+			}
+			if id == parent {
+				style = c.dim
+			}
+		}
+		b.WriteString(style + guideMark + sgrReset + " ")
+	}
+	return b.String()
 }
 
 // listDepth is the most completions listed at once; the list scrolls to keep
@@ -1532,7 +1665,17 @@ func (m *Model) View() tea.View {
 		names, start, mark := m.valueList(e, surfaceRow)
 		items, from, at = m.valueItems(names, mark), start, e.walk-1
 	}
-	status, col, capturePreview := m.statusLine(w, inlineResume, len(items) > 0)
+	// With no values to offer, a day being typed shows its weeks.
+	calendar := false
+	if len(items) == 0 {
+		if a := m.ask; a != nil && (a.kind == askCapture || a.kind == askStamp) {
+			items, from = m.dateCalendar(&a.ed, a.kind)
+		} else if e := m.edit; e != nil && caret != nil && !e.side && !e.body {
+			items, from = m.dateCalendar(e, surfaceRow)
+		}
+		calendar, at = len(items) > 0, -1
+	}
+	status, col, capturePreview := m.statusLine(w, inlineResume, len(items) > 0 && !calendar)
 	if col >= 0 {
 		caret = tea.NewCursor(col, len(lines))
 		caret.Shape = tea.CursorBar

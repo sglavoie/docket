@@ -178,18 +178,16 @@ type Model struct {
 	vis           []visRow
 	cursor, top   int
 
-	side          []entry // the sidebar's destinations, top to bottom
-	sel           entry   // the one the outline pane was opened from
-	sideFocus     bool
-	lists         map[string][]string
-	stats         map[string]entry // each active project's sidebar line, by row
-	oldestProject int              // the greatest age among them, which their ages are drawn against
-	oldestRow     int64            // the greatest age among the Stale rows drawn, in ms
-	colW          []int            // how wide each column at a listed row's right edge is, or none
-	filters       []savedFilter
-	syncDir       string
-	syncNote      string // the sidebar's last word on sync
-	syncFailed    bool
+	side       []entry // the sidebar's destinations, top to bottom
+	sel        entry   // the one the outline pane was opened from
+	sideFocus  bool
+	lists      map[string][]string
+	stats      map[string]entry // each active project's sidebar line, by row
+	colW       []int            // how wide each column at a listed row's right edge is, or none
+	filters    []savedFilter
+	syncDir    string
+	syncNote   string // the sidebar's last word on sync
+	syncFailed bool
 	// A pass works in the folder off the keys' path. syncIO is that work
 	// while a pass is under way; syncSent says the program has been handed
 	// it; syncHeld is a finished pass waiting for a line to be typed out.
@@ -223,6 +221,7 @@ type Model struct {
 	doing      int                 // rows doing, derived in scan
 	bare       []string            // rows doing with no left-off note, in outline order, derived in scan
 	near       []string            // deliveries due within nearDays or overdue, soonest first, derived in scan
+	dueOn      map[string]int      // deliveries outside parked work by the day they are due, derived in scan
 	unsized    int                 // Today picks to do with no #est and no task under them, derived in scan
 	closing    closing             // what this key closed as done, said once the key is done
 	resumed    string              // the left-off and check notes of a row this key set doing, said once the key is done
@@ -261,6 +260,12 @@ type Model struct {
 	closeFrame   int                 // the frame of closeSweep a finished row's glyph is drawn in, from 1; 0 when none
 	Bell         bool                // ring the terminal's bell when a change finishes rows as done (DOCKET_BELL)
 	blurred      int64               // when the window last lost focus, 0 while it has it
+	pulsing      bool                // a frame of the doing row's pulse is due
+	riseFrame    int                 // how far the week's bars have risen once the day is done, from 1; 0 when still
+	riseGen      int                 // which rise a frame belongs to
+	glideFrom    int                 // the row the pane was drawn from before a jump
+	glideFrame   int                 // the frame a jump's scroll is drawn at, from 1; 0 when still
+	glideGen     int                 // which glide a frame belongs to
 	seen         string              // the day markSeen last noted
 	lookedBack   string              // the Monday whose week lookBack has said
 	past         map[string][]string // lines kept on each recalling prompt, oldest first
@@ -743,6 +748,7 @@ func (m *Model) sayDayDone(left, done int, picksBefore, readyBefore map[string]b
 	}
 	if left > 0 && remaining == 0 && len(m.lists[kindToday]) > 0 {
 		said = append(said, "today is done: every pick is closed")
+		m.startRise()
 	}
 	if tally != "" {
 		said = append(said, tally)
@@ -1428,6 +1434,7 @@ func (m *Model) replay(from, to *[][]outline.Op, verb string) {
 	m.rebuild()
 	m.seek(group[len(group)-1].Row)
 	m.msg = m.describeReplay(verb, group, priorState)
+	m.lightReplayed(group)
 	if m.at.list == kindToday {
 		for _, op := range group {
 			if op.Field == fieldTodayPos {
@@ -2140,7 +2147,25 @@ func (m *Model) retype(act repeatAct, rows []string) {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	model, cmd := m.update(msg)
+	return model, tea.Batch(cmd, m.keepPulse())
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case pulseMsg:
+		m.pulsing = false
+		return m, nil
+	case glideMsg:
+		if msg.gen == m.glideGen {
+			m.glideFrame = msg.frame
+		}
+		return m, nil
+	case riseMsg:
+		if msg.gen == m.riseGen {
+			m.riseFrame = msg.frame
+		}
+		return m, nil
 	case tea.BackgroundColorMsg:
 		m.paint(msg.Color, msg.IsDark())
 		return m, nil
@@ -3250,6 +3275,10 @@ func (m *Model) normalAct(k string, count int) {
 		if k == "n" || k == "N" {
 			m.land()
 		}
+		switch k {
+		case "gg", "G", "home", "end", "ctrl+d", "ctrl+u", "ctrl+f", "ctrl+b", "pgdown", "pgup":
+			m.startGlide()
+		}
 		return
 	}
 	cur := m.current()
@@ -3790,6 +3819,33 @@ func (e *editor) insert(text []rune) {
 	buf = append(buf, text...)
 	e.buf = append(buf, e.buf[e.caret:]...)
 	e.caret += len(text)
+}
+
+// lightReplayed lights the rows an undo or redo changed, as a copy lights
+// what it took, so what came back is seen and not only read: a row brought
+// back with the rows beneath it, and a row changed. A row it took away has
+// nothing left to light.
+func (m *Model) lightReplayed(group []outline.Op) {
+	if flashFor == 0 {
+		return
+	}
+	lit := map[string]bool{}
+	for _, op := range group {
+		if !m.live(op.Row) {
+			continue
+		}
+		lit[op.Row] = true
+		if op.Field == outline.FieldDeleted {
+			for _, kid := range m.under(op.Row) {
+				lit[kid] = true
+			}
+		}
+	}
+	if len(lit) == 0 {
+		return
+	}
+	m.flashed = lit
+	m.pendingCmd = tea.Batch(m.pendingCmd, m.startFlash())
 }
 
 // startFlash lights a copy until its own timer ends it; a copy made sooner

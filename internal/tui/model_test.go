@@ -144,8 +144,15 @@ func (h *harness) lines() []string {
 }
 
 // rows is the outline pane as drawn: no sidebar, no header, no status line,
-// no styling.
+// no styling, and no indent guides, which are styling drawn in characters;
+// guideRows keeps them.
 func (h *harness) rows() string {
+	h.t.Helper()
+	return strings.ReplaceAll(h.guideRows(), guideMark, " ")
+}
+
+// guideRows is the outline pane as rows draws it, indent guides kept.
+func (h *harness) guideRows() string {
 	h.t.Helper()
 	lines := h.lines()
 	var out []string
@@ -714,7 +721,7 @@ func TestHeadingsNotesAndFoldedTasks(t *testing.T) {
 		"  ▾ Project",
 		"    ○ First",
 		"    ○ Second",
-		"    ▾ Later: 0/1",
+		"    ▾ Later: ───── 0/1",
 		"      ○ Idea",
 		"▌     · a plain remark",
 	)
@@ -724,7 +731,7 @@ func TestHeadingsNotesAndFoldedTasks(t *testing.T) {
 		"  ▾ Project",
 		"    ○ First",
 		"    ○ Second",
-		"    ▾ Later: 0/1",
+		"    ▾ Later: ───── 0/1",
 		"▌     ○ Idea +1",
 	)
 }

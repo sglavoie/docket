@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -50,12 +51,50 @@ func (m *Model) weekBars() string {
 		if n > 0 {
 			glyph = bars[(n*len(bars)+top-1)/top-1]
 		}
+		if m.riseFrame > 0 {
+			// Rising, each day stands up in turn, today last, from the
+			// lowest bar.
+			switch {
+			case i == m.riseFrame-1 && n > 0:
+				glyph = bars[0]
+			case i >= m.riseFrame-1:
+				glyph = ' '
+			}
+		}
 		if i == len(m.week)-1 {
 			b.WriteString(sgrReset)
 		}
 		b.WriteRune(glyph)
 	}
 	return b.String() + sgrReset
+}
+
+// riseEvery is how long each frame of the week's bars rising takes, once
+// the last pick of the day closes. Tests set it to nothing, as they do a
+// copy's flash, and turn it on where they look for it.
+var riseEvery = 75 * time.Millisecond
+
+// riseMsg draws frame of the rise, unless a later rise has taken over.
+type riseMsg struct{ gen, frame int }
+
+// startRise stands the week's bars up one day after another, today last,
+// when the last pick of the day closes: once, in the time a row is lit, so
+// a finished day is seen as well as said. A frame past the seventh day ends
+// it with every bar at its height.
+func (m *Model) startRise() {
+	if riseEvery == 0 {
+		return
+	}
+	m.riseGen++
+	m.riseFrame = 1
+	gen := m.riseGen
+	cmds := []tea.Cmd{m.pendingCmd}
+	for frame := 2; frame <= len(m.week)+1; frame++ {
+		cmds = append(cmds, tea.Tick(riseEvery*time.Duration(frame-1), func(time.Time) tea.Msg { return riseMsg{gen, frame} }))
+	}
+	last := len(m.week) + 1
+	cmds = append(cmds, tea.Tick(riseEvery*time.Duration(last), func(time.Time) tea.Msg { return riseMsg{gen, 0} }))
+	m.pendingCmd = tea.Batch(cmds...)
 }
 
 // closeFlashFor is how long a finished row is lit. Tests set it to nothing,
@@ -98,6 +137,46 @@ func (m *Model) lightClosed() {
 	}
 	cmds = append(cmds, tea.Tick(closeFlashFor, func(time.Time) tea.Msg { return flashMsg{gen} }))
 	m.pendingCmd = tea.Batch(cmds...)
+}
+
+// pulseEvery is how often the doing row's glyph is drawn again while it
+// pulses, and pulsePeriod how long one breath takes. Tests set pulseEvery to
+// nothing, as they do a copy's flash, and turn it on where they look for it.
+var pulseEvery = 150 * time.Millisecond
+
+const pulsePeriod = 2400 * time.Millisecond
+
+// pulseDepth is how far toward the pane the glyph eases at the bottom of a
+// breath.
+const pulseDepth = 0.55
+
+// pulseMsg draws the next frame of the pulse.
+type pulseMsg struct{}
+
+// pulseOn reports the doing row's glyph pulsing: while exactly one row is
+// doing, so the one thing in hand is the one thing that moves, and only
+// while the window has focus, so a window behind others draws nothing.
+func (m *Model) pulseOn() bool {
+	return pulseEvery > 0 && m.blurred == 0 && m.doing == 1 && !m.help
+}
+
+// keepPulse asks for the pulse's next frame while it is on and none is
+// already due.
+func (m *Model) keepPulse() tea.Cmd {
+	if m.pulsing || !m.pulseOn() {
+		return nil
+	}
+	m.pulsing = true
+	return tea.Tick(pulseEvery, func(time.Time) tea.Msg { return pulseMsg{} })
+}
+
+// pulseGlyph is the doing glyph as the pulse draws it now: the accent at
+// the top of a breath, easing toward the pane and back over pulsePeriod.
+func (m *Model) pulseGlyph() string {
+	c := m.colors()
+	phase := float64(m.now()%pulsePeriod.Milliseconds()) / float64(pulsePeriod.Milliseconds())
+	low := (1 - math.Cos(2*math.Pi*phase)) / 2 // 0 at the top of a breath, 1 at its foot
+	return towards(rgbOfSGR(c.accent), c.ground, pulseDepth*low) + "●" + sgrReset
 }
 
 // doingSays names the work in hand, led by lead, as `doing: Draft report ·

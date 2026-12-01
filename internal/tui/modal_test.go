@@ -434,7 +434,7 @@ func TestGoToReachesAnyRow(t *testing.T) {
 	h.press("G", "x")
 	h.command("closed")
 	h.press("f", `"beta"`, "enter", "f", `"call"`, "enter")
-	h.want("  ▾ Heading: 0/2", "    ○ Buy milk", "    ○ Sell milk", "▌ ✓ Call Ann")
+	h.want("  ▾ Heading: ───── 0/2", "    ○ Buy milk", "    ○ Sell milk", "▌ ✓ Call Ann")
 	// The move picker still offers only places.
 	h.press("m", `"milk"`)
 	if !strings.Contains(h.bottom(), "nothing matches") {

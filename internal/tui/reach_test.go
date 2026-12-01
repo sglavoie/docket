@@ -323,10 +323,10 @@ func TestGfGoesToTheRowsProject(t *testing.T) {
 	deep := func(t *testing.T) *harness {
 		h := two(t)
 		h.press("G", "o", `"TUI:"`, "enter", "tab", `"Deep @tom"`, "esc", "t", "k", "h")
-		h.want("  · Beta", "  ▾ Alpha", "    ○ One @tomorrow", "    ◔ Two", "▌   ▸ TUI: 0/1")
+		h.want("  · Beta", "  ▾ Alpha", "    ○ One @tomorrow", "    ◔ Two", "▌   ▸ TUI: ───── 0/1")
 		return h
 	}
-	project := []string{"  ○ One @tomorrow", "  ◔ Two", "  ▾ TUI: 0/1", "▌   ○ Deep ★ @tomorrow"}
+	project := []string{"  ○ One @tomorrow", "  ◔ Two", "  ▾ TUI: ───── 0/1", "▌   ○ Deep ★ @tomorrow"}
 
 	t.Run("from Today, as a jump", func(t *testing.T) {
 		h := deep(t)
@@ -359,7 +359,7 @@ func TestGfGoesToTheRowsProject(t *testing.T) {
 		h.press("l", "j", "x")
 		h.command("closed")
 		h.press("/", `"deep"`, "ctrl+t", "enter", "g", "f")
-		h.want("  ○ One @tomorrow", "  ◔ Two", "  ▾ TUI: 1/1", "▌   ✓ Deep ★ @tomorrow")
+		h.want("  ○ One @tomorrow", "  ◔ Two", "  ▾ TUI: ━━━━━ 1/1", "▌   ✓ Deep ★ @tomorrow")
 	})
 
 	t.Run("a project row says so", func(t *testing.T) {
@@ -475,7 +475,7 @@ func TestAFilterTermReachesTheRowsAbove(t *testing.T) {
 	t.Run("context keeps dim ancestors and all takes matches only", func(t *testing.T) {
 		h := fixture(t)
 		h.press("/", `"^#work"`, "enter")
-		h.want("  ▾ Docket #office", "    ▾ Work: 0/3 #work", "▌     ○ First", "      ◔ Nested: 0/1 #work", "        ○ Deep")
+		h.want("  ▾ Docket #office", "    ▾ Work: ───── 0/3 #work", "▌     ○ First", "      ◔ Nested: ───── 0/1 #work", "        ○ Deep")
 		if !strings.Contains(h.m.View().Content, darkPalette.dim+"Work:") {
 			t.Fatal("context heading is not dimmed")
 		}
@@ -487,9 +487,9 @@ func TestAFilterTermReachesTheRowsAbove(t *testing.T) {
 	t.Run("flat excludes the tagged heading itself and negates ancestry", func(t *testing.T) {
 		h := fixture(t)
 		h.press("/", `"^#work"`, "ctrl+t")
-		h.want("▌ ○ First · Docket", "  ◔ Nested: 0/1 #work +1 · Docket", "  ○ Deep · Docket")
+		h.want("▌ ○ First · Docket", "  ◔ Nested: ───── 0/1 #work +1 · Docket", "  ○ Deep · Docket")
 		h.press("esc", "/", `"-^#work"`)
-		h.want("▌ · Docket #office +3", "  · Work: 0/3 #work · Docket", "  · Home: 0/1 #home · Docket", "  ○ Second · Docket", "  ○ Plain · Docket", "  · Elsewhere +1", "  ○ Other · Elsewhere")
+		h.want("▌ · Docket #office +3", "  · Work: ───── 0/3 #work · Docket", "  · Home: ───── 0/1 #home · Docket", "  ○ Second · Docket", "  ○ Plain · Docket", "  · Elsewhere +1", "  ○ Other · Elsewhere")
 	})
 	t.Run("project name scopes next action from Projects", func(t *testing.T) {
 		h := fixture(t)

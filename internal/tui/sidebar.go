@@ -328,6 +328,7 @@ func (m *Model) scan() {
 	picked := 0
 	m.parked, m.doneToday, m.overdue, m.doing = 0, 0, 0, 0
 	m.near, m.bare, m.unsized = m.near[:0], m.bare[:0], 0
+	m.dueOn = map[string]int{}
 	m.waitPicks = 0
 	nearDay := today.AddDate(0, 0, nearDays).Format("2006-01-02")
 	// The usual day is read from the days before today that finished
@@ -412,6 +413,9 @@ func (m *Model) scan() {
 		// one of the demands the day has to order.
 		if !hidden && delivery(l) && l.Due <= nearDay {
 			m.near = append(m.near, id)
+		}
+		if !hidden && delivery(l) {
+			m.dueOn[l.Due]++
 		}
 		if !hidden {
 			switch l.State {
@@ -525,10 +529,8 @@ func (m *Model) scan() {
 	review := make([]entry, len(projects))
 	copy(review, projects)
 	sort.SliceStable(review, func(i, j int) bool { return review[i].age > review[j].age })
-	m.oldestProject = 0
 	for _, p := range review {
 		m.stats[p.id] = p
-		m.oldestProject = max(m.oldestProject, p.age)
 		lists[kindReview] = append(lists[kindReview], p.id)
 	}
 
@@ -1545,8 +1547,10 @@ func (m *Model) sideInfo(e entry, cols projectCols) string {
 		}
 		age := projectAge(e)
 		if age != "" {
-			style := ageStyle(m.colors(), int64(e.age), int64(m.oldestProject))
-			if e.idle {
+			style := ageStyle(m.colors(), int64(e.age))
+			// One mark speaks for an entry: a deadline outranks an age,
+			// which then stays dim beside it.
+			if e.idle || mark != "" {
 				style = m.colors().dim
 			}
 			age = style + age + sgrReset
@@ -1596,15 +1600,23 @@ func sideCount(c palette, e entry) string {
 	return c.text + strconv.Itoa(e.count) + sgrReset
 }
 
-// ageStyle draws an age against the oldest beside it: the text colour for
-// one just begun, warming smoothly through pale yellow, yellow and orange
-// to red for the oldest, so the one left alone longest is the one the eye
-// finds. Both are in the same unit.
-func ageStyle(c palette, age, oldest int64) string {
-	t := 0.0
-	if oldest > 0 {
-		t = min(max(float64(age)/float64(oldest), 0), 1)
+// ageCalm is the age, in days, an age stays dim below: the Stale rule, so
+// work touched within a fortnight raises nothing.
+const ageCalm = 14
+
+// ageRed is the age, in days, an age is drawn red from.
+const ageRed = 42
+
+// ageStyle draws an age in days on a fixed scale, so a sidebar of young
+// projects stays quiet however one compares with another: dim below
+// ageCalm, then the text colour warming smoothly through pale yellow,
+// yellow and orange to red at ageRed and past it. Only work left alone for
+// weeks is coloured, and so the eye finds it.
+func ageStyle(c palette, age int64) string {
+	if age < ageCalm {
+		return c.dim
 	}
+	t := min(max(float64(age-ageCalm)/float64(ageRed-ageCalm), 0), 1)
 	at := t * float64(len(c.ages)-1)
 	i := min(int(at), len(c.ages)-2)
 	f := at - float64(i)

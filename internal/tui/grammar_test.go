@@ -658,14 +658,14 @@ func TestPPutsTheRegister(t *testing.T) {
 		h.press("f", `"Alpha"`, "enter", "j", "y", "y")
 		original, register, steps := h.m.current(), h.m.register, len(h.m.undo)
 		h.press("p")
-		h.want("  ▾ Heading: 0/4", "    ○ Task ! @Dec 1 #tag", "      ○ Detail", "    ○ Task ! @Dec 1 #tag", "▌     ○ Detail", "  ○ Other")
+		h.want("  ▾ Heading: ───── 0/4", "    ○ Task ! @Dec 1 #tag", "      ○ Detail", "    ○ Task ! @Dec 1 #tag", "▌     ○ Detail", "  ○ Other")
 		copy := h.m.tree.Row(h.m.current()).Parent
 		if copy == original || h.m.tree.Row(copy).Parent != h.m.tree.Row(original).Parent ||
 			h.m.register != register || h.status() != "put 2 rows" || len(h.m.undo) != steps+1 {
 			t.Fatal("subtree put lost level, identity, register, status or undo grouping")
 		}
 		h.press("u")
-		h.want("  ▾ Heading: 0/2", "    ○ Task ! @Dec 1 #tag", "      ○ Detail", "▌ ○ Other")
+		h.want("  ▾ Heading: ───── 0/2", "    ○ Task ! @Dec 1 #tag", "      ○ Detail", "▌ ○ Other")
 	})
 	t.Run("before keeps multiple roots and children in order", func(t *testing.T) {
 		h := start(t).wide()

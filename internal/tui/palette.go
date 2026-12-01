@@ -33,6 +33,9 @@ type palette struct {
 	// dimSelected is dim on the selection background, which is lighter in the
 	// dark palette and darker in the light one than dim can be read on.
 	dimSelected string
+	// guide is the faint colour indent guides are drawn in, a step from the
+	// pane toward dim, so the outline's shape is seen without being read.
+	guide string
 	// ages runs from an age just begun to the oldest: the text colour, pale
 	// yellow, yellow, orange and red, each readable on the pane's background.
 	ages [5][3]float64
@@ -126,6 +129,7 @@ func (p palette) on(ground [3]float64) palette {
 	p.selection = p.selectionMix.over(ground, readable{text, 7}, readable{dimSelected, 4.5})
 	p.flash = p.flashMix.over(ground, readable{text, 4.5})
 	p.header = p.headerMix.over(ground, readable{text, 7}, readable{dim, 4.5})
+	p.guide = towards(dim, ground, guideFade)
 	return p
 }
 
@@ -194,6 +198,15 @@ func (m *Model) tint(line string, width int, background string) string {
 func (m *Model) paintText(text string) string {
 	base := m.colors().text
 	return base + strings.ReplaceAll(text, sgrReset, sgrReset+base) + sgrReset
+}
+
+// guideFade is how far an indent guide is moved from dim toward the pane.
+const guideFade = 0.55
+
+// towards is the foreground c moved toward ground by the fraction by.
+func towards(c, ground [3]float64, by float64) string {
+	ch := func(k int) int { return int(math.Round(c[k] + (ground[k]-c[k])*by)) }
+	return fg(ch(0), ch(1), ch(2))
 }
 
 // fg is a true-colour foreground.
