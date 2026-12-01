@@ -115,6 +115,33 @@ func TestTutorStepsHold(t *testing.T) {
 			t.Fatalf("join should insert a space at the split: %q", got)
 		}
 	})
+	t.Run("add a project", func(t *testing.T) {
+		h := step(t, "Press f, type Projects and Enter, then H until")
+		welcome := h.m.at.root
+		tops := len(h.m.tree.Children(""))
+		h.press("f", `"Projects"`, "enter")
+		for range 8 {
+			if h.m.current() == welcome {
+				break
+			}
+			h.press("H")
+		}
+		if h.m.current() != welcome {
+			t.Fatalf("H did not reach Welcome: %q", h.m.tree.Row(h.m.current()).Text())
+		}
+		h.press("O", `"Garden"`, "esc")
+		added := h.m.tree.Row(h.m.current())
+		if added.Parent != "" || added.Text() != "Garden" || len(h.m.tree.Children("")) != tops+1 {
+			t.Fatalf("O did not add a top-level row: %+v", added)
+		}
+		if !strings.Contains(h.side(), "Garden") {
+			t.Fatalf("the sidebar does not list the new project:\n%s", h.side())
+		}
+		h.press("u", "ctrl+o")
+		if len(h.m.tree.Children("")) != tops || h.m.at.root != welcome {
+			t.Fatal("u and Ctrl+O did not restore the outline and return")
+		}
+	})
 	t.Run("sidebar travel", func(t *testing.T) {
 		h := step(t, "Press Tab to focus the sidebar")
 		welcome, row := h.m.at.root, h.m.current()

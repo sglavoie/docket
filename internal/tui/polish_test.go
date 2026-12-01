@@ -921,16 +921,19 @@ func TestAScrolledSidebarKeepsTheSyncLine(t *testing.T) {
 // they stand for on the entry being chosen.
 func TestTheSidebarSaysWhatItsMarksMean(t *testing.T) {
 	h := work(t)
+	// Wide enough for the marks, every key and where a project is added,
+	// which a narrower line leaves out.
+	h.m.Update(tea.WindowSizeMsg{Width: 140, Height: 16})
 	h.press("x", "tab", "j")
-	if got := h.status(); got != "∅ nothing left to do · j k choose · Enter work in it · A I cc rename it · dd delete it" {
+	if got := h.status(); got != "∅ nothing left to do · j k choose · Enter work in it · A I cc rename it · dd delete it · o in Projects adds one" {
 		t.Fatalf("idle = %q", got)
 	}
 	h.press("j")
-	if got := h.status(); got != "@ a deadline within a week · j k choose · Enter work in it · A I cc rename it · dd delete it" {
+	if got := h.status(); got != "@ a deadline within a week · j k choose · Enter work in it · A I cc rename it · dd delete it · o in Projects adds one" {
 		t.Fatalf("due = %q", got)
 	}
 	h.press("k", "k")
-	if got := h.status(); got != "j k choose · Enter work in it" {
+	if got := h.status(); got != "j k choose · Enter work in it · o in it adds a project" {
 		t.Fatalf("Projects = %q", got)
 	}
 	h.press("k")

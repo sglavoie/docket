@@ -54,6 +54,7 @@ Welcome
 		Press m here, type Inbox and Enter to move this row there; u returns it to this heading.
 		Press f, type Commands and Enter to go to that heading; Ctrl+O returns and Ctrl+I goes forward again.
 		Press f and Enter with nothing typed to open the Inbox; Up and Down choose among names, and Esc leaves.
+		Press f, type Projects and Enter, then H until the cursor reaches Welcome; O, a name and Esc adds a project above it, and the sidebar lists it. u removes it and Ctrl+O returns.
 		Press Tab, then cw, type a new name for Welcome and Esc; u in the sidebar brings the name back.
 		Press Tab to focus the sidebar, k to visit a place, then Enter to work there; Ctrl+O returns.
 		// In the sidebar a project shows @ for a deadline near or overdue, ∅ with nothing to do, or else how many days it has gone untouched.

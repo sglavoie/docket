@@ -931,13 +931,31 @@ func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int
 		}
 	case m.sideFocus:
 		left = "j k choose · Enter work in it"
-		if m.sel.kind == kindProject {
+		// A project is a top-level row, so it is added where those rows
+		// are, in Projects; no key in the sidebar adds one, so it is said.
+		adds := ""
+		switch m.sel.kind {
+		case kindProjects:
+			adds = " · o in it adds a project"
+		case kindProject:
 			left += " · A I cc rename it · dd delete it"
+			adds = " · o in Projects adds one"
 		}
 		if says := m.sideSays(); says != "" {
 			// What the entry's marks stand for leads, since the keys are
 			// learned once and the marks change with every entry.
 			left = says + " · " + left
+		}
+		if adds != "" {
+			// Said only where it fits, so it never costs the marks, a
+			// waiting key or :help.
+			room := ansi.StringWidth(left) + ansi.StringWidth(adds) + 1 + ansi.StringWidth(right)
+			if p := m.pending(); p != "" {
+				room += 2 + ansi.StringWidth(p)
+			}
+			if room <= w {
+				left += adds
+			}
 		}
 	}
 	if !hasMessage && left != "" && m.nextKeys() == "" {

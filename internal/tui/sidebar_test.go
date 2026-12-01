@@ -704,7 +704,7 @@ func TestTheSidebarDeletesAProjectAndUndoesIt(t *testing.T) {
 	h := start(t).wide()
 	h.press("o", `"Alpha"`, "enter", `"Beta"`, "esc")
 	h.press(":", `"tutor"`, "enter", "tab", "d")
-	if got := h.status(); !strings.HasPrefix(got, "j k choose · Enter work in it · A I cc rename it · dd delete it") || !strings.HasSuffix(got, " d") {
+	if got := h.status(); !strings.HasPrefix(got, "j k choose · Enter work in it · A I cc rename it · dd delete it · o in Projects adds one") || !strings.HasSuffix(got, " d") {
 		t.Fatalf("a waiting d is not shown: %q", got)
 	}
 	h.press("d")

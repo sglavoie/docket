@@ -485,8 +485,11 @@ one row, so nothing carries the typing out of it: `Tab` does not indent,
 step, with the focus kept; a name typed out of the list, by `$parked` or
 `$done`, gives the selection to the entry now in its place. On any other
 entry the keys change nothing and say what works. The status line offers
-`A I cc rename it · dd delete it` on a project's entry. No other operator,
-and no count, acts in the sidebar.
+`A I cc rename it · dd delete it` on a project's entry. Since a project is a
+top-level row and nothing in the sidebar adds one, the line then says where
+one is added, `o in Projects adds one`, or `o in it adds a project` on
+Projects, wherever the whole line still fits. No other operator, and no
+count, acts in the sidebar.
 
 ### Pane
 
@@ -1143,8 +1146,9 @@ things outside the outline (`:export`, `:import`, `:sync`, `:backup`,
 its `Welcome` project removes it; another
 `:tutor` makes a fresh copy with new row identities. Exercises that act on
 the next row have a sibling task to receive the action. The split-and-join
-exercise names the space inserted by a join; sidebar travel starts with
-`k` from Welcome's last entry.
+exercise names the space inserted by a join; adding a project is done in
+Projects with `O` above Welcome; sidebar travel starts with `k` from
+Welcome's last entry.
 
 ### Archive
 
