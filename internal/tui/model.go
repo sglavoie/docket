@@ -96,6 +96,7 @@ type editor struct {
 	inside     bool   // typing opened inside the row: Esc goes back to the caret
 	sel        bool   // inside the row: a selection is being swept
 	anchor     int    // inside the row: where that selection began
+	lines      bool   // inside the row: V made the selection, so it takes whole lines
 	pend       string // inside the row: a pending operator, and what it waits for
 	count      int    // inside the row: a pending count
 	opCount    int    // inside the row: the count before the operator

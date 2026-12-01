@@ -1767,7 +1767,10 @@ di" di( objects`):
   its case and `u` and `U` lower and raise it; `o` puts the caret at the
   other end, so that end moves, as it does in a sweep; the key that acts ends the selection, as do `v` and `Esc`,
   which stay in the row. The other keys do nothing meanwhile. `.` after
-  such a change takes as many characters again from the caret.
+  such a change takes as many characters again from the caret. `V`
+  selects whole lines, as in Vim, which in a row is the whole line; `v`
+  in it turns it to characters and `V` in a selection of characters
+  turns it to lines, while each ends a selection of its own kind.
 - **Filtering.** `*` leaves the row, keeping it, and narrows the pane to
   the word under the caret as if it had been typed after `/` and kept with
   `Enter`: a sigil whole (`#work`, `$waiting`, `@2026-11-20`), else the
@@ -1948,6 +1951,14 @@ well as characters, and none of them is a key of the outline:
   typing, `Enter` is a newline, `Tab` types a tab, and `Up` and `Down` stay
   in the body. A paste is typed text, every line and blank kept, with no
   bullets or checkboxes read: a body never makes rows.
+- **Selected lines.** A selection made with `V` grows by whole lines, and
+  `d`, `c`, `y` and `~` take them as `dd`, `cc` and `yy` do, so `p` puts
+  them back as lines. `>` and `<` shift the lines a selection stands on,
+  made with `v` or `V`, as in Vim's visual mode: `>` puts a tab before each
+  line with text, and `<` takes one away, else up to four spaces. A count
+  shifts by so many. As with rows (see Selection), the selection stays, so
+  each press shifts again; each shift is one step for `u`, and `.` does not
+  repeat it. Lines with nothing to shift say so.
 - `u`, `Ctrl+R` and `.` work as in a row. Everything done between stepping
   in and leaving is one undo step; nothing is written when nothing changed.
 

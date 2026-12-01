@@ -339,6 +339,7 @@ func (e *editor) wrapped(width int, style func(string) []word) editLayout {
 		line.WriteString(style)
 		currentStyle = style
 	}
+	selFrom, selTo := e.selSpan()
 	x, y := 0, 0
 	next := func() {
 		setStyle("")
@@ -362,7 +363,11 @@ func (e *editor) wrapped(width int, style func(string) []word) editLayout {
 				tab = 4
 			}
 			l.pos[i] = textPoint{x, y}
-			setStyle("")
+			if e.sel && i >= selFrom && i < selTo {
+				setStyle(sgrReverse)
+			} else {
+				setStyle("")
+			}
 			line.WriteString(strings.Repeat(" ", min(tab, width)))
 			x += min(tab, width)
 			i++
@@ -388,7 +393,7 @@ func (e *editor) wrapped(width int, style func(string) []word) editLayout {
 					next()
 				}
 				l.pos[i] = textPoint{x, y}
-				if e.sel && i >= min(e.anchor, e.caret) && i <= max(e.anchor, e.caret) || i >= e.flash[0] && i < e.flash[1] {
+				if e.sel && i >= selFrom && i < selTo || i >= e.flash[0] && i < e.flash[1] {
 					setStyle(span.style + sgrReverse)
 				} else {
 					setStyle(span.style)

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -280,6 +281,55 @@ func (m *Model) bodyLines(e *editor, op string, a, b int) int {
 	e.cut(from, to)
 	e.caret = firstChar(e.buf, min(from, len(e.buf)))
 	return textChanged
+}
+
+// shiftLines shifts the lines a selection stands on by n tabs, as > and < do
+// on a Vim selection: > puts a tab before each line with text, and < takes
+// one away, else up to four spaces. The selection stays, so
+// each press shifts again, and the anchor and caret keep their characters.
+func (m *Model) shiftLines(e *editor, n int, right bool) {
+	starts := lineStarts(e.buf)
+	first, last := lineOf(starts, min(e.anchor, e.caret)), lineOf(starts, max(e.anchor, e.caret))
+	type mark struct{ line, col int }
+	at := func(p int) mark { l := lineOf(starts, p); return mark{l, p - starts[l]} }
+	anchor, caret := at(e.anchor), at(e.caret)
+	lines := strings.Split(string(e.buf), "\n")
+	shifted := make([]int, len(lines)) // characters added to each line, or taken
+	for i := first; i <= last; i++ {
+		line := lines[i]
+		if right {
+			if strings.TrimSpace(line) != "" {
+				lines[i] = strings.Repeat("\t", n) + line
+				shifted[i] = n
+			}
+			continue
+		}
+		for range n {
+			switch {
+			case strings.HasPrefix(line, "\t"):
+				line = line[1:]
+			case strings.HasPrefix(line, " "):
+				line = line[min(4, len(line)-len(strings.TrimLeft(line, " "))):]
+			}
+		}
+		shifted[i] = len([]rune(line)) - len([]rune(lines[i]))
+		lines[i] = line
+	}
+	if !slices.ContainsFunc(shifted, func(d int) bool { return d != 0 }) {
+		m.msg = "nothing to shift: no line there is indented"
+		if right {
+			m.msg = "nothing to shift: the lines are empty"
+		}
+		return
+	}
+	e.keep()
+	e.buf = []rune(strings.Join(lines, "\n"))
+	starts = lineStarts(e.buf)
+	place := func(p mark) int {
+		return starts[p.line] + max(p.col+shifted[p.line], 0)
+	}
+	e.anchor, e.caret = place(anchor), place(caret)
+	e.rest()
 }
 
 // bodyPut puts lines the register holds below or above the caret's line.

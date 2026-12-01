@@ -388,3 +388,63 @@ func TestTheFirstRowNamesTheBody(t *testing.T) {
 		t.Fatalf("Projects names a body: %q", h.status())
 	}
 }
+
+// V selects whole lines in the body, as in Vim: > and < shift them by a tab
+// and keep the selection, so each press shifts again, and d takes them as
+// lines that p puts back as lines.
+func TestVSelectsAndShiftsLinesInTheBody(t *testing.T) {
+	h := inProject(t)
+	h.press("k", "A", `"one"`, "enter", `"two"`, "enter", `"three"`, "esc")
+	h.press("gg", "l", "V", "j")
+	if s := h.status(); !strings.HasPrefix(s, "selecting lines") {
+		t.Fatalf("status says %q", s)
+	}
+	h.press(">")
+	if got := string(h.m.edit.buf); got != "\tone\n\ttwo\nthree" {
+		t.Fatalf("> made %q", got)
+	}
+	h.press(">", "<")
+	if got := string(h.m.edit.buf); got != "\tone\n\ttwo\nthree" {
+		t.Fatalf("> < made %q", got)
+	}
+	if !h.m.edit.sel {
+		t.Fatal("a shift ended the selection")
+	}
+	// A count shifts by so many tabs; < takes spaces when there is no tab.
+	h.press("2", "<")
+	if got := string(h.m.edit.buf); got != "one\ntwo\nthree" {
+		t.Fatalf("2< made %q", got)
+	}
+	// A shift is one step for u.
+	h.press("esc", "u")
+	if got := string(h.m.edit.buf); got != "\tone\n\ttwo\nthree" {
+		t.Fatalf("u gave %q", got)
+	}
+	// v inside a line selection turns it to characters, and back with V.
+	h.press("gg", "V", "v")
+	if h.m.edit.lines {
+		t.Fatal("v kept the selection by lines")
+	}
+	h.press("V", "j", "d")
+	if got := string(h.m.edit.buf); got != "three" {
+		t.Fatalf("Vjd left %q", got)
+	}
+	h.press("p")
+	if got := string(h.m.edit.buf); got != "three\n\tone\n\ttwo" {
+		t.Fatalf("p put %q", got)
+	}
+	// < on lines of spaces takes up to four.
+	h.press("gg", "I", `"      "`, "esc", "V", "<")
+	if got := string(h.m.edit.buf); got != "  three\n\tone\n\ttwo" {
+		t.Fatalf("< on spaces made %q", got)
+	}
+}
+
+// V in a row selects all of it; there are no lines to shift.
+func TestVSelectsTheWholeRow(t *testing.T) {
+	h := inProject(t)
+	h.press("w", "V", ">", "y")
+	if h.m.textRegister != "First" {
+		t.Fatalf("Vy took %q", h.m.textRegister)
+	}
+}

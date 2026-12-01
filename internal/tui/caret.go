@@ -934,10 +934,21 @@ func (m *Model) textStep(e *editor, msg tea.KeyPressMsg) int {
 	if e.sel {
 		// A selection runs from where v was pressed to the caret, both
 		// included. The key that acts on it ends it.
-		from, to := min(e.anchor, e.caret), min(max(e.anchor, e.caret)+1, len(e.buf))
+		from, to := e.selSpan()
+		lines := e.lines && e.body
 		switch k {
-		case "v":
-			e.sel = false
+		case "v", "V":
+			// The other key turns the selection into its kind, as in Vim;
+			// its own key ends it.
+			if e.lines == (k == "V") {
+				e.sel = false
+			}
+			e.lines = k == "V"
+			return textMoved
+		case ">", "<":
+			if e.body {
+				m.shiftLines(e, max(e.textCount(), 1), k == ">")
+			}
 			return textMoved
 		case "o":
 			// The caret goes to the other end, so that end can be moved,
@@ -949,10 +960,19 @@ func (m *Model) textStep(e *editor, msg tea.KeyPressMsg) int {
 			return textPending
 		case "y":
 			e.sel = false
+			if lines {
+				return m.bodyLines(e, "y", e.anchor, e.caret)
+			}
 			return m.textOperate(e, "y", from, to)
 		case "u", "U":
 			return m.caseSelection(e, k)
 		case "d", "x", "c", "s", "~":
+			if lines {
+				// Whole lines go as dd and cc take them, so p puts them back
+				// as lines.
+				e.sel = false
+				return m.bodyLines(e, map[string]string{"d": "d", "x": "d", "c": "c", "s": "c", "~": "~"}[k], e.anchor, e.caret)
+			}
 			if e.body && k != "~" {
 				// A body's selection may run over lines, which a count of
 				// characters on one line cannot say again.
@@ -980,9 +1000,9 @@ func (m *Model) textStep(e *editor, msg tea.KeyPressMsg) int {
 		}
 	}
 	switch k {
-	case "v":
+	case "v", "V":
 		if len(e.buf) > 0 {
-			e.sel, e.anchor = true, e.caret
+			e.sel, e.anchor, e.lines = true, e.caret, k == "V"
 		}
 		return textMoved
 	case "*":
@@ -1212,11 +1232,28 @@ func (m *Model) caseLine(e *editor) int {
 	return m.bodyLines(e, op, e.caret, linesDown(e.buf, e.caret, max(e.textCount(), 1)))
 }
 
+// selSpan is what a selection takes: from where it began to the caret, both
+// included, or with V the whole lines they stand on, which in a row is all of
+// it.
+func (e *editor) selSpan() (from, to int) {
+	if !e.lines {
+		return min(e.anchor, e.caret), min(max(e.anchor, e.caret)+1, len(e.buf))
+	}
+	if !e.body {
+		return 0, len(e.buf)
+	}
+	return lineStart(e.buf, min(e.anchor, e.caret)), lineEnd(e.buf, max(e.anchor, e.caret))
+}
+
 // caseSelection changes the case of what is selected, as u and U do on a
 // Vim selection. It is remembered as so many characters from the caret.
 func (m *Model) caseSelection(e *editor, op string) int {
-	from, to := min(e.anchor, e.caret), min(max(e.anchor, e.caret)+1, len(e.buf))
-	e.sel, e.caret = false, from
+	from, to := e.selSpan()
+	e.sel = false
+	if e.lines && e.body {
+		return m.bodyLines(e, op, e.anchor, e.caret)
+	}
+	e.caret = from
 	if !e.body {
 		e.cmd = textKeys("g" + op + strconv.Itoa(to-from) + "l")
 	}
@@ -1257,7 +1294,16 @@ func (e *editor) textStatus() string {
 	if e.body && !e.sel && e.pend == "" {
 		return "in the body: j k { } move · i a o c d change · zo zc fold · Esc done"
 	}
+	if e.sel && e.lines {
+		if e.body {
+			return "selecting lines: motions extend · o the other end · d c y ~ act · > < shift · V or Esc ends"
+		}
+		return "selecting the line: d c y ~ act · V or Esc ends"
+	}
 	if e.sel {
+		if e.body {
+			return "selecting: motions extend · o the other end · d c y x ~ act · > < shift · v or Esc ends"
+		}
 		return "selecting: motions extend · o the other end · d c y x ~ act · v or Esc ends"
 	}
 	if e.pend == "g" {
