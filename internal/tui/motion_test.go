@@ -186,3 +186,91 @@ func TestFindMotions(t *testing.T) {
 		h.want("  ▾ Alpha: ───── 0/1", "▌   ○ a3 !", "  ▾ Beta: ───── 0/1", "    ○ b1 milk", "  ○ Gamma", "  · Delta milk:")
 	})
 }
+
+func TestPlacingTheRowInThePane(t *testing.T) {
+	h := countOutline(t, 40) // the pane shows ten rows
+	h.press("2", "0", "j")
+	if h.m.top != 11 {
+		t.Fatalf("top = %d", h.m.top)
+	}
+	for _, tc := range []struct {
+		key string
+		top int
+	}{{"t", 20}, {"z", 16}, {"b", 11}, {"t", 20}} {
+		h.press("z", tc.key)
+		if h.m.top != tc.top || h.m.cursor != 20 {
+			t.Fatalf("z%s: top %d cursor %d, want top %d", tc.key, h.m.top, h.m.cursor, tc.top)
+		}
+	}
+	// The row stays where it was put while the cursor moves inside the pane.
+	h.press("j")
+	if h.m.top != 20 {
+		t.Fatalf("top after j = %d", h.m.top)
+	}
+	// At either end there is only so far to go, and a sweep is not ended.
+	h.press("G", "z", "t")
+	if h.m.top != 30 {
+		t.Fatalf("top at the end = %d", h.m.top)
+	}
+	h.press("g", "g", "V", "j", "z", "z", "j")
+	if h.m.top != 0 || len(h.m.picked) != 3 {
+		t.Fatalf("top %d, picked %d", h.m.top, len(h.m.picked))
+	}
+}
+
+func TestScrollThePaneUnderTheCursor(t *testing.T) {
+	h := countOutline(t, 40)
+	_, ph := h.m.paneSize()
+	rows := ph - 1
+	h.press("j")
+	h.press("ctrl+e")
+	if h.m.top != 1 || h.on() != "Task 01" {
+		t.Fatalf("Ctrl+E: top %d on %q", h.m.top, h.on())
+	}
+	// The cursor stays on its row until the row leaves the pane.
+	h.press("3", "ctrl+e")
+	if h.m.top != 4 || h.on() != "Task 04" {
+		t.Fatalf("3 Ctrl+E: top %d on %q", h.m.top, h.on())
+	}
+	h.press("2", "ctrl+y")
+	if h.m.top != 2 || h.on() != "Task 04" {
+		t.Fatalf("2 Ctrl+Y: top %d on %q", h.m.top, h.on())
+	}
+	h.press("G")
+	h.press("ctrl+y")
+	if last := h.m.top + rows - 1; h.m.cursor != last {
+		t.Fatalf("Ctrl+Y at the end: cursor %d, want the last row drawn, %d", h.m.cursor, last)
+	}
+	// Past the ends nothing moves further.
+	top := h.m.top
+	h.press("9", "9", "ctrl+e")
+	if h.m.top != top+1 || h.m.cursor != 38 {
+		t.Fatalf("99 Ctrl+E: top %d cursor %d", h.m.top, h.m.cursor)
+	}
+	h.press("9", "9", "ctrl+y")
+	if h.m.top != 0 || h.m.cursor != rows-1 {
+		t.Fatalf("99 Ctrl+Y: top %d cursor %d", h.m.top, h.m.cursor)
+	}
+	// A sweep follows the cursor it moves, and changes no rows.
+	steps := len(h.m.undo)
+	h.press("V", "ctrl+e")
+	if h.m.sweep == "" || len(h.m.picked) != 1 || len(h.m.undo) != steps {
+		t.Fatalf("sweep %q picked %d", h.m.sweep, len(h.m.picked))
+	}
+	h.press("esc")
+}
+
+func TestACountBeforeGNamesTheRow(t *testing.T) {
+	h := countOutline(t, 6)
+	h.press("4", "G")
+	if h.on() != "Task 03" {
+		t.Fatalf("4G on %q", h.on())
+	}
+	h.press("9", "g", "g")
+	if h.on() != "Task 05" {
+		t.Fatalf("9gg on %q", h.on())
+	}
+	// As a motion it takes the rows between.
+	h.press("d", "3", "G")
+	h.want("  ○ Task 00", "▌ ○ Task 01")
+}

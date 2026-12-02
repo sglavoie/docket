@@ -176,3 +176,82 @@ func TestTwoWindowsOnOneDatabaseStayInStep(t *testing.T) {
 		"    ○ From the second",
 	)
 }
+
+func TestAStuckSyncFileIsNamed(t *testing.T) {
+	shared := t.TempDir()
+	desk := open(t, filepath.Join(t.TempDir(), "desk.db")).wide()
+	lap := open(t, filepath.Join(t.TempDir(), "lap.db")).wide()
+	desk.press(":", `"sync `+shared+`"`, "enter")
+	desk.press("o", `"Alpha"`, "esc")
+	desk.tick()
+	files, _ := filepath.Glob(filepath.Join(shared, "*.ops"))
+	if len(files) != 1 {
+		t.Fatalf("files = %v", files)
+	}
+	f, err := os.OpenFile(files[0], os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintln(f, "damaged in transit")
+	f.Close()
+	desk.press("o", `"Beta"`, "esc")
+	desk.tick()
+
+	// One pass waits, since a file may be seen half copied.
+	lap.press(":", `"sync `+shared+`"`, "enter")
+	if lap.m.syncFailed {
+		t.Fatalf("said at once: %q", lap.m.msg)
+	}
+	lap.tick()
+	name := filepath.Base(files[0])
+	if !strings.HasPrefix(lap.m.msg, "sync stuck: line ") || !strings.Contains(lap.m.msg, " of "+name+" cannot be read") {
+		t.Fatalf("msg = %q", lap.m.msg)
+	}
+	if !strings.Contains(lap.m.View().Content, darkPalette.alert+"sync stuck") {
+		t.Fatal("a stuck sync is not shown as an alarm")
+	}
+	// What came before the damage is here, and work goes on.
+	lap.press("g", "g")
+	lap.want("▌ · Alpha")
+}
+
+func TestASyncThatEndsWhileTypingWaitsForTheRow(t *testing.T) {
+	shared := t.TempDir()
+	desk := open(t, filepath.Join(t.TempDir(), "desk.db")).wide()
+	lap := open(t, filepath.Join(t.TempDir(), "lap.db")).wide()
+	desk.press(":", `"sync `+shared+`"`, "enter", "o", `"Alpha"`, "esc")
+	desk.tick()
+	lap.press(":", `"sync `+shared+`"`, "enter")
+	desk.press("o", `"Beta"`, "esc")
+	desk.tick()
+
+	// The pass starts, and a row is begun before the folder answers.
+	_, cmd := lap.m.Update(tickMsg{})
+	if cmd == nil || lap.m.syncIO == nil {
+		t.Fatal("the tick started no pass")
+	}
+	work := lap.m.syncIO
+	lap.m.Update(key("o"))
+	for _, r := range "typed meanwhile" {
+		lap.m.Update(key(string(r)))
+	}
+	lap.m.Update(work())
+	if lap.m.edit == nil || string(lap.m.edit.buf) != "typed meanwhile" {
+		t.Fatal("the pass interrupted typing")
+	}
+	lap.want(
+		"  · Alpha",
+		"▌ · typed meanwhile",
+	)
+	// No second pass starts while the first is waiting.
+	lap.m.Update(tickMsg{})
+	if lap.m.syncHeld == nil {
+		t.Fatal("the finished pass was dropped")
+	}
+	lap.press("esc")
+	lap.want(
+		"  · Alpha",
+		"  · Beta",
+		"▌ · typed meanwhile",
+	)
+}

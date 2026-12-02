@@ -1,0 +1,328 @@
+package tui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/sglavoie/docket/internal/sigil"
+)
+
+func TestLaunchSaysWhatWasLeftDoing(t *testing.T) {
+	h := project(t).wide()
+	launch := func() string {
+		tree, err := h.st.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.m = Launch(tree, h.st, nil, h.now)
+		h.wide()
+		return h.status()
+	}
+	// Nothing in hand names where to start instead.
+	if got := launch(); got != "start here: First · /suggest lists more" {
+		t.Fatalf("nothing doing said %q", got)
+	}
+	h.press("G", "$", `"doing"`, "enter")
+	if got := launch(); got != "left doing: Second" {
+		t.Fatalf("launch said %q", got)
+	}
+	h.press("G", "R", `"Next: the tests"`, "enter")
+	if got := launch(); got != "left doing: Second · left off: Next: the tests" {
+		t.Fatalf("launch said %q", got)
+	}
+	h.press("gg", "j", "$", `"doing"`, "enter")
+	if got := launch(); got != "2 rows left doing: /$doing lists them" {
+		t.Fatalf("launch said %q", got)
+	}
+}
+
+func TestComingBackReadsTheWorkInHand(t *testing.T) {
+	h := project(t).wide()
+	h.m.Update(tea.WindowSizeMsg{Width: 160, Height: 16})
+	away := func(d time.Duration) string {
+		h.m.Update(tea.BlurMsg{})
+		h.clock = h.clock.Add(d)
+		h.m.Update(tea.FocusMsg{})
+		return h.status()
+	}
+	// Nothing in hand names where to start.
+	if got := away(25 * time.Minute); got != "back after 25m · start here: First · /suggest lists more" {
+		t.Fatalf("nothing doing: %q", got)
+	}
+	h.press("$", `"doing"`, "enter", "R", `"Next: the tests"`, "enter")
+	// A glance away says nothing.
+	if got := away(5 * time.Minute); strings.Contains(got, "back after") {
+		t.Fatalf("five minutes away said %q", got)
+	}
+	if got := away(2*time.Hour + 10*time.Minute); got != "Left off · Next: the tests · back after 2h10m" {
+		t.Fatalf("one doing: %q", got)
+	}
+	// The next key takes it away.
+	h.press("j")
+	if got := h.status(); strings.Contains(got, "back after") {
+		t.Fatalf("the read-back outlived a key: %q", got)
+	}
+	h.press("k")
+	if got := away(25 * time.Minute); got != "back after 25m · doing: Second · left off: Next: the tests" {
+		t.Fatalf("doing elsewhere: %q", got)
+	}
+	h.press("gg", "j", "$", `"doing"`, "enter")
+	if got := away(26 * time.Hour); got != "back after 1d · 2 rows doing: /$doing lists them" {
+		t.Fatalf("two doing: %q", got)
+	}
+	// Focus with no blur before it, as at launch, says nothing.
+	h.press("j")
+	h.m.Update(tea.FocusMsg{})
+	if got := h.status(); strings.Contains(got, "back after") {
+		t.Fatalf("a focus with no blur said %q", got)
+	}
+}
+
+func TestStartHereNamesOneRow(t *testing.T) {
+	h := start(t).wide()
+	h.m.Update(tea.WindowSizeMsg{Width: 160, Height: 16})
+	h.pasteText("Project\n\tLater $open\n\tAsked $waiting @+1d\n\tPicked $open\n\tTax report $open @+2d")
+	// The soonest near delivery still open comes first; one waiting on
+	// someone else is passed over.
+	if got := h.m.startHere(false); got != "start here: Tax report, due Tue" {
+		t.Fatalf("a delivery: %q", got)
+	}
+	h.press("G", "x")
+	h.press("k", "t")
+	if got := h.m.startHere(false); got != "start here: Picked, first in Today" {
+		t.Fatalf("a pick: %q", got)
+	}
+	h.press("x")
+	if got := h.m.startHere(false); got != "start here: Later · /suggest lists more" {
+		t.Fatalf("a suggestion: %q", got)
+	}
+	h.press("gg", "j", "x")
+	if got := h.m.startHere(false); got != "" {
+		t.Fatalf("nothing open named %q", got)
+	}
+}
+
+func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
+	h := project(t).wide()
+	launch := func() string {
+		tree, err := h.st.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.m = Launch(tree, h.st, nil, h.now)
+		h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
+		return h.status()
+	}
+	h.press("gg", "j", "t")
+	if got := launch(); got != "start here: First, first in Today" {
+		t.Fatalf("first launch: %q", got)
+	}
+	// The next morning is not time away.
+	h.clock = h.clock.AddDate(0, 0, 1)
+	if got := launch(); strings.Contains(got, "away") {
+		t.Fatalf("the next day said %q", got)
+	}
+	h.clock = h.clock.AddDate(0, 0, 6)
+	if got := launch(); got != "away 6 days · 1 pick carried · 1 slipping: /slipping lists them · start here: First, first in Today" {
+		t.Fatalf("after six days: %q", got)
+	}
+	// Opened again the same day, it has been seen.
+	if got := launch(); strings.Contains(got, "away") {
+		t.Fatalf("a second launch said %q", got)
+	}
+	// A session left open notes each day it is open.
+	h.clock = h.clock.AddDate(0, 0, 3)
+	h.tick()
+	if got := launch(); strings.Contains(got, "away") {
+		t.Fatalf("a session open through the days said %q", got)
+	}
+}
+
+func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
+	for _, tc := range []struct {
+		name, place, extraDoing string
+		pickDoing               bool
+		wantRow, wantStatus     string
+	}{
+		{"project", "Docket", "", true, "Draft", ""},
+		{"inbox only", "Inbox", "", true, "Draft", ""},
+		{"doing outside Today", "Docket", "", false, "Send", "left doing: Draft"},
+		{"another row doing outside Today", "Docket", " $doing", true, "Send", "2 rows left doing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := start(t).wide()
+			if tc.place == "Docket" {
+				h.pasteText("Docket\n\tSend $open\n\tDraft $doing\n\tReview $open" + tc.extraDoing)
+			} else {
+				h.press("a", `"Send"`, "enter", `"Draft $doing"`, "enter", `"Review"`, "enter", "esc")
+			}
+			h.press("f", `"`+tc.place+`"`, "enter", "gg", "t", "j", "R", `"Write the upgrade paragraph"`, "enter")
+			first, draft := h.m.vis[0].id, h.m.current()
+			if tc.pickDoing {
+				h.press("t")
+			}
+			order := slices.Clone(h.m.lists[kindToday])
+			tree, err := h.st.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.m = Launch(tree, h.st, nil, h.now)
+			h.wide()
+			if got := h.on(); got != tc.wantRow || h.m.at.list != kindToday || !slices.Equal(h.m.at.rows, order) {
+				t.Fatalf("launched on %q in %q, rows %v, want %q in Today, rows %v", got, h.m.at.list, h.m.at.rows, tc.wantRow, order)
+			}
+			if got := h.status(); !strings.HasPrefix(got, tc.wantStatus) || (tc.wantStatus == "" && got != "") {
+				t.Fatalf("opening cue = %q, want prefix %q", got, tc.wantStatus)
+			}
+			if tc.wantRow == "Draft" {
+				if got := h.rowLine("Draft"); !strings.Contains(got, "· Left off Write the upgrade paragraph") {
+					t.Fatalf("row did not read the note back: %q", got)
+				}
+				h.m.Update(tea.WindowSizeMsg{Width: 44, Height: 16})
+				h.wantStatus("Left off · Write the upgrade paragraph")
+				if strings.Contains(h.rows(), "Left off") {
+					t.Fatalf("the note rewrapped a narrow row: %q", h.rows())
+				}
+				h.wide()
+				h.m.Update(tea.BlurMsg{})
+				h.clock = h.clock.Add(25 * time.Minute)
+				h.m.Update(tea.FocusMsg{})
+				h.wantStatus("back after 25m")
+				h.press("x")
+				if h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Done || h.m.tree.Row(first).Fields[sigil.FieldState] != sigil.Open {
+					t.Fatal("x did not close only the resumed row")
+				}
+				h.press("u")
+				if h.m.tree.Row(draft).Fields[sigil.FieldState] != sigil.Doing || h.m.current() != draft {
+					t.Fatal("undo did not restore the resumed row and keep the cursor there")
+				}
+				if got := h.rowLine("Draft"); !strings.Contains(got, "· Left off Write the upgrade paragraph") {
+					t.Fatalf("undo did not restore the visible note: %q", got)
+				}
+			}
+		})
+	}
+}
+
+// The opening's welcome is read before a notice, and an alarm leads alone.
+func TestANoticeFollowsTheWelcome(t *testing.T) {
+	h := start(t)
+	h.m.msg = "start here: Draft report, first in Today"
+	h.m.Notice("this database was copied from another place: it now syncs under a name of its own")
+	if !strings.HasPrefix(h.m.msg, "start here: Draft report, first in Today · this database was copied") {
+		t.Fatalf("msg = %q", h.m.msg)
+	}
+	h.m.Notice("no backup today: disk full")
+	if h.m.msg != "no backup today: disk full" {
+		t.Fatalf("an alarm does not lead alone: %q", h.m.msg)
+	}
+	h.m.Notice("this database was copied from another place")
+	if h.m.msg != "no backup today: disk full" {
+		t.Fatalf("a notice covers an alarm: %q", h.m.msg)
+	}
+}
+
+func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
+	h := start(t).wide()
+	h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
+	h.pasteText("Project\n\tPicked $open #est=1h\n\tEmail Ana $open #quick\n\tTax report $open @+2d")
+	h.press("gg", "j", "t")
+	if got := h.m.startHere(true); got != "start here: Tax report, due Tue" {
+		t.Fatalf("a delivery still comes first: %q", got)
+	}
+	h.press("G", "x")
+	if got := h.m.startHere(false); got != "start here: Picked, first in Today" {
+		t.Fatalf("a day in: %q", got)
+	}
+	if got := h.m.startHere(true); got != "start here: Email Ana, a small one · /small lists more" {
+		t.Fatalf("after time away: %q", got)
+	}
+
+	launch := func() string {
+		tree, err := h.st.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.m = Launch(tree, h.st, nil, h.now)
+		h.m.Update(tea.WindowSizeMsg{Width: 220, Height: 16})
+		return h.status()
+	}
+	launch()
+	h.clock = h.clock.AddDate(0, 0, 4)
+	if got := launch(); !strings.HasSuffix(got, "start here: Email Ana, a small one · /small lists more") {
+		t.Fatalf("a launch after days away: %q", got)
+	}
+	// Coming back to the window after a day reads the same way, and after
+	// an hour as before.
+	away := func(d time.Duration) string {
+		h.m.Update(tea.BlurMsg{})
+		h.clock = h.clock.Add(d)
+		h.m.Update(tea.FocusMsg{})
+		return h.status()
+	}
+	if got := away(time.Hour); got != "back after 1h · start here: Picked, first in Today" {
+		t.Fatalf("an hour away: %q", got)
+	}
+	if got := away(25 * time.Hour); got != "back after 1d · start here: Email Ana, a small one · /small lists more" {
+		t.Fatalf("a day away: %q", got)
+	}
+}
+
+func TestTheFirstLaunchOfAWeekLooksBack(t *testing.T) {
+	h := start(t).wide()
+	sunday := h.clock // Sunday, November 15
+	launch := func() string {
+		tree, err := h.st.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.m = Launch(tree, h.st, nil, h.now)
+		h.m.Update(tea.WindowSizeMsg{Width: 220, Height: 16})
+		return h.status()
+	}
+	on := func(day time.Time, text string) {
+		h.clock = day
+		h.press("G", "H")
+		h.pasteText(text)
+		h.clock = sunday
+	}
+	// Last week ran from Monday the 2nd to Sunday the 8th.
+	on(sunday.AddDate(0, 0, -12), "Alpha\n\tOne $done\n\tTwo $done\n\tLeft $open")
+	on(sunday.AddDate(0, 0, -10), "Beta\n\tThree $done")
+	on(sunday.AddDate(0, 0, -8), "Gamma\n\tFour $done")
+	on(sunday.AddDate(0, 0, -14), "Delta\n\tBefore it $done")
+	on(sunday.AddDate(0, 0, -1), "Epsilon\n\tThis week $done")
+	if got := launch(); !strings.HasPrefix(got, "last week: 4 done in 3 projects · busiest Tue · ") {
+		t.Fatalf("the first launch of the week: %q", got)
+	}
+	// It is said once a week.
+	if got := launch(); strings.Contains(got, "last week") {
+		t.Fatalf("a second launch said %q", got)
+	}
+
+	// A window left open into the next week says it on coming back to it,
+	// once.
+	h.clock = sunday.Add(2 * time.Hour)
+	h.m.Update(tea.BlurMsg{})
+	h.clock = sunday.AddDate(0, 0, 1).Add(-2 * time.Hour)
+	h.m.Update(tea.FocusMsg{})
+	if got := h.status(); !strings.HasPrefix(got, "back after 20h · last week: 1 done in 1 project · ") {
+		t.Fatalf("coming back into a new week: %q", got)
+	}
+	h.m.Update(tea.BlurMsg{})
+	h.clock = h.clock.Add(time.Hour)
+	h.m.Update(tea.FocusMsg{})
+	if got := h.status(); strings.Contains(got, "last week") {
+		t.Fatalf("said twice in one week: %q", got)
+	}
+
+	// A week that finished nothing says nothing of itself.
+	h.clock = sunday.AddDate(0, 0, 15)
+	if got := launch(); strings.Contains(got, "last week") {
+		t.Fatalf("an empty week said %q", got)
+	}
+}

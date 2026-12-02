@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
 	"github.com/sglavoie/docket/internal/outline"
 	"github.com/sglavoie/docket/internal/sigil"
 )

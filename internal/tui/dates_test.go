@@ -1,10 +1,13 @@
 package tui
 
 import (
-	"fmt"
+	"maps"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sglavoie/docket/internal/sigil"
 )
 
 func TestAStartDateDimsARowUntilItsDayThenPutsItInToday(t *testing.T) {
@@ -106,135 +109,282 @@ func TestARepeatingRowIsMovedOnNotClosed(t *testing.T) {
 	)
 }
 
-func TestAFilterCanBeSavedAndReopened(t *testing.T) {
+func TestRepeatReopensRowsUnder(t *testing.T) {
+	for _, route := range []struct {
+		name string
+		keys []string
+	}{
+		{"x", []string{"x"}},
+		{"stamp", []string{"$", `"done"`, "enter"}},
+		{"line", []string{"A", `" $done"`, "esc"}},
+	} {
+		for _, dated := range []bool{false, true} {
+			t.Run(route.name+"/dated="+strconv.FormatBool(dated), func(t *testing.T) {
+				h := start(t).wide()
+				parent := "Weekly *weekly $open"
+				beforeParent, afterParent := "▌ ○ Weekly *1w", "▌ ○ Weekly @@Nov 22 *1w"
+				if dated {
+					parent = "Weekly @today @@today *weekly $doing"
+					beforeParent = "▌ ● Weekly @today @@today *1w"
+					afterParent = "▌ ○ Weekly @Nov 22 @@Nov 22 *1w"
+				}
+				h.pasteText(parent + "\n" + strings.Join([]string{
+					"\tDirect @tomorrow @@today $done",
+					"\tNotes: $note",
+					"\t\tNested $done",
+					"\t\t\tDeep @fri @@tomorrow $done",
+					"\tCanceled $canceled",
+					"\t\tUnder canceled $done",
+					"\tParked $parked",
+					"\tWaiting $waiting",
+					"\tDoing $doing",
+					"\tOpen $open",
+					"\tRepeating @fri @@tomorrow *daily $open",
+					"Outside $done",
+				}, "\n"))
+				h.press("g", "g")
+				before := []string{
+					beforeParent,
+					"    ✓ Direct @tomorrow @@today",
+					"    ▾ Notes: ━━━━━ 2/2",
+					"      ✓ Nested",
+					"        ✓ Deep @fri @@tomorrow",
+					"    ✕ Canceled",
+					"      ✓ Under canceled",
+					"    ◌ Parked",
+					"    ◔ Waiting",
+					"    ● Doing",
+					"    ○ Open",
+					"    ○ Repeating @fri @@tomorrow *1d",
+					"  ✓ Outside",
+				}
+				h.want(before...)
+				after := append([]string(nil), before...)
+				after[0] = afterParent
+				after[2] = "    ▾ Notes: ───── 0/2"
+				for _, i := range []int{1, 3, 4, 6} {
+					after[i] = strings.Replace(after[i], "✓", "○", 1)
+				}
+				// An hour on, a row still doing says so, and so does a doing
+				// parent once undo puts it back.
+				after[9] += " · 1h"
+				back := append([]string(nil), before...)
+				back[9] += " · 1h"
+				if dated {
+					back[0] += " · 1h"
+				}
+
+				// Fields verify clocks and untouched dates that the drawn rows
+				// cannot fully show; the interaction itself stays on the keys.
+				original := map[string]map[string]string{}
+				for _, v := range h.m.vis {
+					row := h.m.tree.Row(v.id)
+					original[row.ID] = maps.Clone(row.Fields)
+				}
+				parentID, steps := h.m.current(), len(h.m.undo)
+				h.clock = h.clock.Add(time.Hour)
+				for _, keys := range [][]string{route.keys, {"."}} {
+					h.press(keys...)
+					h.want(after...)
+					if h.status() != "repeats: next Nov 22" {
+						t.Fatalf("status = %q", h.status())
+					}
+					if len(h.m.undo) != steps+1 {
+						t.Fatal("closing the checklist must be one undo step")
+					}
+					for id, fields := range original {
+						want := maps.Clone(fields)
+						if id == parentID {
+							want["start"] = "2026-11-22"
+							if dated {
+								want["due"] = "2026-11-22"
+								want["state"] = "open"
+								want["changed"] = strconv.FormatInt(h.clock.UnixMilli(), 10)
+							}
+						} else if h.m.tree.Contains(parentID, id) && fields["state"] == "done" {
+							want["state"] = "open"
+							want["changed"] = strconv.FormatInt(h.clock.UnixMilli(), 10)
+						}
+						if got := h.m.tree.Row(id).Fields; !maps.Equal(got, want) {
+							t.Fatalf("%s fields = %v, want %v", fields["text"], got, want)
+						}
+					}
+					h.press("u")
+					h.want(back...)
+					for id, want := range original {
+						if got := h.m.tree.Row(id).Fields; !maps.Equal(got, want) {
+							t.Fatalf("undo %s fields = %v, want %v", want["text"], got, want)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestFarDeadlineNamesYear(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Future @2027-01-05 @@2027-01-02 $open\nPast @2025-12-31 $open")
+	h.press("g", "g")
+	for _, want := range []string{"@Jan 5 2027", "@@Jan 2 2027", "@Dec 31 2025"} {
+		if !strings.Contains(h.rows(), want) {
+			t.Fatalf("missing %q in %s", want, h.rows())
+		}
+	}
+	h.press("A")
+	if got := string(h.m.edit.buf); !strings.Contains(got, "@2027-01-05") || !strings.Contains(got, "@@2027-01-02") {
+		t.Fatalf("canonical editing date = %q", got)
+	}
+	if got, _ := sigil.DueLabel("2027-01-01", time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)); got != "@Jan 1 2027" {
+		t.Fatalf("year boundary = %q", got)
+	}
+}
+
+func TestADayIsReadBackAsItIsTyped(t *testing.T) {
+	h := project(t).wide()
+	// On the capture line.
+	h.press("a", `"Pay rent @+10d"`)
+	if got := h.bottom(); !strings.Contains(got, "@+10d is Wed Nov 25 · in 10 days") {
+		t.Fatalf("capture line = %q", got)
+	}
+	h.press("esc", "u")
+	// On the stamp line: eow is the end of this week, today on a Sunday.
+	h.press("@", `"eow"`)
+	if got := h.bottom(); !strings.Contains(got, "@eow is Sun Nov 15 · today") {
+		t.Fatalf("stamp line = %q", got)
+	}
+	h.press("esc")
+	// On a row being typed, start days included.
+	h.press("A", `" @@dec4"`)
+	if got := h.status(); got != "@@dec4 is Fri Dec 4 · in 19 days" {
+		t.Fatalf("row = %q", got)
+	}
+	h.press("esc")
+	if got := h.field("Second", "start"); got != "2026-12-04" {
+		t.Fatalf("start = %q", got)
+	}
+	// A day that cannot be read says nothing of the kind.
+	h.press("A", `" @someday"`)
+	if got := h.status(); strings.Contains(got, " is ") {
+		t.Fatalf("unreadable day read back: %q", got)
+	}
+}
+
+// A deadline within a week is in the colour the sidebar marks its project
+// with, so the row behind the mark is found; one further off stays quiet.
+func TestADeadlineThisWeekReadsAsTheSidebarMarksIt(t *testing.T) {
 	h := work(t)
-	h.press(":", `"save bugs"`, "enter")
-	if h.m.msg != "filter an outline first (/), then save it" {
-		t.Fatalf("msg = %q", h.m.msg)
-	}
-	h.press("/", `"#bug -$done"`, "ctrl+t", "enter", ":", `"save open bugs"`, "enter")
-	if h.m.msg != "saved: /open bugs is in the sidebar, and F opens it by name" {
-		t.Fatalf("msg = %q", h.m.msg)
-	}
-	h.press("esc", "x", "F", `"/op"`)
-	h.wantList([]string{"/open bugs"}, "/open bugs")
-	h.wantStatus("Filters › /op")
-	h.press("enter")
-	if h.header() != "Projects  · 2 to do  / #bug -$done  (flat)" {
-		t.Fatalf("header = %q", h.header())
-	}
-	h.want(
-		"▌ ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
-	)
-
-	// It outlives the session, and can be forgotten.
-	again := reopen(t, h)
-	again.press("F", `"/open"`, "enter")
-	again.want(
-		"▌ ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
-	)
-	again.press(":", `"forget open bugs"`, "enter", "F", `"/open"`, "enter")
-	if again.m.msg != "nothing matches /open" {
-		t.Fatalf("msg = %q", again.m.msg)
-	}
-}
-
-func TestReviewListsProjectsLongestUntouchedFirst(t *testing.T) {
-	h := two(t)
-	h.clock = h.clock.Add(10 * 24 * time.Hour)
-	h.press("A", `" v2"`, "esc") // Beta is touched; Alpha is not
-	h.clock = h.clock.Add(2 * 24 * time.Hour)
-	h.press(":", `"review"`, "enter")
-	if h.header() != "Review  · 2 projects" {
-		t.Fatalf("header = %q", h.header())
-	}
-	h.want(
-		h.edge("▌   Alpha", "2 to do  12d"),
-		h.edge("    Beta v2", "∅   2d"),
-	)
-	// Keeping is moving on; parking and closing are stamps; Enter looks in.
-	h.press("enter")
-	h.want(
-		"▌ ○ One @Nov 16",
-		"  ◔ Two",
-	)
-	h.press("esc", "$", `"parked"`, "enter", "j", "$", `"done"`, "enter")
-	h.want(
-		"  ◌ Alpha +2",
-		"▌ ✓ Beta v2",
-	)
-	h.wantSide(
-		"Inbox",
-		"Today",
-		"Waiting",
-		"Stale",
-		"Projects",
-		"1 parked project",
-	)
-}
-
-// Review reads a project's age as the sidebar draws it: nothing for one
-// touched today, and otherwise on the fixed scale, so two young projects
-// both stay dim and only one left for weeks is warmed.
-func TestReviewDrawsAgesAsTheSidebarDoes(t *testing.T) {
-	h := two(t)
-	h.clock = h.clock.Add(15 * 24 * time.Hour)
-	h.press("A", `" v2"`, "esc") // Beta is touched today; Alpha is not
-	h.press(":", `"review"`, "enter")
-	h.want(
-		h.edge("▌   Alpha", "2 to do  15d"),
-		strings.TrimRight(h.edge("    Beta v2", "∅     "), " "),
-	)
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 15)+"15d") {
-		t.Fatalf("15 days is not drawn on the scale:\n%q", raw)
-	}
-	h.clock = h.clock.Add(3 * 24 * time.Hour)
-	h.press(":", `"review"`, "enter")
+	h.press("o", `"Far @2026-12-25"`, "esc")
+	c := h.m.colors()
 	raw := h.m.View().Content
-	if !strings.Contains(raw, ageStyle(darkPalette, 18)+"18d") {
-		t.Fatalf("18 days is not drawn on the scale:\n%q", raw)
+	if !strings.Contains(raw, c.warn+"@"+sgrReset) || !strings.Contains(raw, c.warn+"@fri") {
+		t.Fatalf("the week's deadline is not marked on its row:\n%q", raw)
 	}
-	if !strings.Contains(raw, darkPalette.dim+"3d") {
-		t.Fatalf("a young age is not dim:\n%q", raw)
-	}
-}
-
-// Stale draws a row's age on the sidebar's fixed scale.
-func TestStaleDrawsAgesOnTheScale(t *testing.T) {
-	h := two(t) // Two is waiting
-	h.clock = h.clock.Add(15 * 24 * time.Hour)
-	// One has sat open and untouched as long.
-	h.press("f", `"stale"`, "enter")
-	h.want(h.edge("▌ ○ One @Nov 16 · Alpha", "15d"))
-	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 15)+"15d") {
-		t.Fatalf("the stale age is not on the scale:\n%q", raw)
+	if !strings.Contains(raw, c.dim+"@Dec 25") {
+		t.Fatalf("a far deadline is not quiet:\n%q", raw)
 	}
 }
 
-// An age stays dim below ageCalm days, then runs smoothly from the text
-// colour through pale yellow, yellow and orange to red at ageRed, in both
-// palettes, whatever the other ages are.
-func TestAgeGradient(t *testing.T) {
-	rgb := func(c [3]float64) string {
-		return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", int(c[0]), int(c[1]), int(c[2]))
+func TestAStampMovesADayFromWhereItIs(t *testing.T) {
+	h := project(t)
+	h.press("@", `"2026-12-30"`, "enter")
+	h.press("@", "backspace", `"@++1w"`, "enter")
+	if got := h.field("Second", sigil.FieldDue); got != "2027-01-06" {
+		t.Fatalf("due = %q", got)
 	}
-	for _, p := range []palette{darkPalette, lightPalette} {
-		for _, d := range []int64{0, 1, ageCalm - 1} {
-			if got := ageStyle(p, d); got != p.dim {
-				t.Errorf("age %d is %q, not dim", d, got)
-			}
+	// The dot key reads the stamp again against the row, not against today.
+	h.press(".")
+	if got := h.field("Second", sigil.FieldDue); got != "2027-01-13" {
+		t.Fatalf("after .: due = %q", got)
+	}
+	h.press("@", "backspace", `"@--3d"`, "enter")
+	if got := h.field("Second", sigil.FieldDue); got != "2027-01-10" {
+		t.Fatalf("after --: due = %q", got)
+	}
+	h.press("u")
+	if got := h.field("Second", sigil.FieldDue); got != "2027-01-13" {
+		t.Fatalf("after undo: due = %q", got)
+	}
+	// A month keeps the day, or the last day of a shorter month.
+	h.press("@", `"2027-01-31"`, "enter", "@", "backspace", `"@++1m"`, "enter")
+	if got := h.field("Second", sigil.FieldDue); got != "2027-02-28" {
+		t.Fatalf("a month on: due = %q", got)
+	}
+	// A row with no day is left alone, among rows that have one.
+	h.press("k", "V", "j", "@", "backspace", `"@++1d"`, "enter")
+	if h.field("First", sigil.FieldDue) != "" || h.field("Second", sigil.FieldDue) != "2027-03-01" {
+		t.Fatalf("due = %q, %q", h.field("First", sigil.FieldDue), h.field("Second", sigil.FieldDue))
+	}
+	h.press("esc", "k", "@", "backspace", `"@++1d"`, "enter")
+	if !strings.Contains(h.status(), "no day to move") {
+		t.Fatalf("status = %q", h.status())
+	}
+	// The start day moves the same way, and a removal cannot.
+	h.press("j", "@", `"@mon"`, "enter", "@", `"@++2w"`, "enter")
+	if got := h.field("Second", sigil.FieldStart); got != "2026-11-30" {
+		t.Fatalf("start = %q", got)
+	}
+	h.press("-", `"@++1w"`, "enter")
+	if h.m.msg != "cannot read -@++1w: -@, -@@, -* and -~ take the whole field off" {
+		t.Fatalf("msg = %q", h.m.msg)
+	}
+}
+
+func TestMoveTheDayARowHas(t *testing.T) {
+	h := inProject(t)
+	h.press("A", `" @2026-11-20"`, "esc", "j", "A", `" @@2026-11-25"`, "esc", "k")
+	day := func(row int, field string) string { return h.m.tree.Row(h.m.vis[row].id).Fields[field] }
+	check := func(keys, due, start string) {
+		t.Helper()
+		if d, s := day(0, sigil.FieldDue), day(1, sigil.FieldStart); d != due || s != start {
+			t.Fatalf("after %s: due %s, start %s; want %s, %s", keys, d, s, due, start)
 		}
-		span := int64(ageRed - ageCalm)
-		for i, c := range p.ages {
-			d := ageCalm + span*int64(i)/int64(len(p.ages)-1)
-			if got := ageStyle(p, d); got != rgb(c) {
-				t.Errorf("stop %d (%dd) is %q, want %q", i, d, got, rgb(c))
-			}
+	}
+	h.press("ctrl+a")
+	check("Ctrl+A", "2026-11-21", "2026-11-25")
+	if h.status() != "moved 1 day later" {
+		t.Fatalf("status = %q", h.status())
+	}
+	h.press("3", "ctrl+x")
+	check("3 Ctrl+X", "2026-11-18", "2026-11-25")
+	h.press("v", "v", "ctrl+a")
+	check("Ctrl+A on both", "2026-11-19", "2026-11-26")
+	steps := len(h.m.undo)
+	h.press("esc", "g", "g", "5", "ctrl+a", ".")
+	check("5 Ctrl+A .", "2026-11-29", "2026-11-26")
+	h.press("u")
+	check("u", "2026-11-24", "2026-11-26")
+	if len(h.m.undo) != steps+1 {
+		t.Fatal("a counted Ctrl+A was not one undo step")
+	}
+	h.press("G", "o", `"Third"`, "esc", "ctrl+a")
+	if !strings.Contains(h.status(), "no day to move") {
+		t.Fatalf("status = %q", h.status())
+	}
+}
+
+// While a day is typed, its weeks are drawn above or below it, the day
+// reversed and each day coloured by the deliveries already due on it; the
+// status line still names the day and says how many are due then.
+func TestTypingADayShowsItsWeeks(t *testing.T) {
+	h := start(t).wide()
+	h.press("o", `"Work"`, "enter", "tab", `"Report @fri"`, "enter", `"Slides @fri"`, "enter", `"Taxes @fri"`, "esc")
+	h.press("o", `"Draft @fri"`)
+	screen := strings.Join(h.lines(), "\n")
+	for _, want := range []string{"Mo Tu We Th Fr Sa Su Nov 2026", "16 17 18 19 20 21 22", "23 24 25 26 27 28 29"} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("missing %q:\n%s", want, screen)
 		}
-		if got := ageStyle(p, 400); got != rgb(p.ages[len(p.ages)-1]) {
-			t.Errorf("an age past ageRed is %q, not red", got)
-		}
+	}
+	if got := h.status(); !strings.Contains(got, "@fri is Fri Nov 20 · in 5 days · 3 due then") {
+		t.Fatalf("status = %q", got)
+	}
+	c := darkPalette
+	if raw := h.m.View().Content; !strings.Contains(raw, c.alert+sgrBold+sgrReverse+sgrBold+"20") {
+		t.Fatalf("the chosen, full day is not drawn reversed in the alert colour:\n%q", raw)
+	}
+	h.press("esc")
+	if strings.Contains(strings.Join(h.lines(), "\n"), "Mo Tu We") {
+		t.Fatal("the weeks stay after typing ends")
 	}
 }

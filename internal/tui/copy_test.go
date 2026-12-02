@@ -229,3 +229,21 @@ func TestBackupFolderIsReadAsAPathNotAShellWord(t *testing.T) {
 		t.Fatalf("msg = %q, sync = %q", h.m.msg, h.m.syncDir)
 	}
 }
+
+func TestASessionLeftOpenTakesEachDaysBackup(t *testing.T) {
+	h := work(t)
+	backups := filepath.Join(filepath.Dir(h.path), "backups")
+	h.tick()
+	if got, _ := filepath.Glob(filepath.Join(backups, "*.db")); len(got) != 0 {
+		t.Fatalf("a snapshot was taken on the day of the launch, which has its own: %v", got)
+	}
+	h.clock = h.clock.Add(24 * time.Hour)
+	h.tick()
+	h.clock = h.clock.Add(24 * time.Hour)
+	h.tick()
+	h.tick()
+	got, _ := filepath.Glob(filepath.Join(backups, "*.db"))
+	if len(got) != 2 || filepath.Base(got[0]) != "docket-2026-11-16.db" || filepath.Base(got[1]) != "docket-2026-11-17.db" {
+		t.Fatalf("snapshots = %v", got)
+	}
+}

@@ -62,39 +62,6 @@ func TestNearDeliverySaysWhatItLacks(t *testing.T) {
 	h.wantStatus("")
 }
 
-func TestTaskTooBigNamesASmallerStep(t *testing.T) {
-	h := project(t).wide()
-	h.press("A", `" #est=4h"`, "esc", "k", "A", `" #est=2h"`, "esc", "j")
-	// Neither picked nor in hand, it says nothing.
-	h.wantStatus("")
-	h.press("t", "k", "t", "j", "k", "j")
-	h.wantStatus("est 4h and no step under it: Enter, then o writes a smaller first step")
-	// Two hours is a block.
-	h.press("k")
-	h.wantStatus("")
-	// A row in hand is told the same, picked or not.
-	h.press("j", "t", "$", `"doing"`, "enter", "k", "j")
-	h.wantStatus("est 4h and no step under it: Enter, then o writes a smaller first step")
-	// With a task under it, it has its first step.
-	h.press("o", "tab", `"A step"`, "esc", "k")
-	h.wantStatus("")
-}
-
-func TestTodayCountsItsUnsizedPicks(t *testing.T) {
-	h := project(t).wide()
-	h.press("o", `"Third #est=1h"`, "enter", `"Fourth"`, "enter", "tab", `"A step"`, "esc")
-	h.press("gg", "j", "V", "G", "t", "f", `"Today"`, "enter")
-	// First and Second have neither an estimate nor a step; the step has none.
-	if got := h.header(); got != "Today  · 5 ready · 1h · 3 unsized" {
-		t.Fatalf("header = %q", got)
-	}
-	// A closed pick is not counted, and an estimate sizes one.
-	h.press("gg", "x", "j", "#", `"est=30m"`, "enter")
-	if got := h.header(); got != "Today  · 4 ready · 1 done · 1h30m · 1 unsized" {
-		t.Fatalf("header = %q", got)
-	}
-}
-
 // deliveries is a project of three tasks, two of them due by Wednesday.
 func deliveries(t *testing.T) *harness {
 	h := start(t).wide()
@@ -150,67 +117,6 @@ func TestStampingADeadlineSaysWhatItLandsAmong(t *testing.T) {
 		"  ○ Slides @tue · Project",
 		"  ○ Tax report @wed · Project",
 	)
-}
-
-func TestWorkPutDownWithNoNoteIsNamed(t *testing.T) {
-	h := project(t).wide()
-	h.press("o", `"Third"`, "esc")
-	h.press("gg", "j", "$", `"doing"`, "enter", "j", "$", `"doing"`, "enter")
-	h.wantStatus("2 rows doing · First has no left-off note: R writes one")
-	// The quit line names what is left doing with nothing noted.
-	if got := h.m.Farewell(); got != "2 left doing without a note" {
-		t.Fatalf("farewell = %q", got)
-	}
-	h.press("j", "$", `"doing"`, "enter")
-	h.wantStatus("3 rows doing: /$doing lists them · 2 have no left-off note: R writes one")
-	// A row put down to wait or for later says it has no note.
-	h.press("$", `"waiting"`, "enter")
-	h.wantStatus("put down with no left-off note: R writes one")
-	h.press("k", "R", `"Next: the tests"`, "enter", "$", `"open"`, "enter")
-	if got := h.status(); strings.Contains(got, "left-off") {
-		t.Fatalf("a row with a note said %q", got)
-	}
-	// Finishing a row puts nothing down.
-	h.press("k", "x")
-	if got := h.status(); strings.Contains(got, "left-off") {
-		t.Fatalf("a finished row said %q", got)
-	}
-	if got := h.m.Farewell(); got != "1 done today" {
-		t.Fatalf("farewell = %q", got)
-	}
-	h.press("u")
-	if got := h.m.Farewell(); got != "First left doing without a note" {
-		t.Fatalf("farewell = %q", got)
-	}
-}
-
-func TestLaunchSaysWhatWasLeftDoing(t *testing.T) {
-	h := project(t).wide()
-	launch := func() string {
-		tree, err := h.st.Load()
-		if err != nil {
-			t.Fatal(err)
-		}
-		h.m = Launch(tree, h.st, nil, h.now)
-		h.wide()
-		return h.status()
-	}
-	// Nothing in hand names where to start instead.
-	if got := launch(); got != "start here: First · /suggest lists more" {
-		t.Fatalf("nothing doing said %q", got)
-	}
-	h.press("G", "$", `"doing"`, "enter")
-	if got := launch(); got != "left doing: Second" {
-		t.Fatalf("launch said %q", got)
-	}
-	h.press("G", "R", `"Next: the tests"`, "enter")
-	if got := launch(); got != "left doing: Second · left off: Next: the tests" {
-		t.Fatalf("launch said %q", got)
-	}
-	h.press("gg", "j", "$", `"doing"`, "enter")
-	if got := launch(); got != "2 rows left doing: /$doing lists them" {
-		t.Fatalf("launch said %q", got)
-	}
 }
 
 func TestUncheckedFindsDeliveriesWithNoCheck(t *testing.T) {

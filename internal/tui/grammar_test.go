@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sglavoie/docket/internal/outline"
 	"github.com/sglavoie/docket/internal/sigil"
@@ -916,272 +916,440 @@ func TestIAndAOpenTypingAndCcRetypes(t *testing.T) {
 	})
 }
 
-func TestTheTypedRowWraps(t *testing.T) {
-	const prose = "alpha beta gamma delta epsilon"
-	caret := func(t *testing.T, h *harness, x, y int) {
-		t.Helper()
-		v := h.m.View()
-		if v.Cursor == nil || v.Cursor.X != x || v.Cursor.Y != y {
-			t.Fatalf("caret = %+v, want (%d,%d) in\n%s", v.Cursor, x, y, ansi.Strip(v.Content))
+func TestDotRepeatsEveryChangeToRows(t *testing.T) {
+	t.Run("keys that act on rows, with the count they were given", func(t *testing.T) {
+		h := countOutline(t, 6)
+		h.press("x", "j", ".")
+		h.want("  ✓ Task 00", "▌ ✓ Task 01", "  ○ Task 02", "  ○ Task 03", "  ○ Task 04", "  ○ Task 05")
+		steps := len(h.m.undo)
+		h.press("j", "2", "!", "2", "j", ".")
+		h.want("  ✓ Task 00", "  ✓ Task 01", "  ○ Task 02 !", "  ○ Task 03 !", "▌ ○ Task 04 !", "  ○ Task 05 !")
+		if len(h.m.undo) != steps+2 {
+			t.Fatal("a repeated count should be one undo step")
 		}
-	}
-	t.Run("prose and up across rows", func(t *testing.T) {
-		h := start(t)
-		h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 8})
-		h.press("o", `"above row with room"`, "enter", `"`+prose+`"`)
-		id := h.m.edit.row
-		h.want("  · above row with room", "▌ · alpha beta gamma", "▌   delta epsilon")
-		caret(t, h, 17, 3)
-		before := h.rows()
-		h.press("esc")
-		if h.rows() != before {
-			t.Fatalf("kept prose wraps differently: %q / %q", before, h.rows())
-		}
-		h.press("A", "up")
-		caret(t, h, 17, 2)
-		h.press("X")
-		if h.m.edit.row != id || string(h.m.edit.buf) != "alpha beta gaXmma delta epsilon" {
-			t.Fatalf("Up inserted in wrong position: %+v", h.m.edit)
-		}
-		h.press("up", "Y")
-		if h.m.edit.row == id || string(h.m.edit.buf) != "above row withY room" {
-			t.Fatalf("Up did not continue in previous row: %+v", h.m.edit)
+		// A count given to the dot replaces the remembered one.
+		h.press("g", "g", "1", ".")
+		h.want("▌ ✓ Task 00 !", "  ✓ Task 01", "  ○ Task 02 !", "  ○ Task 03 !", "  ○ Task 04 !", "  ○ Task 05 !")
+		h.press("u", "t", "j", ".")
+		if h.m.tree.Row(h.m.current()).Fields["today"] == "" {
+			t.Fatal("the dot did not repeat t")
 		}
 	})
-	t.Run("down within and across rows", func(t *testing.T) {
-		h := start(t)
-		h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 8})
-		h.press("o", `"`+prose+`"`, "enter", `"below row with room"`, "esc")
-		next := h.m.current()
-		h.press("k", "I")
-		id := h.m.edit.row
-		for range 8 {
-			h.press("right")
-		}
-		h.press("down")
-		caret(t, h, 12, 2)
-		h.press("Z")
-		if h.m.edit.row != id || string(h.m.edit.buf) != "alpha beta gamma delta epZsilon" {
-			t.Fatalf("Down inserted in wrong position: %+v", h.m.edit)
-		}
-		h.press("down", "Q")
-		if h.m.edit.row != next || string(h.m.edit.buf) != "below rowQ with room" {
-			t.Fatalf("Down did not continue in next row: %+v", h.m.edit)
-		}
-		if h.m.tree.Row(id).Fields[sigil.FieldText] != "alpha beta gamma delta epZsilon" {
-			t.Fatal("leaving the row did not keep the edit")
-		}
-	})
-	t.Run("child indentation and row marks", func(t *testing.T) {
-		h := start(t)
-		h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 8})
-		h.press("o", `"Parent"`, "enter", `"`+prose+`"`, "tab", "esc", "A")
-		h.m.picked[h.m.edit.row] = true
-		h.want("  ▾ Parent", "▌┃  ○ alpha beta gamma", "▌┃    delta epsilon")
-		caret(t, h, 19, 3)
-		before := h.rows()
-		h.press("esc")
-		if h.rows() != before {
-			t.Fatalf("child changed its wrapping after Esc: %q / %q", before, h.rows())
-		}
-	})
-	t.Run("scroll inside tall row and keep fitting row whole", func(t *testing.T) {
-		h := start(t)
-		h.m.Update(tea.WindowSizeMsg{Width: 16, Height: 5})
-		text := "FIRST " + strings.Repeat("middle ", 12) + "LAST tail"
-		h.press("o", `"before"`, "enter", `"`+text+`"`)
-		check := func(want string, offset int) {
-			t.Helper()
-			v := h.m.View()
-			if v.Cursor == nil || v.Cursor.X < 4 || v.Cursor.X >= 16 || v.Cursor.Y < 1 || v.Cursor.Y >= 4 {
-				t.Fatalf("caret outside content: %+v", v.Cursor)
-			}
-			line := []rune(strings.Split(ansi.Strip(v.Content), "\n")[v.Cursor.Y])
-			x := v.Cursor.X + offset
-			if x < 4 || x+len([]rune(want)) > len(line) || string(line[x:x+len([]rune(want))]) != want {
-				t.Fatalf("caret is not at %q (offset %d): %+v, %q", want, offset, v.Cursor, string(line))
-			}
-		}
-		h.press("ctrl+a")
-		check("FIRST", 0)
-		if h.m.edit.caret != 0 || h.m.edit.top != 0 {
-			t.Fatal("Ctrl+A did not return to the whole buffer start")
-		}
-		h.press("ctrl+e")
-		check("tail", -4)
-		if h.m.edit.caret != len([]rune(text)) || h.m.edit.top == 0 || strings.Contains(h.rows(), "FIRST") {
-			t.Fatal("Ctrl+E did not scroll to the whole buffer end")
-		}
-		for range 4 {
-			h.press("left")
-		}
-		check("tail", 0)
-		h.press("ctrl+a")
-		check("FIRST", 0)
-		// Home and End have the same whole-buffer meaning as readline keys.
-		h.m.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
-		check("tail", -4)
-		h.m.Update(tea.KeyPressMsg{Code: tea.KeyHome})
-		check("FIRST", 0)
 
-		// Once the row fits, every one of its drawn lines stays visible.
-		h.press("ctrl+k", `"alpha beta gamma"`)
-		h.want("  · before", "▌ · alpha beta", "▌   gamma")
-		caret(t, h, 9, 3)
-		h.press("ctrl+a")
-		h.want("  · before", "▌ · alpha beta", "▌   gamma")
-		caret(t, h, 4, 2)
+	t.Run("operators with what completed them", func(t *testing.T) {
+		h := countOutline(t, 8)
+		h.press("d", "d", ".")
+		h.want("▌ ○ Task 02", "  ○ Task 03", "  ○ Task 04", "  ○ Task 05", "  ○ Task 06", "  ○ Task 07")
+		h.press("d", "j", ".")
+		h.want("▌ ○ Task 06", "  ○ Task 07")
+		h.press("u", "u", "u", "u")
+		h.press("g", "g", "j", ">", ">", "j", ".")
+		rest := []string{"  ○ Task 03", "  ○ Task 04", "  ○ Task 05", "  ○ Task 06", "  ○ Task 07"}
+		h.want(append([]string{"  ○ Task 00", "    ○ Task 01", "▌   ○ Task 02"}, rest...)...)
+		h.press("<", "<", "k", ".")
+		h.want(append([]string{"  ○ Task 00", "▌ ○ Task 01", "  ○ Task 02"}, rest...)...)
 	})
-	t.Run("every space is a cell", func(t *testing.T) {
-		for _, tc := range []struct {
-			text  string
-			lines []string
-			x, y  int
-		}{
-			{"ab  cd   ef  ", []string{"▌ · ab  cd  ", "▌    ef  "}, 9, 2},
-			{"ab      ", []string{"▌ · ab      ", "▌   "}, 4, 2},
-			{"ab       ", []string{"▌ · ab      ", "▌    "}, 5, 2},
-		} {
-			t.Run(fmt.Sprintf("%q", tc.text), func(t *testing.T) {
-				h := start(t)
-				h.m.Update(tea.WindowSizeMsg{Width: 12, Height: 8})
-				h.press("o", `"`+tc.text+`"`)
-				assertLines := func(want []string) {
-					t.Helper()
-					lines, _, _ := h.m.paneLines(12, 7)
-					for i, expected := range want {
-						expected += strings.Repeat(" ", max(12-ansi.StringWidth(expected), 0))
-						if got := ansi.Strip(lines[i+1]); got != expected {
-							t.Fatalf("line %d = %q, want %q", i, got, expected)
-						}
-					}
-				}
-				if string(h.m.edit.buf) != tc.text {
-					t.Fatalf("buffer = %q, want %q", string(h.m.edit.buf), tc.text)
-				}
-				assertLines(tc.lines)
-				caret(t, h, tc.x, tc.y)
-				h.press("Z")
-				if string(h.m.edit.buf) != tc.text+"Z" {
-					t.Fatal("trailing spaces lost before marker")
-				}
-				want := slices.Clone(tc.lines)
-				want[len(want)-1] += "Z"
-				assertLines(want)
-				caret(t, h, tc.x+1, tc.y)
-			})
-		}
+
+	t.Run("reorder and put", func(t *testing.T) {
+		h := countOutline(t, 4)
+		h.press("J", ".")
+		h.want("  ○ Task 01", "  ○ Task 02", "▌ ○ Task 00", "  ○ Task 03")
+		h.press("y", "y", "p", ".")
+		h.want("  ○ Task 01", "  ○ Task 02", "  ○ Task 00", "  ○ Task 00", "▌ ○ Task 00", "  ○ Task 03")
+		// A copy changes nothing, so the put is still what is repeated.
+		h.press("G", "y", "y", ".")
+		h.want("  ○ Task 01", "  ○ Task 02", "  ○ Task 00", "  ○ Task 00", "  ○ Task 00", "  ○ Task 03", "▌ ○ Task 03")
 	})
-	t.Run("wide word sigil colours and completion", func(t *testing.T) {
-		h := start(t)
-		h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 8})
-		h.press("o", `"abcdefghijklmnopqrstuvwxyz #tag @to"`)
-		h.want("▌ · abcdefghijklmnopqrst", "▌   uvwxyz #tag @to", "               today", "               tomorrow")
-		v := h.m.View()
-		if !strings.Contains(v.Content, darkPalette.accent+"#tag"+sgrReset) || !strings.Contains(v.Content, darkPalette.warn+"@to"+sgrReset) {
-			t.Fatalf("missing sigil or completion styles: %q", v.Content)
+
+	t.Run("typed text: A I cc o O", func(t *testing.T) {
+		h := countOutline(t, 3)
+		h.press("A", `" now #home"`, "esc", "j", ".")
+		h.want("  ○ Task 00 now #home", "▌ ○ Task 01 now #home", "  ○ Task 02")
+		steps := len(h.m.undo)
+		h.press("g", "g", "I", `"Do "`, "esc", "v", "v", "v", ".")
+		if len(h.m.undo) != steps+2 {
+			t.Fatal("typing into a selection should be one undo step")
 		}
-		h.press("right")
-		if string(h.m.edit.buf) != "abcdefghijklmnopqrstuvwxyz #tag @today" {
-			t.Fatal("right arrow did not accept completion")
-		}
-		h.press("left")
-		h.want("▌ · abcdefghijklmnopqrst", "▌   uvwxyz #tag @today")
+		h.press("esc")
+		h.want("  ○ Do Do Task 00 now #home", "  ○ Do Task 01 now #home", "▌ ○ Do Task 02")
+		h.press("c", "c", `"Same"`, "esc", "k", ".")
+		h.want("  ○ Do Do Task 00 now #home", "▌ ○ Same #home", "  ○ Same")
+		h.press("o", `"Next @tom"`, "esc", ".", "O", `"Above"`, "esc", ".")
+		h.want("  ○ Do Do Task 00 now #home", "  ○ Same #home", "  ○ Next @tomorrow", "▌ ○ Above", "  ○ Above", "  ○ Next @tomorrow", "  ○ Same")
+		// Typing that did more than add text where it began is not repeated.
+		h.press("A", "backspace", "backspace", `"x"`, "esc", "j", ".")
+		h.want("  ○ Do Do Task 00 now #home", "  ○ Same #home", "  ○ Next @tomorrow", "  ○ Abox", "▌ ○ Above", "  ○ Above", "  ○ Next @tomorrow", "  ○ Same")
+	})
+
+	t.Run("undo, a copy, a motion and a refused key leave it remembered", func(t *testing.T) {
+		h := countOutline(t, 4)
+		h.press("x", "u", "j", "y", "y", "G", "x", "u")
+		h.press("g", "g", "o", "esc", ".")
+		h.want("▌ ✓ Task 00", "  ○ Task 01", "  ○ Task 02", "  ○ Task 03")
 	})
 }
 
-func TestTheStatusLineShowsWhatIsPending(t *testing.T) {
-	last := func(h *harness) string {
-		lines := h.lines()
-		return lines[len(lines)-1]
+func TestIndentAndOutdentAreOperators(t *testing.T) {
+	h := countOutline(t, 5)
+	h.press("j", ">")
+	if h.m.pending() != ">" {
+		t.Fatalf("pending operator = %q", h.m.pending())
 	}
-	t.Run("keys show as typed until they complete", func(t *testing.T) {
-		h := countOutline(t, 6)
-		for _, c := range []struct {
-			keys []string
-			want string
-		}{
-			{[]string{"g"}, "g"},
-			{[]string{"z"}, "z"},
-			{[]string{"1", "2"}, "12"},
-			{[]string{"3", "g"}, "3g"},
-			{[]string{"d"}, "d"},
-			{[]string{"2", "d", "3"}, "2d3"},
-			{[]string{"y", "g"}, "yg"},
-			{[]string{"d", "i"}, "di"},
-			{[]string{"c"}, "c"},
-		} {
-			h.press(c.keys...)
-			if got := h.m.pending(); got != c.want {
-				t.Fatalf("%v: status = %q, want %q", c.keys, got, c.want)
+	h.press("j")
+	h.want("  ○ Task 00", "▌   ○ Task 01", "    ○ Task 02", "  ○ Task 03", "  ○ Task 04")
+	if len(h.m.undo) == 0 {
+		t.Fatal("no undo step")
+	}
+	h.press("<", ")")
+	h.want("  ○ Task 00", "▌ ○ Task 01", "  ○ Task 02", "  ○ Task 03", "  ○ Task 04")
+	steps := len(h.m.undo)
+	h.press("2", ">", ">")
+	h.want("  ○ Task 00", "▌   ○ Task 01", "    ○ Task 02", "  ○ Task 03", "  ○ Task 04")
+	if len(h.m.undo) != steps+1 {
+		t.Fatal("a counted indent should be one undo step")
+	}
+	// Another key cancels the operator and does nothing.
+	gen := h.m.tree.Gen()
+	h.press(">", "x", "<", "esc")
+	if h.m.tree.Gen() != gen || h.m.operator != "" {
+		t.Fatal("a canceled operator acted")
+	}
+	// On a selection one key shifts, as in Vim's visual mode, and is one
+	// undo step.
+	h.press("2", "<", "<", "j", "V", "j")
+	h.want("  ○ Task 00", "  ○ Task 01", " ┃○ Task 02", "▌┃○ Task 03", "  ○ Task 04")
+	steps = len(h.m.undo)
+	h.press(">")
+	h.want("  ○ Task 00", "  ○ Task 01", " ┃  ○ Task 02", "▌┃  ○ Task 03", "  ○ Task 04")
+	if h.m.operator != "" || h.m.sweep != "" || len(h.m.undo) != steps+1 {
+		t.Fatal("> on a selection waited for a second key or was not one undo step")
+	}
+	h.press("<")
+	h.want("  ○ Task 00", "  ○ Task 01", " ┃○ Task 02", "▌┃○ Task 03", "  ○ Task 04")
+	h.press("2", ">")
+	if !strings.HasPrefix(h.status(), "a count cannot act on a selection") || h.m.operator != "" {
+		t.Fatalf("status = %q", h.status())
+	}
+}
+
+func TestDotRepeatsTheLastStampOrMove(t *testing.T) {
+	fixture := func(t *testing.T) *harness {
+		h := start(t).wide()
+		h.pasteText("Alpha\n\tFirst\n\tSecond\n\tThird\nBeta\n\tStorage:")
+		h.press("f", `"alpha"`, "enter", "g", "g")
+		return h
+	}
+	t.Run("stamp row and selection each undo once", func(t *testing.T) {
+		h := fixture(t)
+		h.press("#", `"work @+3d"`, "enter", "j", ".")
+		h.want("  ○ First @wed #work", "▌ ○ Second @wed #work", "  ○ Third")
+		h.press("u")
+		h.want("  ○ First @wed #work", "▌ ○ Second", "  ○ Third")
+		h.press("v", "v", ".")
+		h.want("  ○ First @wed #work", " ┃○ Second @wed #work", "▌┃○ Third @wed #work")
+		h.press("u", "esc")
+		h.want("  ○ First @wed #work", "▌ ○ Second", "  ○ Third")
+		// Undo and other keys retain the exact line, with dates read anew.
+		h.clock = h.clock.Add(24 * time.Hour)
+		h.press(".")
+		if got := h.m.tree.Row(h.m.current()).Fields["due"]; got != "2026-11-19" {
+			t.Fatalf("repeated date = %q", got)
+		}
+		h = open(t, h.path).wide()
+		h.press(".")
+		if h.status() != "nothing to repeat" {
+			t.Fatalf("repeat survived restart: %q", h.status())
+		}
+	})
+	t.Run("Inbox filing and undo retain named destination", func(t *testing.T) {
+		h := fixture(t)
+		h.press("a", `"One"`, "enter", `"Two"`, "enter", `"Three"`, "enter", "enter")
+		h.press("f", `"inbox"`, "enter", "m", `"beta"`, "enter")
+		for _, want := range []string{"▌ ○ Two\n  ○ Three", "▌ ○ Three", "Everything is filed"} {
+			if h.status() != "moved to Beta" || h.rows() != want && !strings.Contains(h.rows(), want) {
+				t.Fatalf("filing = %q\n%s, want\n%s", h.status(), h.rows(), want)
 			}
-			if l := strings.TrimSuffix(last(h), "  :help"); !strings.HasSuffix(l, " "+c.want) {
-				t.Fatalf("%v: not at the right: %q", c.keys, last(h))
-			}
-			h.press("esc")
-			// What stays is the standing hint about a body, not the keys.
-			if got := h.status(); got != "" && got != "k edits its body" {
-				t.Fatalf("%v: Esc left %q", c.keys, got)
+			if len(h.m.tree.Children(inboxID)) != 0 {
+				h.press(".")
 			}
 		}
-		h.press("g", "g")
-		if h.m.pending() != "" || h.m.cursor != 0 {
-			t.Fatalf("a completed gg left %q", h.status())
+		h.press("u")
+		h.want("▌ ○ Three")
+		h.press(".")
+		if h.status() != "moved to Beta" || len(h.m.tree.Children(inboxID)) != 0 {
+			t.Fatalf("repeat after undo = %q\n%s", h.status(), h.rows())
+		}
+		h.press("f", `"beta"`, "enter")
+		h.want("▌ · Storage:", "  ○ One", "  ○ Two", "  ○ Three")
+	})
+	for _, kind := range []string{"stamp", "move"} {
+		t.Run("here and unreadable stamp retain "+kind, func(t *testing.T) {
+			h := fixture(t)
+			if kind == "stamp" {
+				h.press("#", `"kept"`, "enter")
+			} else {
+				h.press("m", `"beta"`, "enter", "u")
+			}
+			h.press("g", "g", "v", "m", "enter", "esc") // Move First here, after Second.
+			h.press("@", `"nonsense"`, "enter")
+			if h.status() == "" || h.m.ask == nil {
+				t.Fatal("unreadable stamp must leave its prompt open")
+			}
+			h.press("esc", "g", "g", ".")
+			if kind == "stamp" {
+				h.want("▌ ○ Second #kept", "  ○ First #kept", "  ○ Third")
+			} else {
+				if h.status() != "moved to Beta" {
+					t.Fatalf("lost destination: %q", h.status())
+				}
+				h.want("▌ ○ First", "  ○ Third")
+			}
+		})
+	}
+	for _, target := range []string{"inbox", "storage"} {
+		t.Run("selection appends to "+target, func(t *testing.T) {
+			h := fixture(t)
+			h.press("m", `"`+target+`"`, "enter", "v", "v", ".")
+			label := "Inbox"
+			if target == "storage" {
+				label = "Beta › Storage"
+			}
+			if !strings.HasPrefix(h.status(), "moved to "+label+" ") {
+				t.Fatalf("message = %q", h.status())
+			}
+			h.press("u", "esc")
+			h.want("▌ ○ Second", "  ○ Third")
+			h.press("f", `"`+target+`"`, "enter")
+			h.want("▌ ○ First")
+		})
+	}
+	for _, remove := range []string{"destination", "ancestor"} {
+		t.Run("refuse deleted "+remove, func(t *testing.T) {
+			h := fixture(t)
+			h.press("m", `"storage"`, "enter")
+			// A delete made here would be what the dot key repeats, so
+			// the destination goes in another window on the database.
+			other := open(t, h.path).wide()
+			if remove == "destination" {
+				other.press("f", `"beta"`, "enter", "g", "g", "d", "d")
+			} else {
+				other.press("f", `"projects"`, "enter", "G", "h", "h", "d", "d")
+			}
+			h.press("f", `"alpha"`, "enter")
+			before, undo := h.rows(), len(h.m.undo)
+			h.press(".")
+			if h.status() != "destination is no longer live: Beta › Storage" || h.rows() != before || len(h.m.undo) != undo {
+				t.Fatalf("deleted destination repeat = %q\n%s", h.status(), h.rows())
+			}
+		})
+	}
+	t.Run("cycles roll back the whole selection", func(t *testing.T) {
+		h := start(t).wide()
+		h.pasteText("Alpha\n\tFirst\n\tStorage:\n\t\tNested:")
+		h.press("f", `"alpha"`, "enter", "g", "g", "m", `"nested"`, "enter", "u")
+		h.press("g", "g", "v", "v")
+		before, undo := h.rows(), len(h.m.undo)
+		h.press(".")
+		if !strings.HasPrefix(h.status(), "a row cannot move under itself ") || h.rows() != before || len(h.m.undo) != undo {
+			t.Fatalf("cycle = %q\n%s", h.status(), h.rows())
 		}
 	})
-	t.Run("beside the selection and what the line already says", func(t *testing.T) {
-		h := countOutline(t, 4)
-		h.press("v", "2")
-		if !strings.HasSuffix(last(h), "2  1 selected · Esc clears") {
-			t.Fatal(last(h))
+	for _, view := range []string{"list", "context filter", "flat filter"} {
+		for _, act := range []string{"stamp", "move"} {
+			t.Run(act+" in "+view, func(t *testing.T) {
+				h := fixture(t)
+				if view == "list" {
+					// Picked first: the last change is what is repeated.
+					h.command("all")
+					h.press("t", "esc")
+				}
+				if act == "stamp" {
+					h.press("#", `"work"`, "enter")
+				} else {
+					h.press("m", `"beta"`, "enter")
+				}
+				h.press("u")
+				if view == "list" {
+					h.press("f", `"today"`, "enter")
+				} else {
+					h.press("/", `"First|Second|Third"`)
+					if view == "flat filter" {
+						h.press("ctrl+t")
+					}
+					h.press("enter")
+				}
+				h.command("all")
+				ids := h.m.acting()
+				before, undo := h.rows(), len(h.m.undo)
+				h.press(".")
+				if len(h.m.undo) != undo+1 || len(ids) != 3 {
+					t.Fatal("repeat must apply to all three rows as one undo step")
+				}
+				for _, id := range ids {
+					r := h.m.tree.Row(id)
+					if act == "stamp" && r.Fields["tags"] != "work" || act == "move" && h.m.tree.Row(r.Parent).Text() != "Beta" {
+						t.Fatalf("repeat missed row: %+v", r)
+					}
+				}
+				h.press("u")
+				if h.rows() != before {
+					t.Fatalf("undo =\n%s\nwant\n%s", h.rows(), before)
+				}
+			})
 		}
-		h.press("esc", "esc", "tab", "g")
-		if got := strings.TrimSpace(last(h)); !strings.HasPrefix(got, "j k choose") || !strings.HasSuffix(got, "g  :help") {
-			t.Fatalf("sidebar: %q", got)
+	}
+	t.Run("empty repeat sidebar and help bindings", func(t *testing.T) {
+		h := start(t).wide()
+		h.press(".")
+		if h.status() != "nothing to repeat" {
+			t.Fatalf("empty repeat = %q", h.status())
 		}
-		h.press("g")
-		if strings.Contains(last(h), "g  :help") {
-			t.Fatalf("a completed gg stayed: %q", last(h))
+		h.press("?")
+		if h.m.help {
+			t.Fatal("question mark opened help")
+		}
+		h.command("help")
+		if !h.m.help || !strings.Contains(strings.Join(h.lines(), "\n"), "Essentials  the keys of every day") {
+			t.Fatal(":help did not open help")
+		}
+		h.press("?") // Any previously closing key still closes help.
+		if h.m.help {
+			t.Fatal("question mark did not close help")
+		}
+		h = fixture(t)
+		h.press("#", `"work"`, "enter", "u", "tab")
+		before, undo := h.rows(), len(h.m.undo)
+		h.press(".", "?")
+		if h.m.help || h.rows() != before || len(h.m.undo) != undo || h.status() == "nothing to repeat" {
+			t.Fatal("sidebar acted on dot or question mark")
+		}
+		h.press("tab", ".")
+		h.want("▌ ○ First #work", "  ○ Second", "  ○ Third")
+	})
+}
+
+func TestTheLastCopyOutlivesADelete(t *testing.T) {
+	h := outlineOfThree(t)
+	h.press("g", "p")
+	if !strings.Contains(h.status(), "nothing copied to put") {
+		t.Fatalf("status = %q", h.status())
+	}
+	h.press("y", "y", "k", "d", "d")
+	h.want("  · Alpha", "▌ · Gamma")
+	h.press("g", "p")
+	h.want("  · Alpha", "  · Gamma", "▌ · Gamma")
+	h.press("p")
+	h.want("  · Alpha", "  · Gamma", "  · Gamma", "▌ · Beta")
+	h.press("g", "g", "g", "P")
+	h.want("▌ · Gamma", "  · Alpha", "  · Gamma", "  · Gamma", "  · Beta")
+	h.press("G", ".")
+	h.want("  · Gamma", "  · Alpha", "  · Gamma", "  · Gamma", "▌ · Gamma", "  · Beta")
+}
+
+func TestOperatorsTakeRowObjects(t *testing.T) {
+	h := branches(t)
+	h.press("y", "i", "c")
+	if h.status() != "copied 4 rows" || len(h.m.vis) != 9 {
+		t.Fatalf("yic: %q", h.status())
+	}
+	h.press("d", "i", "c")
+	if got := h.shown(); got != "Alpha:, Beta:, b1 milk, Gamma, Delta milk:" || h.on() != "Alpha:" {
+		t.Fatalf("dic left %q on %q", got, h.on())
+	}
+	h.press("u", "g", "g", "<", "i", "c")
+	h.want(
+		"▌ · Alpha:",
+		"  ○ a1",
+		"  ○ a2",
+		"    · deep",
+		"  ○ a3",
+		"  ▾ Beta: ───── 0/1",
+		"    ○ b1 milk",
+		"  ○ Gamma",
+		"  · Delta milk:",
+	)
+	h.press("u", "g", "g", "j", "y", "i", "s")
+	if h.status() != "copied 4 rows" {
+		t.Fatalf("yis: %q", h.status())
+	}
+	h.press("d", "i", "s")
+	if got := h.shown(); got != "Alpha:, Beta:, b1 milk, Gamma, Delta milk:" {
+		t.Fatalf("dis left %q", got)
+	}
+	// The dot key takes the object again where the cursor is now.
+	h.press("j", ".")
+	if got := h.shown(); got != "Alpha:, Beta:, Gamma, Delta milk:" {
+		t.Fatalf(". left %q", got)
+	}
+	h.press("d", "i", "c")
+	if h.status() != "no rows under this one" {
+		t.Fatalf("status = %q", h.status())
+	}
+	// A pending i says so, and anything but an object cancels.
+	h.press("d", "i")
+	if h.m.pending() != "di" {
+		t.Fatalf("pending = %q", h.m.pending())
+	}
+	h.press("x")
+	if got := h.shown(); got != "Alpha:, Beta:, Gamma, Delta milk:" || h.m.operator != "" {
+		t.Fatalf("dix changed %q", got)
+	}
+	// A selection and a filter refuse.
+	h.press("v", "d", "i", "s")
+	if !strings.Contains(h.status(), "cannot act on a selection") {
+		t.Fatalf("status = %q", h.status())
+	}
+	h.press("esc", "/", `"gamma"`, "enter", "d", "i", "s")
+	if !strings.Contains(h.m.msg, "open the row first") || len(h.m.tree.Children(h.m.at.root)) != 4 {
+		t.Fatalf("msg = %q", h.m.msg)
+	}
+}
+
+func TestBringBackTheSelection(t *testing.T) {
+	t.Run("gv selects again what Esc cleared", func(t *testing.T) {
+		h := branches(t)
+		h.press("v", "v", "esc")
+		if len(h.m.picked) != 0 {
+			t.Fatal("Esc kept the selection")
+		}
+		h.press("g", "v")
+		if !h.m.picked[h.m.vis[0].id] || !h.m.picked[h.m.vis[1].id] || len(h.m.picked) != 2 {
+			t.Fatalf("gv picked %v", h.m.picked)
+		}
+		h.press("x")
+	})
+	t.Run("gv with nothing cleared says so", func(t *testing.T) {
+		h := branches(t)
+		h.press("g", "v")
+		if !strings.Contains(h.status(), "no selection to bring back") {
+			t.Fatalf("status = %q", h.status())
 		}
 	})
-	t.Run("inside a row", func(t *testing.T) {
-		h := textRow(t, "Buy oat milk today")
-		h.press("w", "2", "d", "3")
-		if got := last(h); !strings.HasPrefix(got, "dw de d$") || !strings.HasSuffix(got, "2d3") {
-			t.Fatalf("status = %q", got)
+	t.Run("gv swaps with a standing selection", func(t *testing.T) {
+		h := branches(t)
+		h.press("v", "esc", "G", "v", "g", "v")
+		if len(h.m.picked) != 1 || !h.m.picked[h.m.vis[0].id] {
+			t.Fatalf("gv picked %v", h.m.picked)
 		}
-		h.press("esc", "d", "f")
-		if !strings.HasSuffix(last(h), "df") {
-			t.Fatal(last(h))
-		}
-		h.press("esc", "i", "3")
-		if strings.HasSuffix(last(h), "3") {
-			t.Fatalf("typed text shown as pending: %q", last(h))
+		h.press("g", "v")
+		if len(h.m.picked) != 1 || !h.m.picked[h.m.vis[8].id] {
+			t.Fatalf("a second gv picked %v", h.m.picked)
 		}
 	})
-	t.Run("a narrow line gives up everything else first", func(t *testing.T) {
-		h := countOutline(t, 3)
-		h.press("tab")
-		h.m.Update(tea.WindowSizeMsg{Width: 14, Height: 12})
-		h.press("g")
-		if got := last(h); ansi.StringWidth(got) != 14 || !strings.HasSuffix(got, "… g") {
-			t.Fatalf("status = %q", got)
-		}
-	})
-	t.Run("in help", func(t *testing.T) {
-		h := countOutline(t, 1)
-		h.press(":", `"help"`, "enter", "j", "g")
-		// The waiting g sits before the ruler at the right.
-		waits := func() bool {
-			f := strings.Fields(last(h))
-			return len(f) > 1 && f[len(f)-2] == "g"
-		}
-		if !waits() {
-			t.Fatal(last(h))
-		}
-		h.press("g")
-		if waits() || h.m.helpTop != 0 {
-			t.Fatal(last(h))
-		}
-	})
+}
+
+func TestSwapTheEndsOfASweep(t *testing.T) {
+	h := branches(t)
+	h.press("j", "V", "2", "j", "o")
+	if h.on() != "a1" || len(h.m.picked) != 3 || len(h.m.vis) != 9 {
+		t.Fatalf("o left the cursor on %q with %d picked and %d rows", h.on(), len(h.m.picked), len(h.m.vis))
+	}
+	h.press("k")
+	if len(h.m.picked) != 4 || !h.m.picked[h.m.vis[3].id] {
+		t.Fatalf("moving the other end picked %d rows", len(h.m.picked))
+	}
+	h.press("V")
+	if h.m.sweep != "" || len(h.m.picked) != 4 {
+		t.Fatal("V did not keep the swept rows")
+	}
 }

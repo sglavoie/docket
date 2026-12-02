@@ -1,16 +1,78 @@
 package tui
 
 import (
-	"math"
+	"image/color"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
+	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 )
+
+func TestPaletteFollowsBackground(t *testing.T) {
+	h := start(t)
+	h.pasteText("Work ! @today $doing")
+	if h.m.colors() != darkPalette {
+		t.Fatal("no terminal answer must use dark")
+	}
+	requested, reports := false, false
+	for _, cmd := range h.m.Init()().(tea.BatchMsg) {
+		if raw, ok := cmd().(tea.RawMsg); ok && raw.Msg == ansi.SetModeLightDark {
+			reports = true
+		}
+		if reflect.ValueOf(cmd).Pointer() == reflect.ValueOf(tea.RequestBackgroundColor).Pointer() {
+			requested = true
+		}
+	}
+	if !requested {
+		t.Fatal("launch did not request the terminal background")
+	}
+	if !reports {
+		t.Fatal("launch did not turn on light and dark reports")
+	}
+	// Focus coming back asks again, since the terminal may have changed its
+	// colours meanwhile, and the view asks the terminal to report it.
+	if _, cmd := h.m.Update(tea.FocusMsg{}); cmd == nil || reflect.ValueOf(cmd).Pointer() != reflect.ValueOf(tea.RequestBackgroundColor).Pointer() {
+		t.Fatal("regained focus did not request the terminal background")
+	}
+	if !h.m.View().ReportFocus {
+		t.Fatal("the view does not ask for focus reports")
+	}
+	// macOS turning light or dark is reported with or without focus; the
+	// background is asked for at once and again once the terminal has had a
+	// moment to apply its new colours.
+	isRequest := func(cmd tea.Cmd) bool {
+		return reflect.ValueOf(cmd).Pointer() == reflect.ValueOf(tea.RequestBackgroundColor).Pointer()
+	}
+	for _, report := range []tea.Msg{uv.DarkColorSchemeEvent{}, uv.LightColorSchemeEvent{}} {
+		_, cmd := h.m.Update(report)
+		batch, _ := cmd().(tea.BatchMsg)
+		if len(batch) != 2 || !isRequest(batch[0]) {
+			t.Fatalf("%T did not request the terminal background", report)
+		}
+		if _, again := h.m.Update(batch[1]()); !isRequest(again) {
+			t.Fatalf("%T did not request the background again", report)
+		}
+	}
+	for _, tc := range []struct {
+		background color.Color
+		want       palette
+	}{{color.White, lightPalette.on([3]float64{255, 255, 255})}, {color.Black, darkPalette.on([3]float64{0, 0, 0})}, {color.RGBA{245, 240, 230, 255}, lightPalette.on([3]float64{245, 240, 230})}} {
+		before := ansi.Strip(h.m.View().Content)
+		h.m.Update(tea.BackgroundColorMsg{Color: tc.background})
+		view := h.m.View().Content
+		if h.m.colors() != tc.want || !strings.Contains(view, tc.want.accent+"●") || !strings.Contains(view, tc.want.warn+sgrBold+"!") {
+			t.Fatalf("background %v did not paint its palette", tc.background)
+		}
+		if ansi.Strip(view) != before {
+			t.Fatal("palette changed layout")
+		}
+	}
+}
 
 var sgrRGB = regexp.MustCompile(`\x1b\[[34]8;2;(\d+);(\d+);(\d+)m`)
 
@@ -29,14 +91,6 @@ func rgbOf(t *testing.T, sgr string) [3]float64 {
 	return c
 }
 
-func linear(v float64) float64 {
-	v /= 255
-	if v <= 0.04045 {
-		return v / 12.92
-	}
-	return math.Pow((v+0.055)/1.055, 2.4)
-}
-
 func luminance(c [3]float64) float64 {
 	return 0.2126*linear(c[0]) + 0.7152*linear(c[1]) + 0.0722*linear(c[2])
 }
@@ -45,26 +99,6 @@ func luminance(c [3]float64) float64 {
 func contrast(a, b [3]float64) float64 {
 	la, lb := luminance(a), luminance(b)
 	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
-}
-
-// apart is the CIE76 distance between two colours in Lab: about 2 is the
-// least an eye tells apart, and above 10 two colours are not taken for one.
-func apart(a, b [3]float64) float64 {
-	lab := func(c [3]float64) [3]float64 {
-		r, g, bl := linear(c[0]), linear(c[1]), linear(c[2])
-		x := (0.4124*r + 0.3576*g + 0.1805*bl) / 0.95047
-		y := 0.2126*r + 0.7152*g + 0.0722*bl
-		z := (0.0193*r + 0.1192*g + 0.9505*bl) / 1.08883
-		f := func(t float64) float64 {
-			if t > 0.008856 {
-				return math.Cbrt(t)
-			}
-			return 7.787*t + 16.0/116
-		}
-		return [3]float64{116*f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))}
-	}
-	p, q := lab(a), lab(b)
-	return math.Sqrt((p[0]-q[0])*(p[0]-q[0]) + (p[1]-q[1])*(p[1]-q[1]) + (p[2]-q[2])*(p[2]-q[2]))
 }
 
 // A selected row is not taken for the cursor, nor a copy's flash for a
@@ -110,53 +144,6 @@ func TestNoColourNameReadsAsASignal(t *testing.T) {
 			}
 		}
 	}
-}
-
-// Waiting and Stale say each row's age in a column at the pane's right
-// edge, as wide as the widest age, so the ages are read down the list.
-// A long row wraps short of it, so the column stays clear on every line,
-// and a pane too narrow for both says the age after the text instead.
-func TestListedAgesStandInAColumnAtTheRightEdge(t *testing.T) {
-	h := two(t) // Two is waiting
-	h.clock = h.clock.Add(120 * 24 * time.Hour)
-	h.press("G", "o", `"Ask the landlord about the heater and the boiler and the spare keys and the meter $w"`, "esc")
-	h.clock = h.clock.Add(5 * 24 * time.Hour)
-	h.press("f", `"waiting"`, "enter")
-	pane := h.m.width - sideCols
-	lines := strings.Split(h.rows(), "\n")
-	if lines[0] != h.edge("▌ ◔ Two · Alpha", "125d waiting") || len(lines) < 3 {
-		t.Fatalf("screen:\n%s", h.rows())
-	}
-	if !strings.HasPrefix(lines[1], "  ◔ Ask the landlord") || !strings.HasSuffix(lines[1], strings.Repeat(" ", 4)+"5d waiting") || ansi.StringWidth(lines[1]) != pane {
-		t.Fatalf("a shorter age is not right-aligned in the column:\n%s", h.rows())
-	}
-	for _, l := range lines[2:] {
-		if ansi.StringWidth(l) > pane-len("  125d waiting") {
-			t.Fatalf("a wrapped line runs into the column:\n%s", h.rows())
-		}
-	}
-	h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 16})
-	if rows := h.rows(); !strings.Contains(rows, "Two · 125d waiting") || !strings.Contains(rows, "· Alpha") {
-		t.Fatalf("too narrow for a column, the age follows the text:\n%s", rows)
-	}
-}
-
-// Review says each project's tasks left and its age in two columns at the
-// right edge. Every row there is a project, so a note's dot is left out;
-// one parked during the review keeps its glyph and has no columns left.
-func TestReviewSaysTasksAndAgeInColumns(t *testing.T) {
-	h := two(t)
-	h.clock = h.clock.Add(15 * 24 * time.Hour)
-	h.press(":", `"review"`, "enter")
-	h.want(
-		h.edge("▌   Beta", "∅  15d"),
-		h.edge("    Alpha", "2 to do  15d"),
-	)
-	h.press("$", `"parked"`, "enter")
-	h.want(
-		"▌ ◌ Beta",
-		h.edge("    Alpha", "2 to do  15d"),
-	)
 }
 
 // The cursor, selection, flash and header backgrounds are mixed from the
@@ -207,33 +194,27 @@ func TestTheBackgroundsSitOnAnyTheme(t *testing.T) {
 		}
 	}
 }
-func TestTodayKeepsDeadlineAndProjectAheadOfTagsAtAnyWidth(t *testing.T) {
-	h := start(t)
-	h.pasteText("Docket\n\tDraft notes #writing\n\tSend installer @tom #est=15m #release")
-	h.press("f", `"docket"`, "enter", "gg", "2", "t", "f", `"today"`, "enter")
-	h.m.Update(tea.WindowSizeMsg{Width: 57, Height: 16})
-	h.want("▌ ○ Draft notes · Docket #writing", "  ○ Send installer @tomorrow · Docket")
 
-	h.press("j")
-	if got := h.rowLine("Send installer"); !strings.HasPrefix(got, "▌ ○ Send installer @tomorrow · Docket #est=15m") {
-		t.Fatalf("focused row = %q", got)
+// Dim text on a selected row is drawn in the dim that can be read there,
+// and nowhere else.
+func TestDimTextStaysReadableOnASelection(t *testing.T) {
+	h := work(t)
+	c := h.m.colors()
+	h.press("x")
+	if got := h.m.View().Content; strings.Contains(got, c.dimSelected) {
+		t.Fatal("the selection's dim is drawn with nothing selected")
 	}
-	if strings.Contains(h.rows(), "#writing") || !strings.Contains(h.rows(), "#release") {
-		t.Fatalf("compact tags = %q", h.rows())
+	h.press("v")
+	for _, l := range strings.Split(h.m.View().Content, "\n") {
+		if !strings.Contains(l, "cache") {
+			continue
+		}
+		// The sidebar's rule, left of the selection, is still the ordinary dim.
+		_, row, selected := strings.Cut(l, c.selection)
+		if !selected || !strings.Contains(row, c.dimSelected) || strings.Contains(row, c.dim) {
+			t.Fatalf("selected done row = %q", l)
+		}
+		return
 	}
-
-	h.m.Update(tea.WindowSizeMsg{Width: 130, Height: 16})
-	if got := h.rowLine("Draft notes"); !strings.HasSuffix(got, "Draft notes · Docket") {
-		t.Fatalf("wide row = %q", got)
-	}
-	if got := h.rowLine("Send installer"); !strings.Contains(got, "@tomorrow · Docket #est=15m #release") {
-		t.Fatalf("focused wide row = %q", got)
-	}
-	h.press("gg", "/", `"Draft | #release"`, "enter")
-	if h.on() != "Draft notes" {
-		t.Fatalf("filter selected the wrong row: %q", h.rows())
-	}
-	if got := h.rowLine("Send installer"); !strings.Contains(got, "#release") {
-		t.Fatalf("matched tag = %q", got)
-	}
+	t.Fatal("the row is not drawn")
 }
