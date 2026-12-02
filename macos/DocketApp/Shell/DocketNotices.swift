@@ -68,10 +68,16 @@ enum DocketNotice: String, CaseIterable {
         enabled: Bool, time: DocketNoticeTime, lastFired: String?, now: Date, calendar: Calendar = .current
     ) -> Bool {
         guard enabled else { return false }
-        let day = DocketAgendaSnapshot.dayString(now, calendar: calendar)
+        let day = DocketNotice.dayString(now, calendar: calendar)
         guard lastFired != day else { return false }
         let c = calendar.dateComponents([.hour, .minute], from: now)
         return (c.hour ?? 0) * 60 + (c.minute ?? 0) >= time.minutes
+    }
+
+    /// The local day `date` falls on, `YYYY-MM-DD`.
+    static func dayString(_ date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }
 
@@ -224,13 +230,13 @@ final class DocketNoticeMonitor {
     func refresh() {
         guard !running, let notice = DocketNotice.allCases.first(where: isDue), let target = target() else { return }
         running = true
-        let day = DocketAgendaSnapshot.dayString(now(), calendar: calendar)
+        let day = DocketNotice.dayString(now(), calendar: calendar)
         read(target, notice.filters) { [weak self] answers in
             guard let self else { return }
             self.running = false
             // A read that failed is tried again next minute; one that ended
             // on another day describes a day that is over.
-            guard let answers, DocketAgendaSnapshot.dayString(self.now(), calendar: self.calendar) == day,
+            guard let answers, DocketNotice.dayString(self.now(), calendar: self.calendar) == day,
                   self.isDue(notice) else { return }
             self.defaults.set(day, forKey: notice.firedKey)
             if let body = notice.body(answers) {

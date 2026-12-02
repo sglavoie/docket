@@ -3,7 +3,7 @@
 A standalone macOS app that runs `docket` in an embedded Ghostty terminal: its own
 window, Dock icon, menu-bar icon, and global shortcuts. It spawns the ordinary
 `docket` binary on a pty. Nothing in it changes the outline itself: quick capture
-runs `docket add`, and the overdue count, the widget, Spotlight and the notices
+runs `docket add`, and the overdue count and the notices
 run `docket ls`, each one more window on the database under SPEC.md's Two windows. None of it runs under `just check`.
 
 v2's Docket.app takes v1's place: the same name and bundle ID (`io.github.sglavoie.docket`), so
@@ -116,9 +116,7 @@ just mac-app Release
 With a Developer ID, both binaries are signed with the hardened runtime and a
 secure timestamp, which notarization requires. With `DOCKET_NOTARY_PROFILE` too,
 the app is zipped, submitted with `notarytool --wait`, and the ticket stapled.
-Its one entitlement lets the hardened runtime send the Apple Events ⌘K in quick
-capture asks the app in front with; the Share extension is sandboxed and holds
-nothing else. `sign.sh` signs each extension with its own entitlements file.
+The app needs no entitlements.
 
 ## Using the app
 
@@ -203,37 +201,6 @@ An open Docket window sees the row at its next key, or within a minute. Change
 or clear the shortcut in Settings › Shortcuts; it is stored as
 `docketCaptureHotKey`, spelled like `docketHotKey`.
 
-### Capture from other apps
-
-Each of these opens quick capture holding a line, and none of them sends it:
-the line is read, finished and sent with Enter, so nothing from outside adds a
-row unseen. A line typed and not yet sent is kept, and what arrives goes after
-it. `gl` on a row opens its first web address, Mail link or file path, so an
-address goes into the line as it is; with a title in front, the title is selected, so
-typing replaces it.
-
-- **⌘K in quick capture** adds what the app in front shows: the Safari, Chrome,
-  Brave or Edge tab (its title and address), the messages selected in Mail
-  (the first subject and a `message://` link for each) or the items selected in
-  Finder (their paths, a path holding a blank as its `file://` URL so it
-  stays one word). An empty line takes the title too; a typed one keeps
-  its words and gains the links. The hint names what ⌘K adds, and only when the
-  app in front is one it reads. The first ⌘K per app asks macOS for permission
-  to automate it; a refusal is named on the panel, and is changed in System
-  Settings › Privacy & Security › Automation.
-- **Services › Capture to Docket** takes the selected text in any app. A
-  selection that is only a web address leaves the title to type.
-- **Share › Docket**, from Safari, Finder, Preview and any app with a Share
-  menu, takes the page's title and address, the files' paths, or the text.
-  `DocketShare.appex` shows nothing itself: it opens a `docket://capture` link.
-- **`docket://capture?text=…&url=…`** from a script, a Shortcut or
-  `open "docket://capture?text=Call%20the%20bank%20@fri"`: the text, then each
-  `url` (repeatable). With neither it opens the panel as it was;
-  `docket://show` shows Docket. A link that starts Docket.app waits for its
-  first session to find Docket before the panel opens.
-- **`docket://find?text=…`** shows Docket on the row with that text, as a
-  Spotlight result and a widget row do (see Spotlight).
-
 ### Overdue count
 
 Docket.app runs `docket ls '@overdue'` once a minute, when Docket.app stops
@@ -252,38 +219,6 @@ Behind other windows). The menu-bar icon shows that row beside it, up to 28
 characters, before any overdue count, and nothing when no row is doing, so what
 is in hand is seen from any app. It follows each title Docket sets, so it
 changes the minute the time does.
-
-### Widget
-
-The Docket Today widget (desktop and Notification Center, small, medium or
-large) shows Today as Docket's header counts it, `3 to do · 2 done`, and how
-many rows are overdue; the medium and large sizes list the overdue rows, then
-Today's open ones, each with its project. While a Docket widget is placed,
-Docket.app runs `docket ls '$today'` and `docket ls '@overdue'` once a minute and
-whenever the overdue count is read again, writes what changed to `agenda.json`
-in the App Group container (`MH33GYKDAW.io.github.sglavoie.docket`), and asks
-the widget to redraw. The widget is sandboxed and runs nothing: it shows what
-Docket.app last read, and past midnight says to open Docket instead of showing
-a day that is over. Tapping the widget shows Docket; tapping a row shows Docket
-on that row.
-
-### Spotlight
-
-Spotlight finds Docket's open rows: those `docket ls '$open|doing|waiting
--^$parked|done|canceled'` prints, so open, doing and waiting rows outside parked
-and closed projects. A result shows the row's text over where it lives, its
-state unless open and its deadline, and matches its text, project and tags.
-Docket.app reads them when it starts, every five minutes, and whenever the
-overdue count is read again, and rebuilds the index only when what it read
-changed. Settings › General › Show rows in Spotlight turns it off and removes
-them (`docketSpotlight`, on by default).
-
-Choosing a result shows Docket on that row by typing what you would: `Esc`,
-which ends whatever is open in Docket and keeps what was typed there, then `f`,
-the row's text into Go to, and `Enter`. Go to only moves, and is a jump, so
-`Ctrl+O` goes back. Rows that read alike are one result, and Go to opens the
-best match for the text. With no Docket running, choosing a result starts one
-and types nothing.
 
 ### Notices
 
@@ -312,9 +247,9 @@ that day, and never for a day that is over: a read that ends past midnight
 posts nothing. Notices while Docket.app is not running at all are left to Launch
 at Login.
 
-Choosing a notice shows Docket on Today, typed as a Spotlight result types its
-row: `Esc`, `f`, `today`, `Enter`. Nothing in the outline changes. With no
-Docket running, it starts one and types nothing, as Spotlight does.
+Choosing a notice shows Docket on Today, typed as
+you would: `Esc`, `f`, `today`, `Enter`. Nothing in the outline changes. With no
+Docket running, it starts one and types nothing.
 
 Settings › General has a switch and a time for each (`docketNoticePlan`,
 `docketNoticePlanTime`, `docketNoticeCheckIn`, `docketNoticeCheckInTime`, the
@@ -460,12 +395,7 @@ DocketApp/App/              AppDelegate, menus, lifecycle
 DocketApp/Ghostty/          runtime glue, config, surface view (ported, trimmed)
 DocketApp/Shell/            window, status item, hotkeys, preferences, quick capture,
                             Docket resolution, docket add / ls runs
-DocketApp/Resources/        Info.plist, entitlements, docket-launch, Assets.xcassets
-DocketShare/                Share extension: hands what was shared to quick capture
-DocketWidgets/              Today widget: draws the agenda Docket.app writes
-Shared/                     docket:// links, capture lines, the share hand-off,
-                            docket ls rows and the agenda; compiled into the app
-                            and the extensions
+DocketApp/Resources/        Info.plist, docket-launch, Assets.xcassets
 DocketAppTests/             XCTest
 ```
 

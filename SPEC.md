@@ -835,7 +835,7 @@ row.
 
 `gx` opens the first address in the row's text,
 dropping trailing sentence punctuation as the drawn hyperlink does: a web
-address, a Mail message (`message://`, as quick capture's `⌘K` writes one),
+address, a Mail message (`message://`),
 a file by its URL (`file://`), or a file by its path, absolute or from the
 home folder (`/tmp/a.pdf`, `~/notes.txt`). A path may end in `:line` or
 `:line:column`, as a compiler names a place, and opens the file. A path
@@ -2295,10 +2295,6 @@ unmatched `%name` and the resolved deadline and start date. Its internal
 `--capture-preview` query uses the Go capture parser and a read-only
 outline snapshot. After Enter succeeds, the panel briefly shows the stored
 title and destination returned by `docket add`.
-Its Today widget draws what `docket ls '$today'` and `docket ls '@overdue'`
-print, and Spotlight finds the open rows `docket ls` prints; choosing one
-types `Esc`, `f`, the row's text and `Enter`, so Go to shows it and nothing
-changes.
 A row finished as done can be heard as well as seen: Docket.app runs
 `docket` with `DOCKET_BELL=1`, and plays the bell that rings as a short
 sound when Settings asks for one, off by default, and as nothing
@@ -2313,10 +2309,6 @@ note, `docket ls '@today $unchecked -$today'`, is counted after what is due
 today, as `2 due today · 1 without a check`); and Check in, 14:00 by default, while Today holds
 open picks, as `3 of 5 picks still open`. Each has its own switch and time in
 Docket.app's Settings, and choosing one types `Esc`, `f`, `today`, `Enter`.
-A `docket://capture` link, the Services and Share menus, and `⌘K` in quick
-capture (the browser tab, Mail messages or Finder selection in front) only
-fill quick capture's line: Enter still sends it, so nothing from outside adds
-a row unseen.
 
 ## Milestones
 
@@ -2613,8 +2605,10 @@ a row unseen.
    colour. Nothing is stored in the outline and no key is added. *Built.*
 
 42. **Less.** Some surfaces are taken away: `:fold N`, since
-   `zM` `zR` `zm` `zr` `zc` `zo` do the folding; and `:import` of TaskPaper,
-   OPML and Bike files. *Built.*
+   `zM` `zR` `zm` `zr` `zc` `zo` do the folding; `:import` of TaskPaper,
+   OPML and Bike files; and Docket.app's Today widget, Spotlight results,
+   Share and Services menus, `docket://` links and `⌘K` in quick capture.
+   *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any

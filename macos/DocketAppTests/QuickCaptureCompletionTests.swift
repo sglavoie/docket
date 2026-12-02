@@ -120,7 +120,6 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
 
     override func setUp() {
         panel = QuickCapturePanel()
-        panel.frontmostBundleID = { nil }
         panel.readVocabulary = { done in done(DocketVocabulary(export: DocketVocabularyTests.export)) }
     }
 

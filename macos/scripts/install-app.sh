@@ -45,7 +45,7 @@ lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 if [ -x "$lsregister" ]; then
 	"$lsregister" -f "$dest"
 fi
-# v1's widget extension goes with v1's bundle; one still running would keep
-# drawing until the next login.
+# An earlier Docket.app's widget extension goes with its bundle; one still
+# running would keep drawing until the next login.
 pkill -f "/Docket.app/Contents/PlugIns/DocketWidgets.appex/" 2>/dev/null || true
 echo "Installed $dest"

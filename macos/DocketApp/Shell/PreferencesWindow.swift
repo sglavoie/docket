@@ -92,15 +92,6 @@ final class PreferencesModel: ObservableObject {
         }
     }
 
-    /// Spotlight finds Docket's open rows.
-    @Published var spotlight: Bool {
-        didSet {
-            guard spotlight != oldValue else { return }
-            DocketSpotlightPreference.save(spotlight, to: defaults)
-            onSpotlightChange?(spotlight)
-        }
-    }
-
     /// Plan the day: its switch and time.
     @Published var noticePlan: DocketNoticePreference {
         didSet {
@@ -298,7 +289,6 @@ final class PreferencesModel: ObservableObject {
     var onTerminalThemeChange: (() -> Void)?
     var onTerminalFontChange: (() -> Void)?
     var onDockBadgeChange: ((Bool) -> Void)?
-    var onSpotlightChange: ((Bool) -> Void)?
     var onNoticeChange: (() -> Void)?
     var onFollowAppearanceChange: ((Bool) -> Void)?
     /// True while the recorder listens, so the live shortcuts can step aside
@@ -320,7 +310,6 @@ final class PreferencesModel: ObservableObject {
         availableThemes = TerminalTheme.available()
         terminalFont = DocketTerminalFontPreference.load(from: defaults)
         dockBadge = DocketDockBadgePreference.load(from: defaults)
-        spotlight = DocketSpotlightPreference.load(from: defaults)
         noticePlan = DocketNoticePreference.load(.plan, from: defaults)
         noticeCheckIn = DocketNoticePreference.load(.checkIn, from: defaults)
         followAppearance = DocketFollowAppearancePreference.load(from: defaults)
@@ -587,12 +576,6 @@ struct PreferencesView: View {
                        : "Show overdue count beside the menu-bar icon",
                        isOn: $model.dockBadge)
                 note("Open rows whose deadline has passed, as docket ls '@overdue' lists them, read once a minute.")
-            }
-
-            Section {
-                Toggle("Show rows in Spotlight", isOn: $model.spotlight)
-                note("Open, doing and waiting rows outside parked and closed projects, read with docket ls every "
-                    + "five minutes. Choosing one shows Docket on it, through Go to. Off removes them from Spotlight.")
             }
 
             Section {

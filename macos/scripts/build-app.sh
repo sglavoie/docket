@@ -60,10 +60,7 @@ else
 	set --
 fi
 
-# Every build gets its own CFBundleVersion, shared by the app and its widget
-# extension. chronod, which serves widgets and controls, re-reads an extension's
-# widget and control list only when its version changes, so a constant one left
-# an installed app showing whatever the first install declared.
+# Every build gets its own CFBundleVersion, so an installed app reads as new.
 build_number="${DOCKET_APP_BUILD:-$(date -u +%s)}"
 case "$build_number" in
 '' | *[!0-9]*)

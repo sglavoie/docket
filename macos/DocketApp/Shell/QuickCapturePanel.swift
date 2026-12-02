@@ -13,11 +13,6 @@ import AppKit
 /// takes one, Enter takes one unless the word already stands as typed, and
 /// Esc closes the list before the panel. What it offers is read from
 /// `docket ls` as the panel opens.
-///
-/// Cmd+K adds what the app in front shows — the browser tab, the selected Mail
-/// messages, the Finder selection — to the line. A `docket://capture` link, the
-/// Services menu and the Share menu open the panel holding a line (`present`);
-/// none of them sends it.
 final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     NSTableViewDataSource, NSTableViewDelegate {
     /// Sends one line and reports the outcome on the main thread.
@@ -39,18 +34,6 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     private var vocabularyRequest = 0
     private var completionDismissed = false
 
-    /// The bundle identifier of the app in front, read as the panel opens;
-    /// the panel never activates Docket.app, so that app stays in front.
-    var frontmostBundleID: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
-    /// Reads what `app` shows, off the main thread, and calls back on the main
-    /// thread; tests answer through their own.
-    var readFrontApp: (DocketFrontApp, @escaping (Result<DocketFrontAppAnswer, DocketFrontAppRefusal>) -> Void) -> Void = { app, done in
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = app.source.read()
-            DispatchQueue.main.async { done(result) }
-        }
-    }
-
     static let placeholder = "Capture a row: #tag @date %project $state !"
     static let hint = "Enter adds it · Esc keeps it for later"
     static let listHint = "↑↓ choose · Tab completes · Esc closes the list"
@@ -58,18 +41,6 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     static let visibleSuggestions = 7
     static let rowHeight: CGFloat = 24
     static let baseHeight: CGFloat = 86
-
-    /// The hint, offering Cmd+K only when the app in front is one it reads.
-    static func hint(for app: DocketFrontApp?) -> String {
-        guard let app else { return hint }
-        return "Enter adds it · ⌘K adds \(app.item) · Esc keeps it for later"
-    }
-
-    /// The app in front when the panel opened, when Cmd+K can read it.
-    private(set) var frontApp: DocketFrontApp?
-    /// Bumped by each Cmd+K, closing, and sending, so a late answer finds it gone.
-    private var contextRequest = 0
-    var currentHint: String { Self.hint(for: frontApp) }
 
     private(set) lazy var panel: NSPanel = makePanel()
     private let field = NSTextField()
@@ -108,13 +79,12 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         let window = panel
         if !window.isVisible {
             completionDismissed = false
-            frontApp = DocketFrontApp(bundleIdentifier: frontmostBundleID())
             loadVocabulary()
         }
         if let reason = unavailableReason() {
             say(reason, warning: true)
         } else if !isSending {
-            say(currentHint, warning: false)
+            say(Self.hint, warning: false)
         }
         position(window)
         window.orderFrontRegardless()
@@ -126,65 +96,9 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
 
     func hide() {
         clearReceipt()
-        contextRequest += 1
         clearCompletion()
         panel.orderOut(nil)
         clearPreview()
-    }
-
-    /// Opens the panel holding `draft`. A line already typed and not yet sent is
-    /// never lost: the draft goes after it instead. Nothing is sent.
-    func present(_ draft: DocketCaptureDraft) {
-        let typed = field.stringValue.trimmingCharacters(in: .whitespaces)
-        let notice: String?
-        if isSending {
-            show()
-            say("A line is still being added; send this one after it.", warning: true)
-            return
-        } else if typed.isEmpty || typed == draft.text.trimmingCharacters(in: .whitespaces) {
-            field.stringValue = draft.text
-            notice = nil
-        } else {
-            field.stringValue = typed + " " + draft.text.trimmingCharacters(in: .whitespaces)
-            notice = "Added after the line you had not sent."
-        }
-        show()
-        if notice == nil {
-            select(caret: draft.caret, length: draft.selectionLength)
-        }
-        if let notice, unavailableReason() == nil {
-            say(notice, warning: false)
-        }
-    }
-
-    /// Cmd+K: asks the app that was in front for what it shows and adds it to
-    /// the line. Answers whether the key was taken.
-    @discardableResult
-    func addFrontAppContext() -> Bool {
-        guard let app = frontApp, !isSending else { return false }
-        clearReceipt()
-        contextRequest += 1
-        let request = contextRequest
-        say("Asking \(app.name)…", warning: false)
-        readFrontApp(app) { [weak self] result in
-            guard let self, request == self.contextRequest, self.isVisible else { return }
-            switch result {
-            case .success(let answer):
-                guard let draft = answer.applied(to: self.field.stringValue) else {
-                    self.say("The line already holds \(app.item).", warning: false)
-                    return
-                }
-                self.clearCompletion()
-                self.field.stringValue = draft.text
-                self.panel.makeFirstResponder(self.field)
-                self.select(caret: draft.caret, length: draft.selectionLength)
-                self.say(self.currentHint, warning: false)
-                self.updatePreview()
-            case .failure(let refusal):
-                self.say(refusal.status(for: app), warning: true)
-            }
-        }
-        return true
     }
 
     /// Sends the field's line, as Enter does.
@@ -197,7 +111,6 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         }
         clearReceipt()
         isSending = true
-        contextRequest += 1
         clearCompletion()
         clearPreview()
         field.isEditable = false
@@ -272,7 +185,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         refreshCompletion()
         updatePreview()
         if !isSending, unavailableReason() == nil {
-            say(completion == nil ? currentHint : Self.listHint, warning: false)
+            say(completion == nil ? Self.hint : Self.listHint, warning: false)
         }
     }
 
@@ -403,7 +316,7 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
             suggestionTable.scrollRowToVisible(0)
         }
         if !isSending, unavailableReason() == nil, wasShown != (shown != nil) {
-            say(shown == nil ? currentHint : Self.listHint, warning: false)
+            say(shown == nil ? Self.hint : Self.listHint, warning: false)
         }
         fitToContent()
     }
@@ -517,13 +430,6 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
 
     // MARK: Layout
 
-    /// Puts the caret at `caret` (nil is the end) with `length` selected.
-    private func select(caret: Int?, length: Int) {
-        let count = field.stringValue.utf16.count
-        let location = min(caret ?? count, count)
-        field.currentEditor()?.selectedRange = NSRange(location: location, length: min(length, count - location))
-    }
-
     private func say(_ text: String, warning: Bool) {
         _ = panel
         status.stringValue = text
@@ -573,7 +479,6 @@ final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.delegate = self
-        panel.onCommandK = { [weak self] in self?.addFrontAppContext() ?? false }
         panel.title = "Quick Capture"
 
         let background = NSVisualEffectView()
@@ -673,16 +578,5 @@ private final class EmphasizedRowView: NSTableRowView {
 /// A non-activating panel still takes the keyboard, so the field can be typed in
 /// without bringing Docket.app forward.
 private final class KeyablePanel: NSPanel {
-    /// Cmd+K, answering whether it was taken.
-    var onCommandK: () -> Bool = { false }
-
     override var canBecomeKey: Bool { true }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.control, .option, .command, .shift])
-        if event.type == .keyDown, modifiers == .command, event.charactersIgnoringModifiers == "k", onCommandK() {
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
-    }
 }

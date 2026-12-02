@@ -19,18 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
     private(set) var hotKeys: HotKeyCenter?
     private(set) var captureHotKeys: HotKeyCenter?
     let quickCapture = QuickCapturePanel()
-    /// Answers the Services menu's Capture to Docket.
-    let serviceProvider = DocketServiceProvider()
-    /// Lines a link or a Service brought before the shell was set up or the
-    /// first session resolved its Docket; shown once it has.
-    private var pendingDrafts: [DocketCaptureDraft?] = []
-    private var captureReady = false
     /// Reads `docket ls '@overdue'` for the badge.
     let overdue = DocketOverdueMonitor()
-    /// Reads Today and what is overdue for the widget, while one is placed.
-    let agenda = DocketAgendaMonitor()
-    /// Gives Spotlight the open rows.
-    let spotlight = DocketSpotlightIndexer()
     /// Plan the day and Check in, each once a day.
     let notices = DocketNoticeMonitor()
     /// Which Docket the next session runs, asked again before each one.
@@ -210,7 +200,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         // Docket gets SIGHUP from the freed surface, like a closed terminal; it
         // has saved every change as it was made.
         overdue.stop()
-        agenda.stop()
         notices.stop()
         terminal?.teardown()
     }
@@ -314,8 +303,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
                 self.showLaunchError(title: "Docket could not be found.", message: notFound?.message ?? "") { [weak self] in
                     self?.prepareSession(then: ready)
                 }
-                // The panel says why nothing can be sent, and keeps the line.
-                self.flushPendingDrafts()
                 return
             }
             if let stalled = self.stalledTerminal {
@@ -334,7 +321,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
             model.sessionEnvironment = model.effectiveEnvironment?.commandEnvironment
             ready()
             self.refreshReadings()
-            self.flushPendingDrafts()
         }
     }
 
@@ -352,12 +338,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         }
     }
 
-    /// Reads again what Docket.app shows of the outline: the badge, the
-    /// widget's agenda and Spotlight's rows. Each reads only when it is on.
+    /// Reads again what Docket.app shows of the outline: the badge and the
+    /// notices. Each reads only when it is on.
     private func refreshReadings() {
         overdue.refresh()
-        agenda.refresh()
-        spotlight.refresh()
         notices.refresh()
     }
 
@@ -367,28 +351,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         guard let binary = sessionBinaries.current else { return nil }
         let environment = preferencesModel.effectiveEnvironment?.commandEnvironment ?? [:]
         return DocketCommandTarget(binary: binary.path, environment: environment)
-    }
-
-    // MARK: Quick capture
-
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls { open(url) }
-    }
-
-    /// Answers a `docket://` link (see `DocketLink`).
-    func open(_ url: URL) {
-        guard let link = DocketLink(url: url) else {
-            NSLog("Docket: cannot open %@", url.absoluteString)
-            return
-        }
-        switch link {
-        case .show:
-            if let terminal { terminal.show() } else { showLaunchErrorAgain() }
-        case .find(let text):
-            if let terminal { terminal.show(row: text) } else { showLaunchErrorAgain() }
-        case .capture(let text, let urls):
-            presentCapture(text == nil && urls.isEmpty ? nil : DocketCaptureDraft.build(title: text, links: urls))
-        }
     }
 
     // MARK: Notices
@@ -401,8 +363,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         completionHandler([.banner, .list, .sound])
     }
 
-    /// Choosing a notice shows Docket on Today, typed as a Spotlight result
-    /// types its row; nothing in the outline changes.
+    /// Choosing a notice shows Docket on Today, by Go to (see `DocketGoTo`);
+    /// nothing in the outline changes.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
@@ -410,47 +372,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         let chosen = DocketNotice(identifier: response.notification.request.identifier) != nil
             && response.actionIdentifier == UNNotificationDefaultActionIdentifier
         DispatchQueue.main.async { [weak self] in
-            if chosen {
-                self?.open(DocketLink.find(DocketNotice.place).url)
+            if chosen, let self {
+                if let terminal = self.terminal {
+                    terminal.show(row: DocketNotice.place)
+                } else {
+                    self.showLaunchErrorAgain()
+                }
             }
             completionHandler()
         }
     }
 
-    /// A Spotlight result: Docket on the row it names.
-    func application(
-        _ application: NSApplication, continue userActivity: NSUserActivity,
-        restorationHandler: @escaping ([NSUserActivityRestoring]) -> Void
-    ) -> Bool {
-        guard userActivity.activityType == CSSearchableItemActionType,
-              let id = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
-              let text = DocketSpotlightIndexer.text(fromIdentifier: id) else { return false }
-        open(DocketLink.find(text).url)
-        return true
-    }
-
-    /// Quick capture holding `draft`, or as it was when there is none. Never
-    /// sends: the user reads the line and presses Enter. One arriving while
-    /// Docket.app is still starting waits for the first session to find its
-    /// Docket, so the panel does not open saying none was found, and opens a
-    /// turn after the terminal has come forward, so it keeps the keyboard.
-    func presentCapture(_ draft: DocketCaptureDraft?) {
-        guard captureReady else {
-            pendingDrafts.append(draft)
-            return
-        }
-        if let draft { quickCapture.present(draft) } else { quickCapture.show() }
-    }
-
-    private func flushPendingDrafts() {
-        guard !captureReady else { return }
-        captureReady = true
-        let waiting = pendingDrafts
-        pendingDrafts = []
-        DispatchQueue.main.async { [weak self] in
-            for draft in waiting { self?.presentCapture(draft) }
-        }
-    }
+    // MARK: Quick capture
 
     private func capture(_ line: String, done: @escaping (DocketCaptureOutcome) -> Void) {
         guard let target = commandTarget else {
@@ -547,21 +480,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
                 }
             }
         }
-        serviceProvider.present = { [weak self] draft in self?.presentCapture(draft) }
-        NSApp.servicesProvider = serviceProvider
-        NSUpdateDynamicServices()
-
         overdue.isEnabled = { [weak model] in model?.dockBadge ?? false }
         overdue.target = { [weak self] in self?.commandTarget }
         overdue.onChange = { [weak self] _ in self?.showBadge() }
         overdue.start()
 
-        agenda.target = { [weak self] in self?.commandTarget }
-        agenda.start()
-        spotlight.isEnabled = { [weak model] in model?.spotlight ?? false }
-        spotlight.target = { [weak self] in self?.commandTarget }
-        spotlight.start()
-        model.onSpotlightChange = { [weak self] _ in self?.spotlight.refresh() }
+        // An earlier Docket.app indexed rows in Spotlight; nothing opens them now.
+        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: ["io.github.sglavoie.docket.rows"])
         UNUserNotificationCenter.current().delegate = self
         notices.target = { [weak self] in self?.commandTarget }
         notices.preference = { [weak model] notice in
