@@ -1221,7 +1221,7 @@
 </text><text class="tt12-r2" x="292.8" y="312.8" textLength="36.6" clip-path="url(#tt12-line-12)">&#160;│&#160;</text><text class="tt12-r1" x="1220" y="312.8" textLength="12.2" clip-path="url(#tt12-line-12)">
 </text><text class="tt12-r2" x="292.8" y="337.2" textLength="36.6" clip-path="url(#tt12-line-13)">&#160;│&#160;</text><text class="tt12-r1" x="1220" y="337.2" textLength="12.2" clip-path="url(#tt12-line-13)">
 </text><text class="tt12-r2" x="292.8" y="361.6" textLength="36.6" clip-path="url(#tt12-line-14)">&#160;│&#160;</text><text class="tt12-r1" x="1220" y="361.6" textLength="12.2" clip-path="url(#tt12-line-14)">
-</text><text class="tt12-r1" x="0" y="386" textLength="1159" clip-path="url(#tt12-line-15)">done&#160;in&#160;0m&#160;·&#160;3&#160;done&#160;today&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tt12-r2" x="1159" y="386" textLength="61" clip-path="url(#tt12-line-15)">:help</text>
+</text><text class="tt12-r1" x="0" y="386" textLength="305" clip-path="url(#tt12-line-15)">done&#160;in&#160;0m&#160;·&#160;3&#160;done&#160;today</text><text class="tt12-r2" x="1159" y="386" textLength="61" clip-path="url(#tt12-line-15)">:help</text>
     </g>
     </g>
 </g>
@@ -1406,6 +1406,7 @@
 .tt15-r9 { fill: #4ec8b2;font-weight: bold }
 .tt15-r10 { fill: #e6bc64 }
 .tt15-r11 { fill: #eaa260 }
+.tt15-r12 { fill: #69c7d3;font-weight: bold }
 </style>
 <defs><clipPath id="tt15-line-0">
     <rect x="0" y="1.5" width="1220" height="24.65"/>
@@ -1472,7 +1473,7 @@
 </text><text class="tt15-r2" x="292.8" y="312.8" textLength="36.6" clip-path="url(#tt15-line-12)">&#160;│&#160;</text><text class="tt15-r1" x="1220" y="312.8" textLength="12.2" clip-path="url(#tt15-line-12)">
 </text><text class="tt15-r2" x="292.8" y="337.2" textLength="36.6" clip-path="url(#tt15-line-13)">&#160;│&#160;</text><text class="tt15-r1" x="1220" y="337.2" textLength="12.2" clip-path="url(#tt15-line-13)">
 </text><text class="tt15-r2" x="292.8" y="361.6" textLength="36.6" clip-path="url(#tt15-line-14)">&#160;│&#160;</text><text class="tt15-r1" x="1220" y="361.6" textLength="12.2" clip-path="url(#tt15-line-14)">
-</text><text class="tt15-r1" x="0" y="386" textLength="1159" clip-path="url(#tt15-line-15)">3&#160;matches&#160;kept&#160;·&#160;n&#160;N&#160;step&#160;through&#160;them&#160;·&#160;Esc&#160;drops&#160;the&#160;filter&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tt15-r2" x="1159" y="386" textLength="61" clip-path="url(#tt15-line-15)">:help</text>
+</text><text class="tt15-r1" x="0" y="386" textLength="207.4" clip-path="url(#tt15-line-15)">3&#160;matches&#160;kept&#160;·&#160;</text><text class="tt15-r12" x="207.4" y="386" textLength="12.2" clip-path="url(#tt15-line-15)">n</text><text class="tt15-r12" x="231.8" y="386" textLength="12.2" clip-path="url(#tt15-line-15)">N</text><text class="tt15-r1" x="244" y="386" textLength="256.2" clip-path="url(#tt15-line-15)">&#160;step&#160;through&#160;them&#160;·&#160;</text><text class="tt15-r12" x="500.2" y="386" textLength="36.6" clip-path="url(#tt15-line-15)">Esc</text><text class="tt15-r1" x="536.8" y="386" textLength="207.4" clip-path="url(#tt15-line-15)">&#160;drops&#160;the&#160;filter</text><text class="tt15-r2" x="1159" y="386" textLength="61" clip-path="url(#tt15-line-15)">:help</text>
     </g>
     </g>
 </g>
@@ -2557,7 +2558,7 @@
 </text><text class="tt28-r2" x="292.8" y="312.8" textLength="36.6" clip-path="url(#tt28-line-12)">&#160;│&#160;</text><text class="tt28-r1" x="1220" y="312.8" textLength="12.2" clip-path="url(#tt28-line-12)">
 </text><text class="tt28-r2" x="292.8" y="337.2" textLength="36.6" clip-path="url(#tt28-line-13)">&#160;│&#160;</text><text class="tt28-r1" x="1220" y="337.2" textLength="12.2" clip-path="url(#tt28-line-13)">
 </text><text class="tt28-r2" x="292.8" y="361.6" textLength="36.6" clip-path="url(#tt28-line-14)">&#160;│&#160;</text><text class="tt28-r1" x="1220" y="361.6" textLength="12.2" clip-path="url(#tt28-line-14)">
-</text><text class="tt28-r1" x="0" y="386" textLength="1159" clip-path="url(#tt28-line-15)">Undo&#160;·&#160;Prototype&#160;row&#160;parser&#160;reopened&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tt28-r2" x="1159" y="386" textLength="61" clip-path="url(#tt28-line-15)">:help</text>
+</text><text class="tt28-r1" x="0" y="386" textLength="439.2" clip-path="url(#tt28-line-15)">Undo&#160;·&#160;Prototype&#160;row&#160;parser&#160;reopened</text><text class="tt28-r2" x="1159" y="386" textLength="61" clip-path="url(#tt28-line-15)">:help</text>
     </g>
     </g>
 </g>

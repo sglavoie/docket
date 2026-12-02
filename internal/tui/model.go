@@ -477,9 +477,9 @@ func (m *Model) rebuild() {
 func (m *Model) flat() bool {
 	switch {
 	case m.at.query != "":
-		m.msg = "clear the filter first (Esc)"
+		m.msg = keysIn("clear the filter first (`Esc`)")
 	case m.at.list != "":
-		m.msg = "a list has no order: h shows the row where it lives, Enter works inside it"
+		m.msg = keysIn("a list has no order: `h` shows the row where it lives, `Enter` works inside it")
 	default:
 		return false
 	}
@@ -489,7 +489,7 @@ func (m *Model) flat() bool {
 // single refuses an act that works on one row while several are selected.
 func (m *Model) single() bool {
 	if len(m.picked) > 0 {
-		m.msg = "that works on one row: press Esc to clear the selection"
+		m.msg = keysIn("that works on one row: press `Esc` to clear the selection")
 		return false
 	}
 	return true
@@ -540,7 +540,7 @@ func (m *Model) seek(id string) {
 // here, as Vim's gv. A selection standing now becomes the one gv returns to.
 func (m *Model) reselect() {
 	if len(m.lastPicked) == 0 {
-		m.msg = "no selection to bring back: v selects a row, V sweeps"
+		m.msg = keysIn("no selection to bring back: `v` selects a row, `V` sweeps")
 		return
 	}
 	shown := map[string]bool{}

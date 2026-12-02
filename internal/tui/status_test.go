@@ -38,7 +38,7 @@ func TestAVimKeyTheOutlineDoesNotBindSaysWhatDoes(t *testing.T) {
 	before := h.rows()
 	for k, want := range strayKeys {
 		h.press(k)
-		if h.status() != want || h.rows() != before {
+		if h.status() != plainKeys(want) || h.rows() != before {
 			t.Fatalf("%s: %q, rows\n%s", k, h.status(), h.rows())
 		}
 	}
@@ -181,16 +181,16 @@ func TestDeleteSaysHowManyRowsWent(t *testing.T) {
 		"    ○ Write docs @fri #docs",
 		"    ○ Refactor auth #bug",
 	)
-	if h.m.msg != "deleted 2 rows" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "deleted 2 rows" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("u")
-	if h.m.msg != "undo: 2 rows back" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "undo: 2 rows back" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("j", "j", "d", "d")
-	if h.m.msg != "deleted 1 row" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "deleted 1 row" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }
 
@@ -253,11 +253,11 @@ func TestHabitsFromElsewhereAreAnswered(t *testing.T) {
 	before := h.rows()
 	for _, name := range []string{"w", "wq", "x", "write"} {
 		h.press(":", `"`+name+`"`)
-		if got := h.bottom(); !strings.HasSuffix(got, saved) {
+		if got := h.bottom(); !strings.HasSuffix(got, plainKeys(saved)) {
 			t.Fatalf("typing :%s = %q", name, got)
 		}
 		h.press("enter")
-		if h.status() != saved || h.rows() != before {
+		if h.status() != plainKeys(saved) || h.rows() != before {
 			t.Fatalf(":%s = %q, rows\n%s", name, h.status(), h.rows())
 		}
 	}
@@ -266,7 +266,7 @@ func TestHabitsFromElsewhereAreAnswered(t *testing.T) {
 		t.Fatalf(":w now = %q", h.status())
 	}
 	h.m.Update(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
-	if h.status() != strayKeys["space"] || h.rows() != before {
+	if h.status() != plainKeys(strayKeys["space"]) || h.rows() != before {
 		t.Fatalf("space = %q", h.status())
 	}
 }
@@ -313,5 +313,42 @@ func TestAMessageRestsOnceRead(t *testing.T) {
 	h.clock = h.clock.Add(time.Minute)
 	if raw := h.m.View().Content; !strings.Contains(raw, c.alert+"not saved") {
 		t.Fatalf("an alarm rests:\n%q", raw)
+	}
+}
+
+// A key a message names is drawn as :help draws keys, in a new message and
+// in one beside a prompt. One that rests is all dim.
+func TestAMessageDrawsItsKeys(t *testing.T) {
+	msgRest = time.Second
+	t.Cleanup(func() { msgRest = 0 })
+	h := project(t).wide()
+	key := h.m.colors().accent + sgrBold
+	h.press("Y")
+	if raw := h.m.View().Content; !strings.Contains(raw, key+"yy"+sgrReset) || strings.Contains(raw, key+"copies") {
+		t.Fatalf("yy is not drawn as a key:\n%q", raw)
+	}
+	h.clock = h.clock.Add(time.Second)
+	h.m.Update(restMsg{})
+	if raw := h.m.View().Content; !strings.Contains(raw, h.m.colors().dim+"yy copies") {
+		t.Fatalf("a resting message still draws its key:\n%q", raw)
+	}
+	h.press(":", `"import"`, "enter")
+	if raw := h.m.View().Content; !strings.Contains(raw, key+"import ~/docket.txt"+sgrReset) {
+		t.Fatalf("a message naming a typed word does not draw it:\n%q", raw)
+	}
+}
+
+// What someone typed is never read as marking a key: a title's backticks
+// are drawn as they are.
+func TestAMessageKeepsATitlesBackticks(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Fix `foo`")
+	h.press("f", `"Projects"`, "enter", "g", "f")
+	if want := "Fix `foo` is a project: gf goes from a row inside one"; h.status() != want {
+		t.Fatalf("status = %q, want %q", h.status(), want)
+	}
+	raw, key := h.m.View().Content, h.m.colors().accent+sgrBold
+	if strings.Contains(raw, key+"foo") || !strings.Contains(raw, key+"gf"+sgrReset) {
+		t.Fatalf("the title is drawn as a key, or gf is not:\n%q", raw)
 	}
 }

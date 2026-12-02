@@ -1037,13 +1037,13 @@ func (m *Model) messageLine(inlineResume string) string {
 	case failing(msg):
 		// What did not reach the disk or the sync folder is the one message
 		// that must not pass for a confirmation.
-		return m.colors().alert + msg + sgrReset
+		return m.drawKeys(msg, m.colors().alert)
 	case msg != "" && m.msgResting():
 		// A message read once rests in dim, so the line is quiet until
 		// there is something new to say.
-		return m.colors().dim + msg + sgrReset
+		return m.colors().dim + plainKeys(msg) + sgrReset
 	}
-	return msg
+	return m.drawKeys(msg, "")
 }
 
 // standingHint is what the status line says with no message and no key
@@ -1166,10 +1166,11 @@ func (m *Model) promptLine(w int, listed bool) (string, int, string) {
 	if m.msg != "" {
 		// A line that stays open says what its Enter did, or why it did
 		// nothing, where the hint was: nowhere else is left to say it.
-		said := ansi.Truncate(m.msg, room, "…")
+		base := ""
 		if failing(m.msg) {
-			said = m.colors().alert + said
+			base = m.colors().alert
 		}
+		said := ansi.Truncate(m.drawKeys(m.msg, base), room, "…")
 		return line + "   " + said + sgrReset, lw + col, ""
 	}
 	if note := m.promptNote(hint, listed); note != "" {

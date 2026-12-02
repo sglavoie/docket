@@ -215,9 +215,9 @@ func (m *Model) askKey(msg tea.KeyPressMsg) {
 		if k == "enter" && len(m.at.matched) > 0 {
 			// The count leaves with the line, so keeping it says what is
 			// held and the two keys that are new while it is.
-			m.msg = matchCount(len(m.at.matched)) + " kept · Esc drops the filter"
+			m.msg = matchCount(len(m.at.matched)) + keysIn(" kept · `Esc` drops the filter")
 			if len(m.at.matched) > 1 {
-				m.msg = matchCount(len(m.at.matched)) + " kept · n N step through them · Esc drops the filter"
+				m.msg = matchCount(len(m.at.matched)) + keysIn(" kept · `n` `N` step through them · `Esc` drops the filter")
 			}
 		}
 		return
@@ -315,7 +315,7 @@ func (m *Model) applyStamp(rows []string, line string) bool {
 		m.repeat = repeatAct{line: line}
 		m.remember(askStamp, line)
 	} else if len(ops) == 0 && len(c.shift) > 0 && len(c.set)+len(c.add)+len(c.strip) == 0 {
-		m.msg = "no day to move: ++ and -- count from the day a row already has"
+		m.msg = keysIn("no day to move: `++` and `--` count from the day a row already has")
 	}
 	return true
 }

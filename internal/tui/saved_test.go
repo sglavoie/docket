@@ -12,12 +12,12 @@ import (
 func TestAFilterCanBeSavedAndReopened(t *testing.T) {
 	h := work(t)
 	h.press(":", `"save bugs"`, "enter")
-	if h.m.msg != "filter an outline first (/), then save it" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "filter an outline first (/), then save it" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("/", `"#bug -$done"`, "ctrl+t", "enter", ":", `"save open bugs"`, "enter")
-	if h.m.msg != "saved: /open bugs is in the sidebar, and F opens it by name" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "saved: /open bugs is in the sidebar, and F opens it by name" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("esc", "x", "F", `"/op"`)
 	h.wantList([]string{"/open bugs"}, "/open bugs")
@@ -39,8 +39,8 @@ func TestAFilterCanBeSavedAndReopened(t *testing.T) {
 		"  ○ Refactor auth #bug · Alpha",
 	)
 	again.press(":", `"forget open bugs"`, "enter", "F", `"/open"`, "enter")
-	if again.m.msg != "nothing matches /open" {
-		t.Fatalf("msg = %q", again.m.msg)
+	if again.msg() != "nothing matches /open" {
+		t.Fatalf("msg = %q", again.msg())
 	}
 }
 

@@ -224,8 +224,8 @@ func TestHeaderAndHintsCarryTheirWeight(t *testing.T) {
 		t.Fatalf("hint = %q", got)
 	}
 	h.press("esc", "g", "p")
-	if got := raw(-1); h.m.msg == "" || strings.Contains(got, c.dim+h.m.msg) {
-		t.Fatalf("message = %q, drawn %q", h.m.msg, got)
+	if got := raw(-1); h.msg() == "" || strings.Contains(got, c.dim+h.msg()) {
+		t.Fatalf("message = %q, drawn %q", h.msg(), got)
 	}
 }
 

@@ -163,9 +163,9 @@ func (m *Model) sayPutDown() {
 	}
 	switch {
 	case n == 1:
-		m.msg = "put down with no left-off note: R writes one"
+		m.msg = keysIn("put down with no left-off note: `R` writes one")
 	case n > 1:
-		m.msg = strconv.Itoa(n) + " rows put down with no left-off note: R writes one"
+		m.msg = strconv.Itoa(n) + keysIn(" rows put down with no left-off note: `R` writes one")
 	}
 }
 
@@ -189,5 +189,5 @@ func (m *Model) sayDue() {
 	if others > 1 {
 		m.msg += "s"
 	}
-	m.msg += " due by " + m.nearBy() + ": /deliveries lists them"
+	m.msg += " due by " + m.nearBy() + keysIn(": `/deliveries` lists them")
 }

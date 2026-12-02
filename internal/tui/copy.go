@@ -65,7 +65,7 @@ func (m *Model) copyStart(loud, force bool) {
 		return
 	}
 	if inside(m.backupDir, m.syncDir) {
-		m.msg = "no backup copy: " + tilde(m.backupDir) + " shares the sync folder, which the database never goes in; :backup ~/folder names another"
+		m.msg = "no backup copy: " + tilde(m.backupDir) + keysIn(" shares the sync folder, which the database never goes in; `:backup ~/folder` names another")
 		m.copyLoud = false
 		return
 	}
@@ -153,7 +153,7 @@ func (m *Model) backupCommand(arg string) {
 		}
 		m.backupDir = dir
 	case m.backupDir == "" && m.backupHome == "":
-		m.msg = "name a folder for the copies: backup ~/folder"
+		m.msg = keysIn("name a folder for the copies: `backup ~/folder`")
 		return
 	case m.backupDir == "":
 		if err := m.backend.SetMeta(metaBackupDir, ""); err != nil {

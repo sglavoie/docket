@@ -14,8 +14,8 @@ func TestTwoMachinesShareAnOutline(t *testing.T) {
 	lap := open(t, filepath.Join(t.TempDir(), "lap.db")).wide()
 
 	desk.press(":", `"sync `+shared+`"`, "enter")
-	if desk.m.msg != "synced with 0 other machines" {
-		t.Fatalf("msg = %q", desk.m.msg)
+	if desk.msg() != "synced with 0 other machines" {
+		t.Fatalf("msg = %q", desk.msg())
 	}
 	desk.press("o", `"Alpha"`, "enter", "tab", `"Write the spec #doc"`, "enter", `"Ship it @fri"`, "esc")
 	desk.tick() // the minute tick carries it out
@@ -33,8 +33,8 @@ func TestTwoMachinesShareAnOutline(t *testing.T) {
 		"Alpha @",
 		lap.m.syncNote,
 	)
-	if !strings.HasPrefix(lap.m.syncNote, "synced ") || !strings.HasPrefix(lap.m.msg, "synced: ") {
-		t.Fatalf("note = %q, msg = %q", lap.m.syncNote, lap.m.msg)
+	if !strings.HasPrefix(lap.m.syncNote, "synced ") || !strings.HasPrefix(lap.msg(), "synced: ") {
+		t.Fatalf("note = %q, msg = %q", lap.m.syncNote, lap.msg())
 	}
 
 	// Each machine changes a different field of the same row, and the lap
@@ -53,8 +53,8 @@ func TestTwoMachinesShareAnOutline(t *testing.T) {
 			"    ○ Ship it @fri",
 		)
 	}
-	if lap.m.msg != "" && desk.m.msg != "" {
-		t.Fatalf("msgs = %q, %q", lap.m.msg, desk.m.msg)
+	if lap.msg() != "" && desk.msg() != "" {
+		t.Fatalf("msgs = %q, %q", lap.msg(), desk.msg())
 	}
 
 	// Undo on one machine is a new change, and reaches the other.
@@ -94,8 +94,8 @@ func TestTwoMachinesShareAnOutline(t *testing.T) {
 	)
 
 	desk.press(":", `"sync off"`, "enter")
-	if desk.m.msg != "sync is off" || desk.m.syncDir != "" || desk.m.syncNote != "" {
-		t.Fatalf("msg = %q", desk.m.msg)
+	if desk.msg() != "sync is off" || desk.m.syncDir != "" || desk.m.syncNote != "" {
+		t.Fatalf("msg = %q", desk.msg())
 	}
 }
 
@@ -106,8 +106,8 @@ func TestAFailedSyncIsSaidAndWorkGoesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.press(":", `"sync `+notAFolder+`"`, "enter")
-	if !strings.HasPrefix(h.m.msg, "sync failed: ") {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !strings.HasPrefix(h.msg(), "sync failed: ") {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("x")
 	h.want(
@@ -196,12 +196,12 @@ func TestAStuckSyncFileIsNamed(t *testing.T) {
 	// One pass waits, since a file may be seen half copied.
 	lap.press(":", `"sync `+shared+`"`, "enter")
 	if lap.m.syncFailed {
-		t.Fatalf("said at once: %q", lap.m.msg)
+		t.Fatalf("said at once: %q", lap.msg())
 	}
 	lap.tick()
 	name := filepath.Base(files[0])
-	if !strings.HasPrefix(lap.m.msg, "sync stuck: line ") || !strings.Contains(lap.m.msg, " of "+name+" cannot be read") {
-		t.Fatalf("msg = %q", lap.m.msg)
+	if !strings.HasPrefix(lap.msg(), "sync stuck: line ") || !strings.Contains(lap.msg(), " of "+name+" cannot be read") {
+		t.Fatalf("msg = %q", lap.msg())
 	}
 	if !strings.Contains(lap.m.View().Content, darkPalette.alert+"sync stuck") {
 		t.Fatal("a stuck sync is not shown as an alarm")

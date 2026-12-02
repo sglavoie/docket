@@ -210,6 +210,9 @@ func (h *harness) status() string {
 	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(lines[len(lines)-1]), ":help"))
 }
 
+// msg is the message as it reads, without the marks on its keys.
+func (h *harness) msg() string { return plainKeys(h.m.msg) }
+
 func (h *harness) wide() *harness {
 	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
 	return h
@@ -296,8 +299,8 @@ func TestIndentWhileTypingAndStructureKeys(t *testing.T) {
 		"▌   ○ Second",
 	)
 	h.press("<", "<", "<", "<")
-	if h.m.msg != "already at the top level" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "already at the top level" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }
 
@@ -377,8 +380,8 @@ func TestStructureKeysMoveASelectedBlock(t *testing.T) {
 			before, steps := h.rows(), len(h.m.undo)
 			for _, key := range []string{">", "<", "J", "K"} {
 				h.act(key)
-				if h.m.msg != "select rows that sit together to move them" || h.rows() != before || len(h.m.undo) != steps {
-					t.Fatalf("%s did not refuse the selection unchanged: %q\n%s", key, h.m.msg, h.rows())
+				if h.msg() != "select rows that sit together to move them" || h.rows() != before || len(h.m.undo) != steps {
+					t.Fatalf("%s did not refuse the selection unchanged: %q\n%s", key, h.msg(), h.rows())
 				}
 			}
 		})
@@ -432,7 +435,7 @@ func TestStructureKeysMoveASelectedBlock(t *testing.T) {
 			before, steps := h.rows(), len(h.m.undo)
 			for _, key := range []string{">", "<", "J", "K"} {
 				h.act(key)
-				if h.m.msg == "" || h.rows() != before || len(h.m.undo) != steps {
+				if h.msg() == "" || h.rows() != before || len(h.m.undo) != steps {
 					t.Fatalf("%s was not refused in a %s", key, place)
 				}
 			}
@@ -445,8 +448,8 @@ func TestStructureKeysMoveASelectedBlock(t *testing.T) {
 		before, steps := h.rows(), len(h.m.undo)
 		for _, key := range []string{">", "J", "K"} {
 			h.act(key)
-			if !strings.Contains(h.m.msg, "disk full") || h.rows() != before || len(h.m.undo) != steps {
-				t.Fatalf("%s left a failed block move behind: %q", key, h.m.msg)
+			if !strings.Contains(h.msg(), "disk full") || h.rows() != before || len(h.m.undo) != steps {
+				t.Fatalf("%s left a failed block move behind: %q", key, h.msg())
 			}
 		}
 	})
@@ -713,8 +716,8 @@ func TestDoneAndFlagKeys(t *testing.T) {
 		"▌   ✓ Second",
 	)
 	h.press("g", "g", "x")
-	if !strings.Contains(h.m.msg, "a note has no state") {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !strings.Contains(h.msg(), "a note has no state") {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }
 
@@ -903,8 +906,8 @@ func TestMoveHereGathersTheSelection(t *testing.T) {
 		h.wantList([]string{"here", "Inbox", "Beta", "Alpha"}, "here")
 		steps := len(h.m.undo)
 		h.press("enter")
-		if h.m.msg != "moved here" || len(h.m.undo) != steps+1 {
-			t.Fatalf("msg = %q, undo steps %d", h.m.msg, len(h.m.undo)-steps)
+		if h.msg() != "moved here" || len(h.m.undo) != steps+1 {
+			t.Fatalf("msg = %q, undo steps %d", h.msg(), len(h.m.undo)-steps)
 		}
 		// The cursor stays on its row, and the selection is kept.
 		h.want(
@@ -1001,8 +1004,8 @@ func TestMoveHereGathersTheSelection(t *testing.T) {
 		h.wantList([]string{"Beta"}, "Beta")
 		h.wantStatus("Move to › beta")
 		h.press("enter")
-		if h.m.msg != "moved to Beta" {
-			t.Fatalf("msg = %q", h.m.msg)
+		if h.msg() != "moved to Beta" {
+			t.Fatalf("msg = %q", h.msg())
 		}
 	})
 }

@@ -1159,13 +1159,13 @@ func (m *Model) keepFilter(save bool, name string) {
 	}
 	switch {
 	case name == "":
-		m.msg = "name it: save name, or forget name"
+		m.msg = keysIn("name it: `save name`, or `forget name`")
 		return
 	case save && (m.at.query == "" || m.at.list != ""):
-		m.msg = "filter an outline first (/), then save it"
+		m.msg = keysIn("filter an outline first (`/`), then save it")
 		return
 	case !save && id == "" && slices.ContainsFunc(builtins, func(f savedFilter) bool { return f.Name == name }):
-		m.msg = "/" + name + " is built in: :save " + name + " over it puts your own in its place"
+		m.msg = "/" + name + " is built in: " + keyName(":save "+name) + " over it puts your own in its place"
 		return
 	case !save && id == "":
 		m.msg = "no saved filter is called " + name
@@ -1189,7 +1189,7 @@ func (m *Model) keepFilter(save bool, name string) {
 	switch {
 	case !m.do(ops...):
 	case save:
-		m.msg = "saved: /" + name + " is in the sidebar, and F opens it by name"
+		m.msg = "saved: /" + name + keysIn(" is in the sidebar, and `F` opens it by name")
 	default:
 		m.msg = "forgot /" + name
 	}

@@ -313,7 +313,10 @@ in the pickers and after a flat row.
 ### Colours and messages
 
 On the status line a message is in the text colour and a standing hint
-about keys is dim, so a message is seen to be one. A message that something
+about keys is dim, so a message is seen to be one. A key or typed word a
+message names is drawn as `:help` draws keys, in the accent colour and bold,
+until the message rests; backticks in a title or note it quotes mark
+nothing. A message that something
 was not written (a save, a backup, a sync pass) is in the alert colour, so
 it does not pass for a confirmation. A message rests: after 3 seconds it is
 drawn dim, as a hint is, so the line is quiet until there is something new

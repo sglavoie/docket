@@ -349,8 +349,8 @@ func TestNumbersCountFromTheCursor(t *testing.T) {
 func TestClosedRowsCanBeLeftOut(t *testing.T) {
 	h := work(t)
 	h.press("x", ":", `"closed"`, "enter")
-	if h.m.msg != "closed rows hidden" || h.header() != "Projects  · 3 to do  · closed hidden" {
-		t.Fatalf("msg = %q, header = %q", h.m.msg, h.header())
+	if h.msg() != "closed rows hidden" || h.header() != "Projects  · 3 to do  · closed hidden" {
+		t.Fatalf("msg = %q, header = %q", h.msg(), h.header())
 	}
 	h.want(
 		"  ▾ Beta",

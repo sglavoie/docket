@@ -145,7 +145,7 @@ func (m *Model) put(register string, before bool) {
 	}
 	lines := readPaste(register)
 	if len(lines) == 0 {
-		m.msg = "nothing to put: yy copies rows, dd deletes them into the register"
+		m.msg = keysIn("nothing to put: `yy` copies rows, `dd` deletes them into the register")
 		return
 	}
 	if n := m.pasteRows(m.current(), false, lines, false, before); n > 0 {
@@ -290,7 +290,7 @@ func pastePrefix(text string) bool {
 // to the Inbox.
 func (m *Model) importFile(path string) {
 	if path == "" {
-		m.msg = "name the file: import ~/docket.txt"
+		m.msg = keysIn("name the file: `import ~/docket.txt`")
 		return
 	}
 	if rest, ok := strings.CutPrefix(path, "~/"); ok {

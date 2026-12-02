@@ -64,8 +64,8 @@ func TestFilterNarrowsAsItIsTypedAndKeepsContext(t *testing.T) {
 		"  ○ Refactor auth #bug · Alpha",
 	)
 	h.press("o")
-	if h.m.msg != "clear the filter first (Esc)" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "clear the filter first (Esc)" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 
 	// Enter works inside a match and Esc returns to the same filter; a
@@ -169,8 +169,8 @@ func TestSelectionActsOnEveryRowAndStampsSigils(t *testing.T) {
 	// What works on one row is refused, not quietly aimed at the cursor.
 	for _, k := range []string{"A", "o", "O", "enter"} {
 		h.press(k)
-		if !strings.Contains(h.m.msg, "clear the selection") {
-			t.Fatalf("%s: msg = %q", k, h.m.msg)
+		if !strings.Contains(h.msg(), "clear the selection") {
+			t.Fatalf("%s: msg = %q", k, h.msg())
 		}
 	}
 
@@ -196,8 +196,8 @@ func TestSelectionActsOnEveryRowAndStampsSigils(t *testing.T) {
 func TestAStampThatCannotBeReadChangesNothing(t *testing.T) {
 	h := work(t)
 	h.press("@", `"fri #ok @nonsense"`, "enter")
-	if h.m.msg != "cannot read @nonsense: a day reads as @fri, @+3d, @dec4 or @2026-12-04" || h.m.ask == nil {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "cannot read @nonsense: a day reads as @fri, @+3d, @dec4 or @2026-12-04" || h.m.ask == nil {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("esc")
 	h.want(

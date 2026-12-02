@@ -377,7 +377,8 @@ func commandHint(a *prompt, listed bool) string {
 	switch len(uses) {
 	case 0:
 		if hint, ok := strayCommands[strings.ToLower(strings.TrimSpace(line))]; ok {
-			return hint
+			// A hint is read, dim, beside the line being typed.
+			return plainKeys(hint)
 		}
 		return "no such command"
 	case 1:
@@ -511,27 +512,27 @@ func (m *Model) starterFilters() {
 // bind. Each names the outline's way to do what was meant; none acts, so
 // none is a second route (rule 3).
 var strayKeys = map[string]string{
-	"i": "I types at the start, A at the end; w steps into the text",
-	"s": "cc retypes the row, keeping its fields; w steps into the text",
-	"S": "cc retypes the row, keeping its fields",
-	"r": "w steps into the text, where r replaces a character",
-	"X": "dd deletes the row; x marks it done",
-	"D": "dd deletes the row with what is under it",
-	"Y": "yy copies the row with what is under it",
-	"U": "u undoes and Ctrl+R redoes, a step at a time",
-	"q": ":q quits; . repeats the last change, so there are no macros",
+	"i": keysIn("`I` types at the start, `A` at the end; `w` steps into the text"),
+	"s": keysIn("`cc` retypes the row, keeping its fields; `w` steps into the text"),
+	"S": keysIn("`cc` retypes the row, keeping its fields"),
+	"r": keysIn("`w` steps into the text, where `r` replaces a character"),
+	"X": keysIn("`dd` deletes the row; `x` marks it done"),
+	"D": keysIn("`dd` deletes the row with what is under it"),
+	"Y": keysIn("`yy` copies the row with what is under it"),
+	"U": keysIn("`u` undoes and `Ctrl+R` redoes, a step at a time"),
+	"q": keysIn("`:q` quits; `.` repeats the last change, so there are no macros"),
 	// And the keys other programs taught: help, save and quit, marks, a tick.
-	"?":     ":help lists every key; / filters",
+	"?":     keysIn("`:help` lists every key; `/` filters"),
 	"Z":     saved,
 	"'":     noMarks,
 	"`":     noMarks,
-	"space": "x closes the row, v selects it, t picks it for Today",
+	"space": keysIn("`x` closes the row, `v` selects it, `t` picks it for Today"),
 }
 
-const (
-	saved    = "every change is saved as it is made; :q quits"
-	foldKeys = "zR opens every fold here, zM folds them all"
-	noMarks  = "Ctrl+O goes back along jumps and g; to the last change, so there are no marks"
+var (
+	saved    = keysIn("every change is saved as it is made; `:q` quits")
+	foldKeys = keysIn("`zR` opens every fold here, `zM` folds them all")
+	noMarks  = keysIn("`Ctrl+O` goes back along jumps and `g;` to the last change, so there are no marks")
 )
 
 // strayCommands are the commands the same hand types to save. Nothing is

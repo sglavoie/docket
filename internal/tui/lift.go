@@ -214,7 +214,7 @@ func (m *Model) pulseGlyph() string {
 func (m *Model) doingSays(lead string) string {
 	m.scan()
 	if m.doing > 1 {
-		return strconv.Itoa(m.doing) + " rows " + lead + ": /$doing lists them"
+		return strconv.Itoa(m.doing) + " rows " + lead + keysIn(": `/$doing` lists them")
 	}
 	if m.doing == 0 {
 		return ""
@@ -270,7 +270,7 @@ func (m *Model) startHere(away bool) string {
 	if away {
 		for _, id := range m.found(builtinQuery("small")) {
 			if open(id) {
-				return "start here: " + m.named(id) + ", a small one · /small lists more"
+				return "start here: " + m.named(id) + keysIn(", a small one · `/small` lists more")
 			}
 		}
 	}
@@ -281,7 +281,7 @@ func (m *Model) startHere(away bool) string {
 	}
 	for _, id := range m.found(builtinQuery("suggest")) {
 		if open(id) {
-			return "start here: " + m.named(id) + " · /suggest lists more"
+			return "start here: " + m.named(id) + keysIn(" · `/suggest` lists more")
 		}
 	}
 	return ""
@@ -354,7 +354,7 @@ func (m *Model) sayOpening() {
 			said = append(said, strconv.Itoa(n)+" picks carried")
 		}
 		if n := len(m.found(builtinQuery("slipping"))); n > 0 {
-			said = append(said, strconv.Itoa(n)+" slipping: /slipping lists them")
+			said = append(said, strconv.Itoa(n)+keysIn(" slipping: `/slipping` lists them"))
 		}
 	}
 	if note == "" {

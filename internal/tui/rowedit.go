@@ -79,15 +79,15 @@ func (m *Model) typeAgain() {
 	at := m.typedAt
 	switch {
 	case at.row == "":
-		m.msg = "nothing typed yet: A types at the end of a row"
+		m.msg = keysIn("nothing typed yet: `A` types at the end of a row")
 		return
 	case !m.live(at.row):
-		m.msg = "the row last typed in is gone: u brings it back"
+		m.msg = keysIn("the row last typed in is gone: `u` brings it back")
 		return
 	}
 	m.seek(at.row)
 	if m.current() != at.row {
-		m.msg = "the row last typed in is not shown here: g; goes to the last change"
+		m.msg = keysIn("the row last typed in is not shown here: `g;` goes to the last change")
 		return
 	}
 	m.editRow(at.row)

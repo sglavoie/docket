@@ -96,9 +96,9 @@ func (m *Model) foldStep(fold bool, count int) {
 		}
 		if len(changes) == 0 {
 			if step == 0 && fold {
-				m.msg = "every row here is folded: zr opens a level, zR all"
+				m.msg = keysIn("every row here is folded: `zr` opens a level, `zR` all")
 			} else if step == 0 {
-				m.msg = "nothing is folded here: zm folds a level, zM all"
+				m.msg = keysIn("nothing is folded here: `zm` folds a level, `zM` all")
 			}
 			return
 		}

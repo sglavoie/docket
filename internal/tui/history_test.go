@@ -48,8 +48,8 @@ func TestAFailedSaveChangesNothing(t *testing.T) {
 		{"u"},
 	} {
 		h.press(keys...)
-		if !strings.HasPrefix(h.m.msg, "not saved, nothing changed: disk full") && keys[0] != "a" {
-			t.Fatalf("%v: msg = %q", keys, h.m.msg)
+		if !strings.HasPrefix(h.msg(), "not saved, nothing changed: disk full") && keys[0] != "a" {
+			t.Fatalf("%v: msg = %q", keys, h.msg())
 		}
 		if h.rows() != before {
 			t.Fatalf("%v changed the screen:\n%s", keys, h.rows())

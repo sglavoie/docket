@@ -56,8 +56,8 @@ func TestPinFloatsARowToTheTopAndBack(t *testing.T) {
 		"    ○ A",
 		"    ○ B",
 	)
-	if !strings.Contains(h.m.msg, "pin changed") {
-		t.Fatalf("undo says %q", h.m.msg)
+	if !strings.Contains(h.msg(), "pin changed") {
+		t.Fatalf("undo says %q", h.msg())
 	}
 }
 
@@ -82,7 +82,7 @@ func TestReorderStaysInsideItsGroup(t *testing.T) {
 		"    ○ D",
 	)
 	h.press("J")
-	if got := h.m.msg; !strings.Contains(got, "pinned rows stay above the rest: ^ unpins it") {
+	if got := h.msg(); !strings.Contains(got, "pinned rows stay above the rest: ^ unpins it") {
 		t.Fatalf("msg = %q", got)
 	}
 	h.press("K")
@@ -94,7 +94,7 @@ func TestReorderStaysInsideItsGroup(t *testing.T) {
 		"    ○ D",
 	)
 	h.press("j", "j", "K")
-	if got := h.m.msg; !strings.Contains(got, "pinned rows stay above the rest: ^ pins it") {
+	if got := h.msg(); !strings.Contains(got, "pinned rows stay above the rest: ^ pins it") {
 		t.Fatalf("msg = %q", got)
 	}
 	h.press("J")

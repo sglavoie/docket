@@ -160,9 +160,9 @@ func (m *Model) travel(back bool) bool {
 		m.land()
 		return true
 	}
-	m.msg = "no newer place: Ctrl+O goes back"
+	m.msg = keysIn("no newer place: `Ctrl+O` goes back")
 	if back {
-		m.msg = "no older place: a jump with f, the sidebar or a link leaves one"
+		m.msg = keysIn("no older place: a jump with `f`, the sidebar or a link leaves one")
 	}
 	return false
 }
@@ -202,7 +202,7 @@ func (m *Model) goProject(id string) {
 		e, name = entry{kind: kindInbox}, "Inbox"
 	}
 	if r.Parent == "" {
-		m.msg = name + " is a project: gf goes from a row inside one"
+		m.msg = name + keysIn(" is a project: `gf` goes from a row inside one")
 		return
 	}
 	if m.at.list == "" && m.at.query == "" && m.at.root == top.ID {
@@ -862,18 +862,18 @@ func (m *Model) reorderToday(id string, down bool) {
 	// row is carried by the day it was picked, not by where it is put.
 	if m.at.carried[rows[at]] != m.at.carried[rows[next]] {
 		if m.at.carried[id] {
-			m.msg = "carried picks stay below the line: t t picks it for today"
+			m.msg = keysIn("carried picks stay below the line: `t` `t` picks it for today")
 		} else {
-			m.msg = "today's rows stay above the line: J K order them there"
+			m.msg = keysIn("today's rows stay above the line: `J` `K` order them there")
 		}
 		return
 	}
 	// Closed rows sit below the open ones, so J and K order each part.
 	if m.at.sunk[rows[at]] != m.at.sunk[rows[next]] {
 		if m.at.sunk[id] {
-			m.msg = "closed rows stay below the open ones: x reopens it"
+			m.msg = keysIn("closed rows stay below the open ones: `x` reopens it")
 		} else {
-			m.msg = "open rows stay above the closed ones: J K order them there"
+			m.msg = keysIn("open rows stay above the closed ones: `J` `K` order them there")
 		}
 		return
 	}
@@ -948,13 +948,13 @@ func (m *Model) sideDelete() {
 	switch e.kind {
 	case kindProject:
 	case kindFilter:
-		m.msg = "a saved filter is not deleted here: :forget " + e.id + " drops it"
+		m.msg = "a saved filter is not deleted here: " + keyName(":forget "+e.id) + " drops it"
 		if m.builtin(e.id) {
-			m.msg = "/" + e.id + " is built in: :save " + e.id + " over it puts your own in its place"
+			m.msg = "/" + e.id + " is built in: " + keyName(":save "+e.id) + " over it puts your own in its place"
 		}
 		return
 	default:
-		m.msg = "only a project is deleted here: Enter, then dd takes rows"
+		m.msg = keysIn("only a project is deleted here: `Enter`, then `dd` takes rows")
 		return
 	}
 	at := m.sideAt()
@@ -979,9 +979,9 @@ func (m *Model) sideTyped() bool {
 	case kindProject:
 		return true
 	case kindFilter:
-		m.msg = "a saved filter keeps its name: :save it as another, then :forget " + m.sel.id
+		m.msg = keysIn("a saved filter keeps its name: `:save` it as another, then ") + keyName(":forget "+m.sel.id)
 	default:
-		m.msg = "only a project is renamed here: Enter, then A or I types in rows"
+		m.msg = keysIn("only a project is renamed here: `Enter`, then `A` or `I` types in rows")
 	}
 	return false
 }
@@ -1159,7 +1159,7 @@ func (m *Model) linkTo(rows []string, to entry) {
 		m.msg = "link removed"
 		m.repeat = repeatAct{link: to}
 	default:
-		m.msg = "linked to " + to.label + ": gl follows it"
+		m.msg = "linked to " + to.label + keysIn(": `gl` follows it")
 		m.repeat = repeatAct{link: to}
 	}
 }
@@ -1238,7 +1238,7 @@ func (m *Model) follow() {
 	}
 	switch dest := m.tree.Row(cur).Fields[fieldLink]; {
 	case dest == "":
-		m.msg = "this row has no link: L makes one" + m.otherWays(cur, "gl")
+		m.msg = keysIn("this row has no link: `L` makes one") + m.otherWays(cur, "gl")
 	case !m.live(dest):
 		m.msg = "the linked row is gone"
 	default:
@@ -1277,7 +1277,7 @@ func (m *Model) goBack() {
 	m.scan()
 	switch from := m.pointers[cur]; len(from) {
 	case 0:
-		m.msg = "no row links here: L on another row makes one" + m.otherWays(cur, "gL")
+		m.msg = keysIn("no row links here: `L` on another row makes one") + m.otherWays(cur, "gL")
 	case 1:
 		m.jump(entry{kind: kindRow, id: from[0]})
 	default:
@@ -1289,7 +1289,7 @@ func (m *Model) goBack() {
 		}
 		switch len(unlocked) {
 		case 0:
-			m.msg = strconv.Itoa(len(from)) + " rows link here: /&. lists them"
+			m.msg = strconv.Itoa(len(from)) + keysIn(" rows link here: `/&.` lists them")
 		case 1:
 			m.jump(entry{kind: kindRow, id: unlocked[0]})
 		default:
@@ -1304,15 +1304,15 @@ func (m *Model) otherWays(cur, key string) string {
 	var ways []string
 	row := m.tree.Row(cur)
 	if key != "gl" && row.Fields[fieldLink] != "" {
-		ways = append(ways, "gl follows its link")
+		ways = append(ways, keysIn("`gl` follows its link"))
 	}
 	if address, _ := addressIn(row.Fields[sigil.FieldText]); key != "gx" && address != "" {
-		ways = append(ways, "gx opens "+address)
+		ways = append(ways, keysIn("`gx` opens ")+address)
 	}
 	if key != "gL" {
 		m.scan()
 		if len(m.pointers[cur]) > 0 {
-			ways = append(ways, "gL goes back to the row linking here")
+			ways = append(ways, keysIn("`gL` goes back to the row linking here"))
 		}
 	}
 	if len(ways) == 0 {
@@ -1552,7 +1552,7 @@ func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int
 			if m.msg == "" {
 				m.msg = "nothing to add"
 			}
-			return receipts, errors.New(m.msg)
+			return receipts, errors.New(plainKeys(m.msg))
 		}
 		receipts = append(receipts, CaptureReceipt{Title: m.tree.Row(id).Text(), Destination: target.label})
 	}

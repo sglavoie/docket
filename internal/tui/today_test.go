@@ -235,7 +235,7 @@ func TestReadinessFollowsACompletedPrerequisiteAndUndo(t *testing.T) {
 	wantList("$today $waiting", "Chase sign-off")
 	wantList(planFilter)
 	wantList("@today", "Install the build")
-	if got := h.m.startHere(false); got != "start here: Build the release · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here: Build the release · /suggest lists more" {
 		t.Fatalf("start before completion = %q", got)
 	}
 
@@ -243,7 +243,7 @@ func TestReadinessFollowsACompletedPrerequisiteAndUndo(t *testing.T) {
 	wantList("$next", "Install the build")
 	wantList("$first", "Install the build")
 	wantList(planFilter, "Install the build")
-	if got := h.m.startHere(false); !strings.HasPrefix(got, "start here: Install the build, due ") {
+	if got := plainKeys(h.m.startHere(false)); !strings.HasPrefix(got, "start here: Install the build, due ") {
 		t.Fatalf("start after completion = %q", got)
 	}
 	h.press("u")
@@ -578,26 +578,26 @@ func TestTodayIsReordered(t *testing.T) {
 		before, steps := h.rows(), len(h.m.undo)
 		for _, k := range []string{"o", "O", ">", "<"} {
 			h.act(k)
-			if h.m.msg == "" || h.rows() != before || len(h.m.undo) != steps {
+			if h.msg() == "" || h.rows() != before || len(h.m.undo) != steps {
 				t.Fatalf("Today did not refuse %s", k)
 			}
 		}
 		h.press("v")
 		for _, k := range []string{"J", "K"} {
 			h.press(k)
-			if h.m.msg != "that works on one row: press Esc to clear the selection" || len(h.m.undo) != steps {
-				t.Fatalf("Today selection did not refuse %s: %s", k, h.m.msg)
+			if h.msg() != "that works on one row: press Esc to clear the selection" || len(h.m.undo) != steps {
+				t.Fatalf("Today selection did not refuse %s: %s", k, h.msg())
 			}
 		}
 		h.press("esc", "/", `"One"`, "enter", "J")
-		if h.m.msg != "clear the filter first (Esc)" || len(h.m.undo) != steps {
+		if h.msg() != "clear the filter first (Esc)" || len(h.m.undo) != steps {
 			t.Fatal("filtered Today allowed reorder")
 		}
 		h.press("esc", "$", `"waiting"`, "enter", "f", `"waiting"`, "enter")
 		before, steps = h.rows(), len(h.m.undo)
 		for _, k := range []string{"J", "K"} {
 			h.press(k)
-			if h.m.msg != "a list has no order: h shows the row where it lives, Enter works inside it" || h.rows() != before || len(h.m.undo) != steps {
+			if h.msg() != "a list has no order: h shows the row where it lives, Enter works inside it" || h.rows() != before || len(h.m.undo) != steps {
 				t.Fatalf("Waiting did not refuse %s", k)
 			}
 		}
@@ -607,7 +607,7 @@ func TestTodayIsReordered(t *testing.T) {
 			before, steps = h.rows(), len(h.m.undo)
 			for _, k := range []string{"J", "K"} {
 				h.press(k)
-				if h.m.msg != "a list has no order: h shows the row where it lives, Enter works inside it" || h.rows() != before || len(h.m.undo) != steps {
+				if h.msg() != "a list has no order: h shows the row where it lives, Enter works inside it" || h.rows() != before || len(h.m.undo) != steps {
 					t.Fatalf("%s did not refuse %s", h.header(), k)
 				}
 			}
@@ -621,7 +621,7 @@ func TestTodayIsReordered(t *testing.T) {
 		h.m.backend = &flaky{Backend: h.m.backend, fail: true}
 		for _, k := range []string{"K", "t"} {
 			h.press(k)
-			if h.rows() != before || len(h.m.undo) != steps || !strings.Contains(h.m.msg, "not saved") {
+			if h.rows() != before || len(h.m.undo) != steps || !strings.Contains(h.msg(), "not saved") {
 				t.Fatalf("failed %s changed the view or history", k)
 			}
 			if row := h.m.tree.Row(scheduled); row.Fields[fieldTodayPos] != "" || row.Fields["today"] != "" {

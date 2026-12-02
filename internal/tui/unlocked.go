@@ -40,7 +40,7 @@ func (m *Model) acknowledgeUnlocks() {
 		}
 	}
 	if len(ops) == 0 {
-		m.msg = "no unlocked tasks here · F unlocked lists them"
+		m.msg = keysIn("no unlocked tasks here · `F unlocked` lists them")
 		return
 	}
 	if m.do(ops...) {
@@ -65,15 +65,15 @@ func (m *Model) unlockCue(readyBefore map[string]bool) string {
 	if count == 0 {
 		return ""
 	}
-	hint := "F unlocked lists them"
+	hint := keysIn("`F unlocked` lists them")
 	if allHere {
-		hint = "gL shows them"
+		hint = keysIn("`gL` shows them")
 	}
 	if count == 1 {
 		if allHere {
-			hint = "gL follows it"
+			hint = keysIn("`gL` follows it")
 		} else {
-			hint = "F unlocked lists it"
+			hint = keysIn("`F unlocked` lists it")
 		}
 		return "Unlocked › " + m.named(named) + " · " + hint
 	}

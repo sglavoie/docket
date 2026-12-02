@@ -350,9 +350,9 @@ func (m *Model) matchRow(marks []cond, forward, self bool) (string, []int) {
 // noMarks says why n has no text to land on.
 func (m *Model) noMarks() string {
 	if m.at.query == "" && m.find == "" {
-		return "nothing to find: keep a filter with / and Enter first"
+		return keysIn("nothing to find: keep a filter with `/` and `Enter` first")
 	}
-	return "the filter names no word or tag to land on: w steps into the text"
+	return keysIn("the filter names no word or tag to land on: `w` steps into the text")
 }
 
 // enterMatch steps into a row's text with the caret on what the filter
@@ -752,7 +752,7 @@ func textKeys(s string) []tea.KeyPressMsg {
 // caret, as if it had been typed after /: a sigil whole, else the word.
 func (m *Model) textFilter(e *editor) int {
 	if e.side {
-		m.msg = "a project's name filters nothing here: Enter, then / filters its rows"
+		m.msg = keysIn("a project's name filters nothing here: `Enter`, then `/` filters its rows")
 		return textMoved
 	}
 	from, to, ok := textObject(e, "W", true)
@@ -1008,7 +1008,7 @@ func (m *Model) textAfterOperator(e *editor, k string) int {
 		from, to, ok := textObject(e, k, e.pend[1] == 'i')
 		if fieldSigils[k] != "" && !e.body {
 			if from, to, ok = m.fieldObject(e, k, e.pend[1] == 'i'); !ok {
-				m.msg = "no " + fieldSigils[k] + " in this row: " + k + " on the stamp line sets one"
+				m.msg = "no " + fieldSigils[k] + " in this row: " + keyName(k) + " on the stamp line sets one"
 			}
 		}
 		if !ok {
@@ -1136,7 +1136,7 @@ func (m *Model) textLine(e *editor, k string, n int) int {
 // textPut puts the text register after or before the caret.
 func (m *Model) textPut(e *editor, k string, n int) int {
 	if m.textRegister == "" {
-		m.msg = "nothing to put: y, d, c and x inside a row fill the text register"
+		m.msg = keysIn("nothing to put: `y`, `d`, `c` and `x` inside a row fill the text register")
 		return textMoved
 	}
 	e.keep()
@@ -1158,7 +1158,7 @@ func (m *Model) textPut(e *editor, k string, n int) int {
 // textUndo takes back the last change made in this row.
 func (m *Model) textUndo(e *editor) int {
 	if len(e.past) == 0 {
-		m.msg = "nothing to undo inside this row: Esc, then u"
+		m.msg = keysIn("nothing to undo inside this row: `Esc`, then `u`")
 		return textMoved
 	}
 	last := e.past[len(e.past)-1]

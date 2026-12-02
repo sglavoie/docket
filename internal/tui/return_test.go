@@ -88,20 +88,20 @@ func TestStartHereNamesOneRow(t *testing.T) {
 	h.pasteText("Project\n\tLater $open\n\tAsked $waiting @+1d\n\tPicked $open\n\tTax report $open @+2d")
 	// The soonest near delivery still open comes first; one waiting on
 	// someone else is passed over.
-	if got := h.m.startHere(false); got != "start here: Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here: Tax report, due Tue" {
 		t.Fatalf("a delivery: %q", got)
 	}
 	h.press("G", "x")
 	h.press("k", "t")
-	if got := h.m.startHere(false); got != "start here: Picked, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here: Picked, first in Today" {
 		t.Fatalf("a pick: %q", got)
 	}
 	h.press("x")
-	if got := h.m.startHere(false); got != "start here: Later · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here: Later · /suggest lists more" {
 		t.Fatalf("a suggestion: %q", got)
 	}
 	h.press("gg", "j", "x")
-	if got := h.m.startHere(false); got != "" {
+	if got := plainKeys(h.m.startHere(false)); got != "" {
 		t.Fatalf("nothing open named %q", got)
 	}
 }
@@ -214,16 +214,16 @@ func TestANoticeFollowsTheWelcome(t *testing.T) {
 	h := start(t)
 	h.m.msg = "start here: Draft report, first in Today"
 	h.m.Notice("this database was copied from another place: it now syncs under a name of its own")
-	if !strings.HasPrefix(h.m.msg, "start here: Draft report, first in Today · this database was copied") {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !strings.HasPrefix(h.msg(), "start here: Draft report, first in Today · this database was copied") {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.m.Notice("no backup today: disk full")
-	if h.m.msg != "no backup today: disk full" {
-		t.Fatalf("an alarm does not lead alone: %q", h.m.msg)
+	if h.msg() != "no backup today: disk full" {
+		t.Fatalf("an alarm does not lead alone: %q", h.msg())
 	}
 	h.m.Notice("this database was copied from another place")
-	if h.m.msg != "no backup today: disk full" {
-		t.Fatalf("a notice covers an alarm: %q", h.m.msg)
+	if h.msg() != "no backup today: disk full" {
+		t.Fatalf("a notice covers an alarm: %q", h.msg())
 	}
 }
 
@@ -232,14 +232,14 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 	h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
 	h.pasteText("Project\n\tPicked $open #est=1h\n\tEmail Ana $open #quick\n\tTax report $open @+2d")
 	h.press("gg", "j", "t")
-	if got := h.m.startHere(true); got != "start here: Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(true)); got != "start here: Tax report, due Tue" {
 		t.Fatalf("a delivery still comes first: %q", got)
 	}
 	h.press("G", "x")
-	if got := h.m.startHere(false); got != "start here: Picked, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here: Picked, first in Today" {
 		t.Fatalf("a day in: %q", got)
 	}
-	if got := h.m.startHere(true); got != "start here: Email Ana, a small one · /small lists more" {
+	if got := plainKeys(h.m.startHere(true)); got != "start here: Email Ana, a small one · /small lists more" {
 		t.Fatalf("after time away: %q", got)
 	}
 

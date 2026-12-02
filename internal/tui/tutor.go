@@ -14,5 +14,5 @@ func (m *Model) tutor() {
 	id := roots[len(roots)-1]
 	m.sideFocus, m.sideFrom = false, nil
 	m.open(entry{kind: kindProject, id: id, label: "Welcome"})
-	m.msg = "Welcome · work through these rows; :help is the reference"
+	m.msg = keysIn("Welcome · work through these rows; `:help` is the reference")
 }

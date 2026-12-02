@@ -33,8 +33,8 @@ func TestPastingLinesWhileTypingAddsRows(t *testing.T) {
 	h := project(t)
 	h.press("o", `"Plan: "`)
 	h.pasteText("the release\n  Write notes #docs $open\n  Tag it @fri $open\n    after CI $note\nAnnounce\n")
-	if h.m.msg != "pasted 5 rows" || h.m.edit != nil {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "pasted 5 rows" || h.m.edit != nil {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.want(
 		"  ▾ Project",
@@ -110,8 +110,8 @@ func TestPastingOneLineOrIntoAPromptIsTyping(t *testing.T) {
 	// A filter shows only part of the tree, so rows cannot be pasted in.
 	h.press("enter")
 	h.pasteText("one\ntwo\n")
-	if h.m.msg != "clear the filter first (Esc)" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "clear the filter first (Esc)" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.want(
 		"  ▾ Project",
@@ -196,7 +196,7 @@ func copyFixture(t *testing.T, parentState string, rows []copyRow) (*harness, []
 		ids = append(ids, add(parent, r.line))
 	}
 	if !h.m.do(ops...) {
-		t.Fatal(h.m.msg)
+		t.Fatal(h.msg())
 	}
 	h.m.open(entry{kind: kindProject, id: source})
 	return h, ids, dest
@@ -248,8 +248,8 @@ func copyThroughUpdate(t *testing.T, h *harness, expected string, count int) {
 	if matches := clipboardMessages(t, cmd, expected); matches != 1 {
 		t.Fatalf("got %d matching clipboard messages, want exactly one", matches)
 	}
-	if h.m.msg != "copied "+rowCount(count) {
-		t.Fatalf("copy status: %q", h.m.msg)
+	if h.msg() != "copied "+rowCount(count) {
+		t.Fatalf("copy status: %q", h.msg())
 	}
 	if h.m.tree.Gen() != gen || len(h.m.undo) != undo || len(h.m.redo) != redo || fmt.Sprint(h.m.picked) != picked {
 		t.Fatal("copy changed the tree, history or selection")
@@ -323,8 +323,8 @@ func roundTripCopy(t *testing.T, parentState string, rows []copyRow, expected st
 					t.Fatalf("empty note token lost: %q", h.m.edit.buf)
 				}
 				h.press("esc")
-			} else if h.m.msg != "pasted "+rowCount(len(rows)) {
-				t.Fatalf("paste status: %q", h.m.msg)
+			} else if h.msg() != "pasted "+rowCount(len(rows)) {
+				t.Fatalf("paste status: %q", h.msg())
 			}
 			pasted := assertCopiedRows(t, h, dest, rows)
 			if len(h.m.undo) != steps+1 {
@@ -413,7 +413,7 @@ func TestCopyRoundTripsThroughPaste(t *testing.T) {
 			{3, sigil.Line{Text: "Deleted child", State: sigil.Open}}}
 		h, ids, _ := copyFixture(t, "", rows)
 		if !h.m.do(outline.Op{Kind: outline.Set, Row: ids[3], Field: outline.FieldDeleted, Value: "1"}) {
-			t.Fatal(h.m.msg)
+			t.Fatal(h.msg())
 		}
 		h.m.picked[ids[0]], h.m.picked[ids[1]] = true, true
 		h.press(":", `"closed"`, "enter", "h")

@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"image/color"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -335,19 +336,39 @@ func (m *Model) quitCmd() tea.Cmd {
 	return tea.Quit
 }
 
-// keyed draws text in base with each key or typed word written between
-// backticks in the accent, bold, as :help draws keys, so a key that starts
-// a sentence is not read as one of its words.
-func (m *Model) keyed(text, base string) string {
-	parts := strings.Split(text, "`")
-	var b strings.Builder
-	b.WriteString(base)
-	for i, part := range parts {
-		if i%2 == 1 && part != "" {
-			b.WriteString(m.colors().accent + sgrBold + part + sgrReset + base)
-			continue
-		}
-		b.WriteString(part)
+// A message holds its keys between two control characters, not backticks,
+// since a message also quotes titles, notes and paths, which may hold those.
+const keyOn, keyOff = "\x0e", "\x0f"
+
+var (
+	backticked = regexp.MustCompile("`([^`]+)`")
+	markedKey  = regexp.MustCompile(keyOn + "([^" + keyOff + "]*)" + keyOff)
+	unmark     = strings.NewReplacer(keyOn, "", keyOff, "")
+)
+
+// keyName marks a key or typed word, for a message to be built with.
+func keyName(k string) string { return keyOn + k + keyOff }
+
+// keysIn marks each key or typed word a fixed text has between backticks.
+// Never give it what someone typed: a title may hold backticks of its own.
+func keysIn(text string) string {
+	return backticked.ReplaceAllString(text, keyOn+"${1}"+keyOff)
+}
+
+// plainKeys is text without the marks on its keys.
+func plainKeys(text string) string { return unmark.Replace(text) }
+
+// drawKeys draws text in base with each marked key in the accent, bold, as
+// :help draws keys, so a key that starts a sentence is not read as one of
+// its words.
+func (m *Model) drawKeys(text, base string) string {
+	if text == "" {
+		return ""
 	}
-	return b.String() + sgrReset
+	return base + plainKeys(markedKey.ReplaceAllString(text, m.colors().accent+sgrBold+"${1}"+sgrReset+base)) + sgrReset
+}
+
+// keyed draws a fixed text, its keys between backticks, as drawKeys does.
+func (m *Model) keyed(text, base string) string {
+	return m.drawKeys(keysIn(text), base)
 }

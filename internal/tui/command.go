@@ -138,7 +138,7 @@ func (m *Model) command(line string) {
 	}
 	if old, new, ok := readSwap(line); ok {
 		if old == "" {
-			m.msg = "write it as s/old/new: every old in the rows' text becomes new"
+			m.msg = keysIn("write it as `s/old/new`: every old in the rows' text becomes new")
 			return
 		}
 		m.swapText(m.acting(), old, new)
@@ -183,7 +183,7 @@ func (m *Model) command(line string) {
 			}
 			m.syncDir = dir
 		case m.syncDir == "":
-			m.msg = "name a folder the machines share: sync ~/folder"
+			m.msg = keysIn("name a folder the machines share: `sync ~/folder`")
 			return
 		}
 		if err := m.backend.SetMeta(metaSyncDir, m.syncDir); err != nil {
@@ -213,7 +213,7 @@ func (m *Model) command(line string) {
 		m.archive()
 	case "ack":
 		if len(words) != 1 {
-			m.msg = ":ack acknowledges the row or selection"
+			m.msg = keysIn("`:ack` acknowledges the row or selection")
 			return
 		}
 		m.acknowledgeUnlocks()
@@ -310,7 +310,7 @@ func (m *Model) archive() {
 		return
 	}
 	if m.at.root == inboxID {
-		m.msg = "the Inbox has no archive: move the row to a project first (m)"
+		m.msg = keysIn("the Inbox has no archive: move the row to a project first (`m`)")
 		return
 	}
 	var todo func(id string) bool
@@ -373,7 +373,7 @@ func (m *Model) archive() {
 	} else if p := m.projectOf(m.at.root); p != nil && p.ID != inboxID {
 		sweep(p.ID, m.at.root)
 	} else {
-		m.msg = "the Inbox has no archive: move the row to a project first (m)"
+		m.msg = keysIn("the Inbox has no archive: move the row to a project first (`m`)")
 		return
 	}
 	if moved == 0 {

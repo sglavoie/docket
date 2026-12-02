@@ -138,7 +138,7 @@ func (m *Model) normalKey(k string) {
 	if (k == "k" || k == "up") && m.cursor == 0 && m.count == 0 && m.sweep == "" && m.bodyRow() != "" {
 		// Above the first row is the body of the row the pane opens.
 		if len(m.picked) > 0 {
-			m.msg = "a selection stays among the rows: Esc clears it, then k reaches the body"
+			m.msg = keysIn("a selection stays among the rows: `Esc` clears it, then `k` reaches the body")
 			return
 		}
 		m.enterBody()
@@ -180,7 +180,7 @@ func (m *Model) act(k string, count int) {
 		switch k {
 		case "x", "!", "^", "t", "m", "L", ".", "#", "@", "$", "*", "-", "~", "v", "zc", "zo":
 			if len(m.picked) > 0 {
-				m.msg = "a count cannot act on a selection: act without one, or Esc clears the selection"
+				m.msg = keysIn("a count cannot act on a selection: act without one, or `Esc` clears the selection")
 				return
 			}
 		}
@@ -334,7 +334,7 @@ func (m *Model) motionTarget(k string, count int) (int, bool) {
 		}
 		if k == "n" || k == "N" {
 			if hit = m.finder(); hit == nil {
-				m.msg = "nothing to find: keep a filter with / and Enter first"
+				m.msg = keysIn("nothing to find: keep a filter with `/` and `Enter` first")
 				return target, true
 			}
 		}
@@ -408,13 +408,13 @@ func (m *Model) operate(op, k string, count int) {
 	tree, gen := m.tree, m.tree.Gen()
 	if k == op {
 		if count > 0 && len(m.picked) > 0 {
-			m.msg = "a count cannot act on a selection: act without one, or Esc clears the selection"
+			m.msg = keysIn("a count cannot act on a selection: act without one, or `Esc` clears the selection")
 			return
 		}
 		m.takeRows(op, m.countedRows(count))
 	} else if target, ok := m.motionTarget(k, count); ok {
 		if len(m.picked) > 0 {
-			m.msg = "a motion cannot act on a selection: double the key instead, as in " + op + op
+			m.msg = "a motion cannot act on a selection: double the key instead, as in " + keyName(op+op)
 			return
 		}
 		m.takeRows(op, m.shownRange(m.cursor, target))
@@ -435,10 +435,10 @@ func (m *Model) rowObject(k string) []string {
 	case cur == "":
 		return nil
 	case len(m.picked) > 0:
-		m.msg = "a row object cannot act on a selection: press Esc to clear it"
+		m.msg = keysIn("a row object cannot act on a selection: press `Esc` to clear it")
 		return nil
 	case m.at.list != "" || m.at.query != "":
-		m.msg = "a list or a filter does not show a row's branch: open the row first (h)"
+		m.msg = keysIn("a list or a filter does not show a row's branch: open the row first (`h`)")
 		return nil
 	}
 	parent := cur
@@ -564,7 +564,7 @@ func (m *Model) placeAct(k, cur string, count int) bool {
 	case "gp", "gP":
 		// The last copy, whatever has been deleted since.
 		if m.copied == "" && !m.sideFocus {
-			m.msg = "nothing copied to put: y copies"
+			m.msg = keysIn("nothing copied to put: `y` copies")
 		} else {
 			m.put(m.copied, k == "gP")
 		}
@@ -856,7 +856,7 @@ func (m *Model) toggleDone(ids []string) {
 		}
 	}
 	if len(tasks) == 0 {
-		m.msg = "a note has no state: stamp it with $open"
+		m.msg = keysIn("a note has no state: stamp it with `$open`")
 		return
 	}
 	to := sigil.Done

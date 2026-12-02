@@ -77,8 +77,8 @@ func TestARepeatingRowIsMovedOnNotClosed(t *testing.T) {
 	// Closing each moves it to its next day: the deadline when it has one,
 	// else the day it comes back; and it is open again.
 	h.press("x")
-	if h.m.msg != "repeats: next Nov 22" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "repeats: next Nov 22" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("k", "x", "k", "$", `"done"`, "enter")
 	h.want(
@@ -323,8 +323,8 @@ func TestAStampMovesADayFromWhereItIs(t *testing.T) {
 		t.Fatalf("start = %q", got)
 	}
 	h.press("-", `"@++1w"`, "enter")
-	if h.m.msg != "cannot read -@++1w: -@, -@@, -* and -~ take the whole field off" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "cannot read -@++1w: -@, -@@, -* and -~ take the whole field off" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }
 

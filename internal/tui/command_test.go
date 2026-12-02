@@ -16,8 +16,8 @@ func TestCommands(t *testing.T) {
 	h := work(t)
 	out := filepath.Join(t.TempDir(), "out.txt")
 	h.press(":", `"export `+out+`"`, "enter")
-	if h.m.msg != "exported 7 rows to "+out {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "exported 7 rows to "+out {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	got, err := os.ReadFile(out)
 	if err != nil {
@@ -28,8 +28,8 @@ func TestCommands(t *testing.T) {
 		t.Fatalf("export:\n%s\nwant:\n%s", got, want)
 	}
 	h.press(":", `"nonsense"`, "enter")
-	if !strings.HasPrefix(h.m.msg, "no command nonsense: q, help, tutor, closed, ") {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !strings.HasPrefix(h.msg(), "no command nonsense: q, help, tutor, closed, ") {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press(":", `"q"`, "enter")
 	if !h.m.quit {
@@ -156,8 +156,8 @@ func TestAllSelectsEveryRowThePaneShows(t *testing.T) {
 		h := work(t)
 		h.press("/", `"nothing"`, "enter")
 		h.command("all")
-		if h.m.msg != "nothing to select" || len(h.m.picked) != 0 {
-			t.Fatalf("msg = %q, %d selected", h.m.msg, len(h.m.picked))
+		if h.msg() != "nothing to select" || len(h.m.picked) != 0 {
+			t.Fatalf("msg = %q, %d selected", h.msg(), len(h.m.picked))
 		}
 	})
 }
@@ -222,8 +222,8 @@ func TestArchiveMovesClosedWorkUnderAHeading(t *testing.T) {
 	h.press("g", "g")
 	steps := len(h.m.undo)
 	h.command("archive")
-	if h.m.msg != "archived 3 rows under Archive:" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "archived 3 rows under Archive:" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.want(
 		"▌ ▾ Alpha",
@@ -244,8 +244,8 @@ func TestArchiveMovesClosedWorkUnderAHeading(t *testing.T) {
 	}
 	// What is archived stays there, and a second pass reuses the heading.
 	h.command("archive")
-	if h.m.msg != "nothing closed to archive" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "nothing closed to archive" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("j", "j", "j", "x")
 	h.command("archive")
@@ -283,8 +283,8 @@ func TestArchiveMovesClosedWorkUnderAHeading(t *testing.T) {
 	h.want("  ▾ Archive: ━━━━━ 1/1", "▌   ✓ Old")
 	h.press("k", "enter")
 	h.command("archive")
-	if h.m.msg != "nothing closed to archive" {
-		t.Fatalf("inside the archive: msg = %q", h.m.msg)
+	if h.msg() != "nothing closed to archive" {
+		t.Fatalf("inside the archive: msg = %q", h.msg())
 	}
 	h.press("f", `"alpha"`, "enter")
 	h.want("▌ ▾ Build: ━━━── 2/4", "    ✓ Shipped", "      · A detail", "    ✓ Half", "      ○ Still open", "    ○ Live", "  ✕ Dropped")
@@ -292,8 +292,8 @@ func TestArchiveMovesClosedWorkUnderAHeading(t *testing.T) {
 		h.press("f", `"`+place+`"`, "enter")
 		gen := h.m.tree.Gen()
 		h.command("archive")
-		if h.m.tree.Gen() != gen || !strings.Contains(h.m.msg, "archive") {
-			t.Fatalf("%s: msg = %q", place, h.m.msg)
+		if h.m.tree.Gen() != gen || !strings.Contains(h.msg(), "archive") {
+			t.Fatalf("%s: msg = %q", place, h.msg())
 		}
 	}
 }
@@ -342,12 +342,12 @@ func TestSortPutsSiblingsInOrder(t *testing.T) {
 			before := slices.Clone(h.m.tree.Children(parent))
 			h.command(tc.command)
 			h.want(tc.want...)
-			if h.m.current() != cur || len(h.m.undo) != steps+1 || h.m.msg != "sorted "+fmt.Sprint(len(before))+" rows" {
-				t.Fatalf("sort lost cursor, undo grouping or count: %q", h.m.msg)
+			if h.m.current() != cur || len(h.m.undo) != steps+1 || h.msg() != "sorted "+fmt.Sprint(len(before))+" rows" {
+				t.Fatalf("sort lost cursor, undo grouping or count: %q", h.msg())
 			}
 			ordered, gen := h.rows(), h.m.tree.Gen()
 			h.command(tc.command)
-			if h.rows() != ordered || h.m.tree.Gen() != gen || len(h.m.undo) != steps+1 || h.m.msg != "already in order" {
+			if h.rows() != ordered || h.m.tree.Gen() != gen || len(h.m.undo) != steps+1 || h.msg() != "already in order" {
 				t.Fatal("sorting an ordered span changed rows or recorded an undo step")
 			}
 			h.press("u")
@@ -365,7 +365,7 @@ func TestSortPutsSiblingsInOrder(t *testing.T) {
 		left, right := *h.m.tree.Row(kids[0]), *h.m.tree.Row(kids[len(kids)-1])
 		h.command("sort")
 		h.want("  ○ Before", " ┃○ Alpha", " ┃○ Zulu", "▌┃  ○ Z child", " ┃  ○ A child", "  ○ After")
-		if h.m.current() != cur || !maps.Equal(h.m.picked, picked) || len(h.m.undo) != steps+1 || len(h.m.undo[steps]) != 2 || h.m.msg != "sorted 2 rows" {
+		if h.m.current() != cur || !maps.Equal(h.m.picked, picked) || len(h.m.undo) != steps+1 || len(h.m.undo[steps]) != 2 || h.msg() != "sorted 2 rows" {
 			t.Fatal("sort lost cursor/selection or moved descendants separately")
 		}
 		if h.m.tree.Row(left.ID).Pos != left.Pos || h.m.tree.Row(right.ID).Pos != right.Pos {
@@ -419,7 +419,7 @@ func TestSortPutsSiblingsInOrder(t *testing.T) {
 		inbox, filters := *h.m.tree.Row(inboxID), *h.m.tree.Row(filtersID)
 		h.command("sort")
 		h.want("  · Alpha", "  · Beta", "▌ · Zulu")
-		if h.m.tree.Row(inboxID).Pos != inbox.Pos || h.m.tree.Row(filtersID).Pos != filters.Pos || h.m.msg != "sorted 3 rows" {
+		if h.m.tree.Row(inboxID).Pos != inbox.Pos || h.m.tree.Row(filtersID).Pos != filters.Pos || h.msg() != "sorted 3 rows" {
 			t.Fatal("sort included a reserved root")
 		}
 	})
@@ -428,7 +428,7 @@ func TestSortPutsSiblingsInOrder(t *testing.T) {
 		h := start(t)
 		gen, steps := h.m.tree.Gen(), len(h.m.undo)
 		h.command("sort")
-		if h.m.msg != "nothing to sort" || h.m.tree.Gen() != gen || len(h.m.undo) != steps {
+		if h.msg() != "nothing to sort" || h.m.tree.Gen() != gen || len(h.m.undo) != steps {
 			t.Fatal("sorting an empty pane changed it")
 		}
 	})
@@ -452,8 +452,8 @@ func TestImportReadsWhatExportWrote(t *testing.T) {
 	fresh := start(t).wide()
 	fresh.press("a", `"Already here"`, "enter", "esc")
 	fresh.command("import " + out)
-	if fresh.m.msg != "imported 7 rows from "+out {
-		t.Fatalf("msg = %q", fresh.m.msg)
+	if fresh.msg() != "imported 7 rows from "+out {
+		t.Fatalf("msg = %q", fresh.msg())
 	}
 	fresh.want(
 		"  ▾ Beta",
@@ -486,13 +486,13 @@ func TestImportReadsWhatExportWrote(t *testing.T) {
 	h.press("u")
 	for _, refused := range []string{"import", "import " + filepath.Join(t.TempDir(), "missing.txt")} {
 		h.command(refused)
-		if len(h.m.vis) != 3 || h.m.msg == "" {
-			t.Fatalf(":%s gave %q", refused, h.m.msg)
+		if len(h.m.vis) != 3 || h.msg() == "" {
+			t.Fatalf(":%s gave %q", refused, h.msg())
 		}
 	}
 	h.press("/", `"docs"`, "enter")
 	h.command("import " + out)
-	if h.m.msg != "import into an outline, with nothing selected" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "import into an outline, with nothing selected" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }

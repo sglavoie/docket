@@ -392,7 +392,7 @@ func TestEnterSplitsAndBackspaceJoins(t *testing.T) {
 			before, steps, ed := snapshot(h), len(h.m.undo), *h.m.edit
 			h.press("backspace")
 			restored(t, h, before)
-			if !reflect.DeepEqual(*h.m.edit, ed) || len(h.m.undo) != steps || h.m.msg != "" {
+			if !reflect.DeepEqual(*h.m.edit, ed) || len(h.m.undo) != steps || h.msg() != "" {
 				t.Fatal("refusal changed editor or history")
 			}
 		}
@@ -437,7 +437,7 @@ func TestEnterSplitsAndBackspaceJoins(t *testing.T) {
 			ed, drawn := *h.m.edit, h.rows()
 			h.press("backspace")
 			restored(t, h, before)
-			if !reflect.DeepEqual(*h.m.edit, ed) || h.rows() != drawn || len(h.m.undo) != steps || h.m.msg != "" {
+			if !reflect.DeepEqual(*h.m.edit, ed) || h.rows() != drawn || len(h.m.undo) != steps || h.msg() != "" {
 				t.Fatal("Backspace changed editor, rows or undo")
 			}
 		})
@@ -481,7 +481,7 @@ func TestEnterSplitsAndBackspaceJoins(t *testing.T) {
 		before, steps, ed := snapshot(h), len(h.m.undo), *h.m.edit
 		h.press("backspace")
 		restored(t, h, before)
-		if !reflect.DeepEqual(*h.m.edit, ed) || len(h.m.undo) != steps || h.m.msg != "" {
+		if !reflect.DeepEqual(*h.m.edit, ed) || len(h.m.undo) != steps || h.msg() != "" {
 			t.Fatal("first leaf changed")
 		}
 	})
@@ -491,7 +491,7 @@ func TestEnterSplitsAndBackspaceJoins(t *testing.T) {
 		h.m.backend = &flaky{Backend: h.m.backend, fail: true}
 		h.press("A", "ctrl+a", "backspace", "esc")
 		restored(t, h, before)
-		if len(h.m.undo) != steps || !strings.Contains(h.m.msg, "disk full") {
+		if len(h.m.undo) != steps || !strings.Contains(h.msg(), "disk full") {
 			t.Fatal("failed join changed history or hid error")
 		}
 	})

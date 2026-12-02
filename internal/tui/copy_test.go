@@ -70,8 +70,8 @@ func TestCopiesGoOffThisMachineHourlyAndOnQuit(t *testing.T) {
 	if !h.copied(cloud, "Beta") {
 		t.Fatal("the hourly copy did not come")
 	}
-	if h.m.msg != "" {
-		t.Fatalf("an hourly copy spoke: %q", h.m.msg)
+	if h.msg() != "" {
+		t.Fatalf("an hourly copy spoke: %q", h.msg())
 	}
 
 	// An hour with nothing changed writes nothing.
@@ -87,8 +87,8 @@ func TestCopiesGoOffThisMachineHourlyAndOnQuit(t *testing.T) {
 
 	// :backup copies now, changed or not, and says where.
 	h.press(":", `"backup"`, "enter")
-	if !h.copied(cloud, "Beta") || h.m.msg != "backed up to "+tilde(cloud) {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !h.copied(cloud, "Beta") || h.msg() != "backed up to "+tilde(cloud) {
+		t.Fatalf("msg = %q", h.msg())
 	}
 
 	// Quitting copies what changed since.
@@ -105,8 +105,8 @@ func TestBackupNamesAFolderOrTurnsCopiesOff(t *testing.T) {
 	h.press("o", `"Alpha"`, "esc")
 
 	h.press(":", `"backup off"`, "enter")
-	if h.m.msg != "backup copies are off" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "backup copies are off" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	// Off stays off across a launch, the default folder notwithstanding.
 	h = resume(t, path, h.st, h.clock)
@@ -128,8 +128,8 @@ func TestBackupNamesAFolderOrTurnsCopiesOff(t *testing.T) {
 	// A named folder is kept for later launches.
 	other := filepath.Join(t.TempDir(), "elsewhere")
 	h.press(":", `"backup `+other+`"`, "enter")
-	if !h.copied(other, "Alpha") || h.m.msg != "backed up to "+tilde(other) {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !h.copied(other, "Alpha") || h.msg() != "backed up to "+tilde(other) {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h = resume(t, path, h.st, h.clock)
 	h.m.Backups(cloud)
@@ -142,8 +142,8 @@ func TestBackupNamesAFolderOrTurnsCopiesOff(t *testing.T) {
 	h = resume(t, path, h.st, h.clock)
 	h.m.Backups("")
 	h.press(":", `"backup"`, "enter")
-	if h.m.msg != "name a folder for the copies: backup ~/folder" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "name a folder for the copies: backup ~/folder" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }
 
@@ -153,22 +153,22 @@ func TestCopiesNeverShareTheSyncFolder(t *testing.T) {
 	h.press(":", `"sync `+shared+`"`, "enter")
 
 	h.press(":", `"backup `+filepath.Join(shared, "copies")+`"`, "enter")
-	if !failing(h.m.msg) || h.m.backupDir != "" {
-		t.Fatalf("msg = %q, folder = %q", h.m.msg, h.m.backupDir)
+	if !failing(h.msg()) || h.m.backupDir != "" {
+		t.Fatalf("msg = %q, folder = %q", h.msg(), h.m.backupDir)
 	}
 	// A default inside the sync folder is said, and nothing is copied.
 	h.m.Backups(filepath.Join(shared, "Docket Backups"))
 	h.settle()
-	if !failing(h.m.msg) || len(h.copies(filepath.Join(shared, "Docket Backups"))) != 0 {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !failing(h.msg()) || len(h.copies(filepath.Join(shared, "Docket Backups"))) != 0 {
+		t.Fatalf("msg = %q", h.msg())
 	}
 
 	// Nor does sync move into the copies' folder.
 	copies := t.TempDir()
 	h.press(":", `"sync off"`, "enter", ":", `"backup `+copies+`"`, "enter")
 	h.press(":", `"sync `+copies+`"`, "enter")
-	if !failing(h.m.msg) || h.m.syncDir != "" {
-		t.Fatalf("msg = %q, sync = %q", h.m.msg, h.m.syncDir)
+	if !failing(h.msg()) || h.m.syncDir != "" {
+		t.Fatalf("msg = %q, sync = %q", h.msg(), h.m.syncDir)
 	}
 }
 
@@ -179,8 +179,8 @@ func TestAFailedCopyIsSaidAndWorkGoesOn(t *testing.T) {
 	}
 	h := start(t)
 	h.press(":", `"backup `+blocked+`"`, "enter")
-	if !failing(h.m.msg) {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !failing(h.msg()) {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("o", `"Still works"`, "esc")
 	h.want("▌ · Still works")
@@ -200,7 +200,7 @@ func TestBackupFolderIsReadAsAPathNotAShellWord(t *testing.T) {
 	h.press(":", `"backup `+pasted+`"`, "enter")
 	h.settle()
 	if h.m.backupDir != want || !h.copied(want, "Alpha") {
-		t.Fatalf("folder = %q, msg = %q", h.m.backupDir, h.m.msg)
+		t.Fatalf("folder = %q, msg = %q", h.m.backupDir, h.msg())
 	}
 	if _, err := os.Stat(filepath.Join(root, `Mobile\ Documents`)); err == nil {
 		t.Fatal("a folder was made with the escapes in its name")
@@ -209,15 +209,15 @@ func TestBackupFolderIsReadAsAPathNotAShellWord(t *testing.T) {
 	// A relative folder names a different place from Docket.app and from a
 	// terminal, so it is refused, and the folder named before stays.
 	h.press(":", `"backup copies"`, "enter")
-	if !failing(h.m.msg) || h.m.backupDir != want {
-		t.Fatalf("msg = %q, folder = %q", h.m.msg, h.m.backupDir)
+	if !failing(h.msg()) || h.m.backupDir != want {
+		t.Fatalf("msg = %q, folder = %q", h.msg(), h.m.backupDir)
 	}
 
 	// A folder whose parent is not there is a typo, not a tree to make.
 	missing := filepath.Join(root, "Mobile Documentz", "Docket Backups")
 	h.press(":", `"backup `+missing+`"`, "enter")
-	if !failing(h.m.msg) || h.m.backupDir != want {
-		t.Fatalf("msg = %q, folder = %q", h.m.msg, h.m.backupDir)
+	if !failing(h.msg()) || h.m.backupDir != want {
+		t.Fatalf("msg = %q, folder = %q", h.msg(), h.m.backupDir)
 	}
 	if _, err := os.Stat(filepath.Dir(missing)); err == nil {
 		t.Fatal("a missing parent was made")
@@ -225,8 +225,8 @@ func TestBackupFolderIsReadAsAPathNotAShellWord(t *testing.T) {
 
 	// :sync reads its folder the same way.
 	h.press(":", `"sync shared"`, "enter")
-	if !failing(h.m.msg) || h.m.syncDir != "" {
-		t.Fatalf("msg = %q, sync = %q", h.m.msg, h.m.syncDir)
+	if !failing(h.msg()) || h.m.syncDir != "" {
+		t.Fatalf("msg = %q, sync = %q", h.msg(), h.m.syncDir)
 	}
 }
 

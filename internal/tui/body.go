@@ -540,7 +540,7 @@ func (m *Model) bodyStep(e *editor, k string, n int) (int, bool) {
 		e.caret = firstChar(e.buf, e.caret)
 		return textChanged, true
 	case "*":
-		m.msg = "a body filters nothing: Esc, then / filters the rows"
+		m.msg = keysIn("a body filters nothing: `Esc`, then `/` filters the rows")
 		return textMoved, true
 	}
 	return 0, false

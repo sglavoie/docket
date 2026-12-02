@@ -139,7 +139,7 @@ func TestCaptureFilesInTheInboxOrANamedProject(t *testing.T) {
 	}
 	h.press("enter", `"Fix the build ! %alp"`, "enter")
 	if h.status() != "Inbox ›    added to Alpha" {
-		t.Fatalf("status = %q, msg = %q", h.status(), h.m.msg)
+		t.Fatalf("status = %q, msg = %q", h.status(), h.msg())
 	}
 	h.press(`"see %nowhere"`, "esc")
 	h.want(
@@ -175,8 +175,8 @@ func TestMoveARowToAProject(t *testing.T) {
 	h.wantList([]string{"Beta"}, "Beta")
 	h.wantStatus("Move to › be")
 	h.press("enter")
-	if h.m.msg != "moved to Beta" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "moved to Beta" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	if !strings.Contains(h.rows(), "Everything is filed") {
 		t.Fatalf("an emptied Inbox is no moment:\n%s", h.rows())
@@ -188,8 +188,8 @@ func TestMoveARowToAProject(t *testing.T) {
 
 	// A picker with no match acts on nothing, and Esc leaves it.
 	h.press("m", `"zzz"`, "enter")
-	if h.m.msg != "nothing matches zzz" || h.m.ask == nil {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "nothing matches zzz" || h.m.ask == nil {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("esc")
 	h.want("▌ ○ Stray thought")
@@ -237,8 +237,8 @@ func TestTheInboxRowIsNeverASibling(t *testing.T) {
 		"    ◔ Two",
 	)
 	h.press(">", ">")
-	if h.m.msg != "no row above to indent under" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "no row above to indent under" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("O", `"First"`, "esc", "J")
 	h.want(
@@ -350,19 +350,19 @@ func TestMoveReachesAHeading(t *testing.T) {
 	t.Run("cycles fail without moving any selected row", func(t *testing.T) {
 		h := fixture(t)
 		h.press("f", `"alpha"`, "enter", "g", "g", "m", `"storage"`, "enter")
-		if h.m.msg != "a row cannot move under itself" {
-			t.Fatalf("self move = %q", h.m.msg)
+		if h.msg() != "a row cannot move under itself" {
+			t.Fatalf("self move = %q", h.msg())
 		}
 		h.press("f", `"projects"`, "enter", "g", "g", "m", `"storage"`, "enter")
-		if h.m.msg != "a row cannot move under itself" {
-			t.Fatalf("descendant move = %q", h.m.msg)
+		if h.msg() != "a row cannot move under itself" {
+			t.Fatalf("descendant move = %q", h.msg())
 		}
 		// First move would succeed; the second would create a cycle.
 		h = start(t).wide()
 		h.pasteText("Alpha\n\tFirst\n\tStorage:\n\t\tNested:")
 		h.press("f", `"alpha"`, "enter", "g", "g", "v", "v", "m", `"nested"`, "enter")
-		if h.m.msg != "a row cannot move under itself" {
-			t.Fatalf("selected move = %q", h.m.msg)
+		if h.msg() != "a row cannot move under itself" {
+			t.Fatalf("selected move = %q", h.msg())
 		}
 		children(h, h.m.at.root, "First", "Storage:")
 		children(h, h.m.headings[1].id)
@@ -471,31 +471,31 @@ func TestTheSidebarDeletesAProjectAndUndoesIt(t *testing.T) {
 		t.Fatalf("a waiting d is not shown: %q", got)
 	}
 	h.press("d")
-	if h.m.msg != fmt.Sprintf("deleted %d rows", len(readPaste(tutorText))) || !h.m.sideFocus {
-		t.Fatalf("msg = %q, focus = %v", h.m.msg, h.m.sideFocus)
+	if h.msg() != fmt.Sprintf("deleted %d rows", len(readPaste(tutorText))) || !h.m.sideFocus {
+		t.Fatalf("msg = %q, focus = %v", h.msg(), h.m.sideFocus)
 	}
 	h.wantSide("Inbox", "Today", "Projects", "Alpha ∅", "▌ Beta ∅")
 	h.press("u")
-	if h.m.msg != fmt.Sprintf("undo: %d rows back", len(readPaste(tutorText))) {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != fmt.Sprintf("undo: %d rows back", len(readPaste(tutorText))) {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.wantSide("Inbox", "Today", "Projects", "Alpha ∅", "Beta ∅", "▌ Welcome")
 	h.press("ctrl+r")
-	if h.m.msg != fmt.Sprintf("redo: %d rows gone", len(readPaste(tutorText))) {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != fmt.Sprintf("redo: %d rows gone", len(readPaste(tutorText))) {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.wantSide("Inbox", "Today", "Projects", "Alpha ∅", "▌ Beta ∅")
 
 	// Anything else in the sidebar is not a row, and says what works.
 	h.press("k", "k", "d", "d")
-	if h.m.msg != "only a project is deleted here: Enter, then dd takes rows" {
-		t.Fatalf("msg = %q", h.m.msg)
+	if h.msg() != "only a project is deleted here: Enter, then dd takes rows" {
+		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("d", "j", "d")
 	h.wantSide("Inbox", "Today", "Projects", "▌ Alpha ∅", "Beta ∅")
 	h.press("enter", "/", `"x"`, "enter", ":", `"save x"`, "enter", "esc", "tab", "g", "g", "j", "j", "d", "d")
-	if h.m.msg != "a saved filter is not deleted here: :forget x drops it" {
-		t.Fatalf("msg = %q\n%s", h.m.msg, h.side())
+	if h.msg() != "a saved filter is not deleted here: :forget x drops it" {
+		t.Fatalf("msg = %q\n%s", h.msg(), h.side())
 	}
 }
 
@@ -665,8 +665,8 @@ func TestTheSidebarRenamesAProject(t *testing.T) {
 
 	// Anything else in the sidebar has no name to type.
 	h.press("k", "A")
-	if h.m.edit != nil || h.m.msg != "only a project is renamed here: Enter, then A or I types in rows" {
-		t.Fatalf("edit = %v, msg = %q", h.m.edit, h.m.msg)
+	if h.m.edit != nil || h.msg() != "only a project is renamed here: Enter, then A or I types in rows" {
+		t.Fatalf("edit = %v, msg = %q", h.m.edit, h.msg())
 	}
 }
 

@@ -64,13 +64,13 @@ func TestCommandEnterTakesTheOneLeft(t *testing.T) {
 	}
 	h = start(t)
 	h.command("s")
-	if !strings.HasPrefix(h.m.msg, "no command s: ") {
-		t.Fatalf(":s msg = %q", h.m.msg)
+	if !strings.HasPrefix(h.msg(), "no command s: ") {
+		t.Fatalf(":s msg = %q", h.msg())
 	}
 	h = start(t)
 	h.command("hel x")
-	if h.m.help || !strings.HasPrefix(h.m.msg, "no command hel: ") {
-		t.Fatalf(":hel x help=%v msg = %q", h.m.help, h.m.msg)
+	if h.m.help || !strings.HasPrefix(h.msg(), "no command hel: ") {
+		t.Fatalf(":hel x help=%v msg = %q", h.m.help, h.msg())
 	}
 }
 

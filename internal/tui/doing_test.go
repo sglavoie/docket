@@ -257,13 +257,13 @@ func TestClosingAProjectSaysWhatItFinished(t *testing.T) {
 	h.clock = h.clock.Add(60 * 24 * time.Hour)
 	h.tick()
 	h.press("g", "g", "$", `"done"`, "enter")
-	if got := h.m.msg; !strings.HasPrefix(got, "Project done · 2 tasks over 3 months · busiest in November 2026") {
+	if got := h.msg(); !strings.HasPrefix(got, "Project done · 2 tasks over 3 months · busiest in November 2026") {
 		t.Fatalf("msg = %q", got)
 	}
 	h.press("u")
 	h = project(t).wide()
 	h.press("g", "g", "$", `"done"`, "enter")
-	if got := h.m.msg; !strings.HasPrefix(got, "Project done") || strings.Contains(got, "over") {
+	if got := h.msg(); !strings.HasPrefix(got, "Project done") || strings.Contains(got, "over") {
 		t.Fatalf("a project closed the day it began: %q", got)
 	}
 }

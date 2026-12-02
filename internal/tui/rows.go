@@ -32,7 +32,7 @@ func (m *Model) bumpDays(rows []string, later bool, count int) {
 		ops = append(ops, m.stampOps(id, c)...)
 	}
 	if len(ops) == 0 {
-		m.msg = "no day to move: @ sets a deadline, @@ a start"
+		m.msg = keysIn("no day to move: `@` sets a deadline, `@@` a start")
 		return
 	}
 	cur := m.current()
@@ -122,9 +122,9 @@ func (m *Model) pinWall(rows []string, next string) string {
 	for _, id := range rows {
 		if m.pinned(id) != m.pinned(next) {
 			if m.pinned(id) {
-				return "pinned rows stay above the rest: ^ unpins it"
+				return keysIn("pinned rows stay above the rest: `^` unpins it")
 			}
-			return "pinned rows stay above the rest: ^ pins it"
+			return keysIn("pinned rows stay above the rest: `^` pins it")
 		}
 	}
 	return ""
@@ -278,7 +278,7 @@ func (m *Model) reorder(id string, down bool) {
 	if down {
 		next := m.tree.NextSibling(id)
 		if next == "" {
-			m.msg = "already the last of its siblings: >> or m moves it elsewhere"
+			m.msg = keysIn("already the last of its siblings: `>>` or `m` moves it elsewhere")
 			return
 		}
 		if wall := m.pinWall([]string{id}, next); wall != "" {
@@ -289,7 +289,7 @@ func (m *Model) reorder(id string, down bool) {
 	} else {
 		prev := m.prevSibling(id)
 		if prev == "" {
-			m.msg = "already the first of its siblings: << or m moves it elsewhere"
+			m.msg = keysIn("already the first of its siblings: `<<` or `m` moves it elsewhere")
 			return
 		}
 		if wall := m.pinWall([]string{id}, prev); wall != "" {
@@ -354,7 +354,7 @@ func (m *Model) moveHere(ids []string) {
 
 func (m *Model) newRowAt(above bool, cur string) {
 	if m.at.list != "" && m.at.query == "" {
-		m.msg = "add rows inside a project, or press a for the Inbox"
+		m.msg = keysIn("add rows inside a project, or press `a` for the Inbox")
 		return
 	}
 	if m.flat() {

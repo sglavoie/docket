@@ -530,7 +530,7 @@ func TestDeleteAndCopyTakeMotions(t *testing.T) {
 				t.Fatal("yj clipboard delivery")
 			}
 		}
-		if h.m.msg != "copied 2 rows" || h.rows() != before || len(h.m.undo) != undo || h.m.register != "Task 00\nTask 01\n" {
+		if h.msg() != "copied 2 rows" || h.rows() != before || len(h.m.undo) != undo || h.m.register != "Task 00\nTask 01\n" {
 			t.Fatal("yj changed rows/cursor/history or failed to copy")
 		}
 		for _, cancel := range []string{"esc", "x", "tab", "d", "h", "V"} {
@@ -557,7 +557,7 @@ func TestDeleteAndCopyTakeMotions(t *testing.T) {
 					t.Fatal("refused operator copied")
 				}
 			}
-			if !strings.Contains(h.m.msg, "a motion cannot act on a selection") || h.rows() != before || len(h.m.undo) != undo || h.m.sweep != "" {
+			if !strings.Contains(h.msg(), "a motion cannot act on a selection") || h.rows() != before || len(h.m.undo) != undo || h.m.sweep != "" {
 				t.Fatal("operator motion was not refused or sweep stayed live")
 			}
 		}
@@ -598,16 +598,16 @@ func TestDeleteAndCopyTakeMotions(t *testing.T) {
 		}
 		h := countOutline(t, 7)
 		h.press("3", "y", "y")
-		if h.m.msg != "copied 3 rows" {
-			t.Fatal(h.m.msg)
+		if h.msg() != "copied 3 rows" {
+			t.Fatal(h.msg())
 		}
 		h.press("2", "y")
 		if h.m.pending() != "2y" {
 			t.Fatal(h.m.pending())
 		}
 		h.press("2", "j")
-		if h.m.msg != "copied 5 rows" || h.m.cursor != 0 {
-			t.Fatal(h.m.msg)
+		if h.msg() != "copied 5 rows" || h.m.cursor != 0 {
+			t.Fatal(h.msg())
 		}
 		h.press(`"999999999999999999999d999999999999999999999j"`)
 		if len(h.m.vis) != 0 {
@@ -701,7 +701,7 @@ func TestPPutsTheRegister(t *testing.T) {
 			h := start(t)
 			gen, steps := h.m.tree.Gen(), len(h.m.undo)
 			h.press(put)
-			if h.m.msg != "nothing to put: yy copies rows, dd deletes them into the register" || h.m.ask != nil || h.m.tree.Gen() != gen || len(h.m.undo) != steps {
+			if h.msg() != "nothing to put: yy copies rows, dd deletes them into the register" || h.m.ask != nil || h.m.tree.Gen() != gen || len(h.m.undo) != steps {
 				t.Fatal("empty register changed rows or opened a picker")
 			}
 		})
@@ -751,8 +751,8 @@ func TestPPutsTheRegister(t *testing.T) {
 		before, register, steps := h.rows(), h.m.register, len(h.m.undo)
 		h.m.backend = &failCountedMove{Backend: h.m.backend}
 		h.press("P")
-		if h.rows() != before || h.m.register != register || len(h.m.undo) != steps || h.m.msg != "not saved, nothing changed: disk full" {
-			t.Fatalf("failed put changed state or overwrote the error: %q", h.m.msg)
+		if h.rows() != before || h.m.register != register || len(h.m.undo) != steps || h.msg() != "not saved, nothing changed: disk full" {
+			t.Fatalf("failed put changed state or overwrote the error: %q", h.msg())
 		}
 	})
 	t.Run("f opens Go to, Ctrl+O returns, and the sidebar jumps too", func(t *testing.T) {
@@ -1300,8 +1300,8 @@ func TestOperatorsTakeRowObjects(t *testing.T) {
 		t.Fatalf("status = %q", h.status())
 	}
 	h.press("esc", "/", `"gamma"`, "enter", "d", "i", "s")
-	if !strings.Contains(h.m.msg, "open the row first") || len(h.m.tree.Children(h.m.at.root)) != 4 {
-		t.Fatalf("msg = %q", h.m.msg)
+	if !strings.Contains(h.msg(), "open the row first") || len(h.m.tree.Children(h.m.at.root)) != 4 {
+		t.Fatalf("msg = %q", h.msg())
 	}
 }
 
