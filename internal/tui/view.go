@@ -83,6 +83,21 @@ type word struct {
 	style, text string
 }
 
+// rowDraw is one row while its words are gathered.
+type rowDraw struct {
+	*Model
+	r        *outline.Row
+	l        sigil.Line
+	day      string // today
+	isToday  bool   // the pane is Today
+	onCursor bool
+	flatView bool
+	quiet    bool // dimmed whole, raising no alarm
+	starred  bool // picked for Today
+	marking  bool // drawn with what the filter found in it
+	words    []word
+}
+
 // rowWords is a row's text followed by its fields, each spelled with the
 // sigil that writes it, then what the view adds: the children a task hides,
 // and in a flat view its project. What a list says of a row in columns at
@@ -90,227 +105,282 @@ type word struct {
 // whole and raises no alarm.
 func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 	l := sigil.FromFields(r.Fields)
-	inToday := m.at.list == kindToday
-	quiet := l.Closed() || l.State == sigil.Parked || l.Later(m.today())
-	day := m.today().Format("2006-01-02")
-	picked := isPicked(r.Fields, l, day)
-	start := l.StartOn(m.today())
-	if m.at.list == kindToday && !picked && (start != day || l.State == "") {
+	d := &rowDraw{
+		Model: m, r: r, l: l, onCursor: onCursor, flatView: flat,
+		day:     m.today().Format("2006-01-02"),
+		isToday: m.at.list == kindToday,
+		quiet:   l.Closed() || l.State == sigil.Parked || l.Later(m.today()),
+		marking: m.at.matched[r.ID] && len(m.at.marks) > 0,
+	}
+	d.starred = isPicked(r.Fields, l, d.day)
+	if d.isToday && !d.starred && (l.StartOn(m.today()) != d.day || l.State == "") {
 		// Today holds its rows until it is opened again, so one unpicked
 		// there recedes where it sits.
-		quiet = true
+		d.quiet = true
 	}
-	paint := func(style string) string {
-		if quiet {
-			return m.colors().dim
-		}
-		return style
+	d.addText()
+	d.addProgress()
+	d.addMarks()
+	d.addDates()
+	d.addTags()
+	d.addTimes()
+	d.addLinks()
+	d.addHidden()
+	if flat {
+		d.addPlace()
 	}
+	d.dim()
+	return d.words
+}
 
-	var out []word
-	// A project is named in its colour, except in the lists read by age.
-	// Its dot stays dim and wraps with the name.
-	showProject := func() {
-		if where, project := m.whereFlat(r); where != "" {
-			aged := m.at.list == kindWaiting || m.at.list == kindStale
-			if color := m.projectColor(project); color != "" && !quiet && !aged {
-				where = color + where
-			}
-			out = append(out, word{m.colors().dim, "· " + where})
+func (d *rowDraw) add(style, text string) { d.words = append(d.words, word{style, text}) }
+
+// tone is a style, unless the row is dimmed whole.
+func (d *rowDraw) tone(style string) string {
+	if d.quiet {
+		return d.colors().dim
+	}
+	return style
+}
+
+// addProject names the row's project in its colour, except in the lists read
+// by age. Its dot stays dim and wraps with the name.
+func (d *rowDraw) addProject() {
+	if where, project := d.whereFlat(d.r); where != "" {
+		aged := d.at.list == kindWaiting || d.at.list == kindStale
+		if color := d.projectColor(project); color != "" && !d.quiet && !aged {
+			where = color + where
 		}
+		d.add(d.colors().dim, "· "+where)
 	}
-	// A heading and a project carry the outline's shape: a heading is drawn
-	// bold in the accent colour, a project bold. A heading with every task
-	// under it done has nothing left to say, so it keeps its weight and
-	// gives up its colour.
-	body := ""
-	under := m.totals[r.ID].under
-	switch {
-	case strings.HasSuffix(l.Text, ":") && under.total > 0 && under.done == under.total:
-		body = m.colors().dim + sgrBold
-	case strings.HasSuffix(l.Text, ":"):
-		body = m.colors().accent + sgrBold
-	case r.Parent == "" || onCursor:
-		body = sgrBold
-	}
+}
+
+// heading reports a row ending in a colon.
+func (d *rowDraw) heading() bool { return strings.HasSuffix(d.l.Text, ":") }
+
+// textStyle is how the row's text is drawn. A heading and a project carry
+// the outline's shape: a heading is drawn bold in the accent colour, a
+// project bold. A heading with every task under it done has nothing left to
+// say, so it keeps its weight and gives up its colour.
+func (d *rowDraw) textStyle() string {
+	under := d.totals[d.r.ID].under
 	// A project is drawn in its own colour, so it is known wherever it is.
-	if color := m.projectColor(r); color != "" && !strings.HasSuffix(l.Text, ":") {
-		body = color + sgrBold
+	if color := d.projectColor(d.r); color != "" && !d.heading() {
+		return color + sgrBold
 	}
-	// A match is drawn with what the filter found in it.
+	switch {
+	case d.heading() && under.total > 0 && under.done == under.total:
+		return d.colors().dim + sgrBold
+	case d.heading():
+		return d.colors().accent + sgrBold
+	case d.r.Parent == "" || d.onCursor:
+		return sgrBold
+	}
+	return ""
+}
+
+// addText is the context, the text and the mark of a body. A match is drawn
+// with what the filter found in it.
+func (d *rowDraw) addText() {
 	var marked map[int]bool
-	marking := m.at.matched[r.ID] && len(m.at.marks) > 0
-	if marking {
-		marked = markWords(l.Text, m.at.marks)
+	if d.marking {
+		marked = markWords(d.l.Text, d.at.marks)
 	}
-	mark := m.colors().accent + sgrUnderline
+	mark, body := d.colors().accent+sgrUnderline, d.textStyle()
 	// A context leads the text, so where the work is done is read first. It
 	// is told apart by colour as a tag is.
-	if l.Context != "" {
-		style := paint(m.tagColor(l.Context))
-		if marking && markContext(l.Context, m.at.marks) {
+	if d.l.Context != "" {
+		style := d.tone(d.tagColor(d.l.Context))
+		if d.marking && markContext(d.l.Context, d.at.marks) {
 			style = mark
 		}
-		out = append(out, word{style, "[" + l.Context + "]"})
+		d.add(style, "["+d.l.Context+"]")
 	}
-	for i, w := range strings.Fields(l.Text) {
+	for i, w := range strings.Fields(d.l.Text) {
 		if marked[i] {
-			out = append(out, word{mark + body, w})
+			d.add(mark+body, w)
 			continue
 		}
-		out = append(out, word{paint(body), w})
+		d.add(d.tone(body), w)
 	}
-	if text := r.Fields[fieldBody]; text != "" {
+	if text := d.r.Fields[fieldBody]; text != "" {
 		// A row with a body says so; a match found only there is drawn on it.
-		style := m.colors().dim
-		if marking && len(marked) == 0 && markBody(text, m.at.marks) {
+		style := d.colors().dim
+		if d.marking && len(marked) == 0 && markBody(text, d.at.marks) {
 			style = mark
 		}
-		out = append(out, word{style, bodyMark})
+		d.add(style, bodyMark)
 	}
-	if strings.HasSuffix(l.Text, ":") && under.total > 0 {
-		out = append(out, word{"", m.progressBar(r.ID, under.done, under.total)})
-		out = append(out, word{m.colors().dim, fmt.Sprintf("%d/%d", under.done, under.total)})
+}
+
+// addProgress says how much of a heading is done.
+func (d *rowDraw) addProgress() {
+	if under := d.totals[d.r.ID].under; d.heading() && under.total > 0 {
+		d.add("", d.progressBar(d.r.ID, under.done, under.total))
+		d.add(d.colors().dim, fmt.Sprintf("%d/%d", under.done, under.total))
 	}
-	if l.Flag {
+}
+
+// addMarks is the flag, the pin and the pick.
+func (d *rowDraw) addMarks() {
+	if d.l.Flag {
 		// The alert colour is kept for alarms, overdue and not written, so a
 		// list of flags never reads as one. Bold keeps it seen.
-		out = append(out, word{paint(m.colors().warn + sgrBold), "!"})
+		d.add(d.tone(d.colors().warn+sgrBold), "!")
 	}
-	if l.Pin {
+	if d.l.Pin {
 		// ^ toggles the pin, so the row says which way the key will go.
-		out = append(out, word{paint(m.colors().accent), "^"})
+		d.add(d.tone(d.colors().accent), "^")
 	}
-	if picked && m.at.list != kindToday {
+	if d.starred && !d.isToday {
 		// t toggles the pick, so the row says which way the key will go.
 		// Today itself holds nothing else, and says it of no row.
-		out = append(out, word{paint(m.colors().accent), todayMark})
+		d.add(d.tone(d.colors().accent), todayMark)
 	}
-	if l.Due != "" {
-		label, days := sigil.DueLabel(l.Due, m.today())
-		style := m.colors().dim
+}
+
+// addDates is the deadline, the start and the repeat.
+func (d *rowDraw) addDates() {
+	if d.l.Due != "" {
+		label, days := sigil.DueLabel(d.l.Due, d.today())
+		style := d.colors().dim
 		// The colours the sidebar marks a project with, so the row behind
 		// its mark is found: overdue is bold too, not told by colour alone.
 		switch {
 		case days < 0:
-			style = m.colors().alert + sgrBold
+			style = d.colors().alert + sgrBold
 		case days <= dueSoonDays:
-			style = m.colors().warn
+			style = d.colors().warn
 		}
 		// A label such as "@Nov 20" stays in one piece.
-		out = append(out, word{paint(style), label})
+		d.add(d.tone(style), label)
 	}
-	if inToday {
-		showProject()
+	if d.isToday {
+		d.addProject()
 	}
 	// Today already names its day. Waiting spells out a follow-up's next day.
-	if m.at.list == kindWaiting && l.FollowsUp() && start != "" {
-		style := m.colors().text
-		if start == day {
-			style = m.colors().warn
+	start := d.l.StartOn(d.today())
+	if d.at.list == kindWaiting && d.l.FollowsUp() && start != "" {
+		style := d.colors().text
+		if start == d.day {
+			style = d.colors().warn
 		}
-		out = append(out, word{style, "· Follow up " + byDay(start, m.today())})
-	} else if start != "" && (start != day || !inToday) {
-		label, _ := sigil.DueLabel(start, m.today())
-		out = append(out, word{m.colors().dim, "@" + label})
+		d.add(style, "· Follow up "+byDay(start, d.today()))
+	} else if start != "" && (start != d.day || !d.isToday) {
+		label, _ := sigil.DueLabel(start, d.today())
+		d.add(d.colors().dim, "@"+label)
 	}
-	if l.Every != "" {
-		out = append(out, word{m.colors().dim, "*" + l.Every})
+	if d.l.Every != "" {
+		d.add(d.colors().dim, "*"+d.l.Every)
 	}
-	for _, tag := range l.Tags {
-		if marking && markTag(tag, m.at.marks) {
-			out = append(out, word{mark, "#" + tag})
+}
+
+func (d *rowDraw) addTags() {
+	for _, tag := range d.l.Tags {
+		if d.marking && markTag(tag, d.at.marks) {
+			d.add(d.colors().accent+sgrUnderline, "#"+tag)
 			continue
 		}
-		if !inToday || onCursor {
-			out = append(out, word{paint(m.tagColor(tag)), "#" + tag})
+		if !d.isToday || d.onCursor {
+			d.add(d.tone(d.tagColor(tag)), "#"+tag)
 		}
 	}
-	if l.State == sigil.Doing {
+}
+
+// addTimes says how long a row has been in hand, and when a filter that asks
+// found it changed.
+func (d *rowDraw) addTimes() {
+	if d.l.State == sigil.Doing {
 		// The row in hand says how long it has been in hand, as wall-clock
 		// time from when it went doing: a duration today, a day before.
-		if age, ok := m.doingAge(r.ID, l); ok {
-			age.style = paint(age.style)
-			out = append(out, age)
+		if age, ok := d.doingAge(d.r.ID, d.l); ok {
+			d.add(d.tone(age.style), age.text)
 		}
 	}
-	if m.at.since != 0 && m.at.matched[r.ID] && !m.at.byDay {
+	if d.at.since != 0 && d.at.matched[d.r.ID] && !d.at.byDay {
 		// A filter that asks when rows changed says when each one did.
-		day := time.UnixMilli(m.sinceAt(r.ID)).In(m.today().Location()).Format("2006-01-02")
+		on := time.UnixMilli(d.sinceAt(d.r.ID)).In(d.today().Location()).Format("2006-01-02")
 		mark := "~"
-		if m.at.since == 'e' {
+		if d.at.since == 'e' {
 			mark = "~~"
 		}
-		out = append(out, word{m.colors().dim, mark + dayWords(day, m.today())})
+		d.add(d.colors().dim, mark+dayWords(on, d.today()))
 	}
-	if to := r.Fields[fieldLink]; to != "" {
+}
+
+// addLinks names the row this one points at, and those pointing here.
+func (d *rowDraw) addLinks() {
+	if to := d.r.Fields[fieldLink]; to != "" {
 		// A link names the row it points at as that row reads now.
 		name := "gone"
-		if m.live(to) {
-			name = ansi.Truncate(m.tree.Row(to).Text(), 28, "…")
+		if d.live(to) {
+			name = ansi.Truncate(d.tree.Row(to).Text(), 28, "…")
 		}
-		out = append(out, word{m.colors().dim, "→ " + name})
+		d.add(d.colors().dim, "→ "+name)
 	}
 	// A row others link to says so, so the way back is seen from it: the
 	// one row by name, or how many.
-	switch from := m.pointers[r.ID]; len(from) {
+	switch from := d.pointers[d.r.ID]; len(from) {
 	case 0:
 	case 1:
-		out = append(out, word{m.colors().dim, "← " + ansi.Truncate(m.tree.Row(from[0]).Text(), 28, "…")})
+		d.add(d.colors().dim, "← "+ansi.Truncate(d.tree.Row(from[0]).Text(), 28, "…"))
 	default:
-		out = append(out, word{m.colors().dim, "← " + strconv.Itoa(len(from))})
+		d.add(d.colors().dim, "← "+strconv.Itoa(len(from)))
 	}
+}
 
-	// A row that hides the rows under it counts them after its text: when
-	// folded, and always in a flat view, where nothing folds. A note that
-	// already says what it holds does not: a heading its progress, a project
-	// under review its tasks.
-	kids := len(m.tree.Children(r.ID))
-	if m.at.query != "" && m.isFolded(r.ID) {
-		kids = m.hides[r.ID] // a filter's fold hides only what the filter found
+// addHidden counts the rows a row hides after its text: when folded, and
+// always in a flat view, where nothing folds. A note that already says what
+// it holds does not: a heading its progress, a project under review its
+// tasks.
+func (d *rowDraw) addHidden() {
+	kids := len(d.tree.Children(d.r.ID))
+	if d.at.query != "" && d.isFolded(d.r.ID) {
+		kids = d.hides[d.r.ID] // a filter's fold hides only what the filter found
 	}
-	said := m.at.list == kindReview || strings.HasSuffix(l.Text, ":") && under.total > 0
-	if kids > 0 && (flat || m.isFolded(r.ID)) && (l.State != "" || !said) {
-		out = append(out, word{m.colors().dim, "+" + strconv.Itoa(kids)})
+	said := d.at.list == kindReview || d.heading() && d.totals[d.r.ID].under.total > 0
+	if kids > 0 && (d.flatView || d.isFolded(d.r.ID)) && (d.l.State != "" || !said) {
+		d.add(d.colors().dim, "+"+strconv.Itoa(kids))
 	}
-	if flat {
-		// Each thing said about a row keeps its dot, so a wrapped row never
-		// leaves one hanging at the end of a line.
-		also := func(text string) { out = append(out, word{m.colors().dim, "· " + text}) }
-		switch m.at.list {
-		case kindToday:
-			// A pick an earlier day left undone says when it was made,
-			// unless the rule above the carried picks already says it.
-			if pick := r.Fields[sigil.FieldToday]; picked && pick != day && (pick != m.carriedRule || !m.at.carried[r.ID]) {
-				also("picked " + dayWords(pick, m.today()))
-			}
-		}
-		if m.colW == nil {
-			// Too narrow for columns, what they say follows the text.
-			for _, c := range m.listCells(r, quiet) {
-				if c.text != "" {
-					out = append(out, word{c.style, "· " + c.text})
-				}
-			}
-		}
-		if !inToday {
-			showProject()
-		}
+}
+
+// addPlace is what a flat view says of a row: when an old pick was made, the
+// columns the pane has no room for, and its project. Each thing keeps its
+// dot, so a wrapped row never leaves one hanging at the end of a line.
+func (d *rowDraw) addPlace() {
+	// A pick an earlier day left undone says when it was made, unless the
+	// rule above the carried picks already says it.
+	if pick := d.r.Fields[sigil.FieldToday]; d.isToday && d.starred && pick != d.day && (pick != d.carriedRule || !d.at.carried[d.r.ID]) {
+		d.add(d.colors().dim, "· picked "+dayWords(pick, d.today()))
 	}
-	if m.at.query != "" && !m.at.matched[r.ID] {
-		// An ancestor kept only to place a match.
-		for i := range out {
-			out[i].style = m.colors().dim
-		}
-	}
-	if fade := m.closedFade(r); fade != "" && !onCursor && !m.picked[r.ID] {
-		for i := range out {
-			if rest, ok := strings.CutPrefix(out[i].style, m.colors().dim); ok {
-				out[i].style = fade + rest
+	if d.colW == nil {
+		// Too narrow for columns, what they say follows the text.
+		for _, c := range d.listCells(d.r, d.quiet) {
+			if c.text != "" {
+				d.add(c.style, "· "+c.text)
 			}
 		}
 	}
-	return out
+	if !d.isToday {
+		d.addProject()
+	}
+}
+
+// dim recedes an ancestor kept only to place a match, and a closed row that
+// is fading.
+func (d *rowDraw) dim() {
+	if d.at.query != "" && !d.at.matched[d.r.ID] {
+		for i := range d.words {
+			d.words[i].style = d.colors().dim
+		}
+	}
+	if fade := d.closedFade(d.r); fade != "" && !d.onCursor && !d.picked[d.r.ID] {
+		for i := range d.words {
+			if rest, ok := strings.CutPrefix(d.words[i].style, d.colors().dim); ok {
+				d.words[i].style = fade + rest
+			}
+		}
+	}
 }
 
 // barCells is how many cells a heading's progress bar takes.
@@ -900,204 +970,29 @@ func days(ms int64) string {
 // statusLine is the bottom row, the prompt's caret column, and any capture
 // preview that needs the row above it.
 func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int, string) {
-	if a := m.ask; a != nil {
-		label := askLabels[a.kind]
-		lw := ansi.StringWidth(label)
-		text, col := a.ed.window(max(w-lw, 1), m.styler(a.kind))
-		line := m.colors().accent + label + sgrReset + text
-		room := w - lw - ansi.StringWidth(text) - 3
-		hint := ""
-		if !listed && (a.kind == askCapture || a.kind == askFilter || a.kind == askStamp) {
-			hint = m.sigilHint(&a.ed, a.kind)
-		}
-		if a.kind == askCapture && len(a.ed.buf) > 0 && m.msg == "" {
-			to, _, unmatched := m.route(string(a.ed.buf))
-			note := to.label
-			if unmatched != "" {
-				note += m.colors().warn + " · " + unmatched + " didn’t match" + m.colors().dim
-			}
-			picked := ""
-			if m.at.list == kindToday {
-				picked = " · picked for Today"
-			}
-			if preview := "files in " + note + picked; ansi.StringWidth(preview) <= room {
-				if hint != "" {
-					preview += " · " + hint
-				}
-				return line + "   " + m.colors().dim + ansi.Truncate(preview, room, "…") + sgrReset, lw + col, ""
-			}
-			if hint != "" && room > 3 {
-				line += "   " + m.colors().dim + ansi.Truncate(hint, room, "…") + sgrReset
-			}
-			above := "→ " + note
-			if paneW, _ := m.paneSize(); ansi.StringWidth(above+picked) <= paneW-2 {
-				above += picked
-			}
-			return line, lw + col, above
-		}
-		switch {
-		case room <= 3:
-		case m.msg != "":
-			// A line that stays open says what its Enter did, or why it did
-			// nothing, where the hint was: nowhere else is left to say it.
-			said := ansi.Truncate(m.msg, room, "…")
-			if failing(m.msg) {
-				said = m.colors().alert + said
-			}
-			line += "   " + said + sgrReset
-		case a.kind == askCapture && len(a.ed.buf) == 0:
-			// The one word this line reads that no other does.
-			line += "   " + m.colors().dim + ansi.Truncate("%name files it in a project or heading", room, "…") + sgrReset
-		case a.kind == askFilter:
-			shape := "in context"
-			if m.at.flat {
-				shape = "flat"
-			}
-			// The line read back in words, so its marks need not be remembered.
-			found := matchCount(len(m.at.matched))
-			note := found + " · " + shape + " · Ctrl+T switches"
-			switch {
-			case listed:
-				note = found + " · " + shape + " · Tab completes"
-			case strings.TrimSpace(string(a.ed.buf)) == "":
-				// A blank line hides nothing, so it counts nothing and names
-				// what it reads instead.
-				note = shape + " · Ctrl+T switches · words, #tag, $state, @date, ! · - excludes"
-			case hint != "":
-				note = found + " · " + hint
-			default:
-				if reads := readBack(string(a.ed.buf), m.today()); reads != "" {
-					note = found + " · " + shape + " · " + reads
-				}
-			}
-			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
-		case a.kind == askStamp:
-			note := strconv.Itoa(len(a.rows)) + " row"
-			if len(a.rows) != 1 {
-				note += "s"
-			}
-			if hint == "" {
-				hint = "-#tag and -@ remove"
-			}
-			line += "   " + m.colors().dim + ansi.Truncate(note+" · "+hint, room, "…") + sgrReset
-		case a.kind == askResume || a.kind == askCheck:
-			note := "Enter keeps it · a blank line takes it off · Esc leaves it"
-			line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
-		case a.kind == askCommand:
-			line += "   " + m.colors().dim + ansi.Truncate(commandHint(a, listed), room, "…") + sgrReset
-		case picker(a.kind) && !listed:
-			line += "   " + m.colors().dim + ansi.Truncate("nothing matches", room, "…") + sgrReset
-		}
-		return line, lw + col, ""
+	if m.ask != nil {
+		return m.promptLine(w, listed)
 	}
-
-	left, right := m.msg, ":help"
-	if inlineResume != "" {
-		for _, lead := range []string{"Left off · ", "left off: "} {
-			prefix := lead + inlineResume
-			if left == prefix {
-				left = ""
-			} else if rest, ok := strings.CutPrefix(left, prefix+" · "); ok {
-				left = rest
-			}
-		}
-	}
-	hasMessage := left != ""
-	switch {
-	case failing(left):
-		// What did not reach the disk or the sync folder is the one message
-		// that must not pass for a confirmation.
-		left = m.colors().alert + left + sgrReset
-	case left != "" && m.msgResting():
-		// A message read once rests in dim, so the line is quiet until
-		// there is something new to say.
-		left = m.colors().dim + left + sgrReset
-	case left != "":
-	case m.nextKeys() != "":
-		left = m.colors().dim + m.nextKeys() + sgrReset
-	case m.edit != nil && m.edit.normal:
-		left = m.edit.textStatus()
-	case m.edit != nil && m.edit.body:
-		left = "Esc back to the caret · Enter a new line · Tab a tab"
-	case m.edit != nil:
-		left = "Enter next row · Esc done · Tab indent"
-		if m.edit.inside {
-			left = "Esc back to the caret · Enter next row · Tab indent"
-		}
-		if m.edit.side {
-			// A project's name is one row, and nothing moves it from here.
-			left = "Enter or Esc done"
-			if m.edit.inside {
-				left = "Esc back to the caret · Enter done"
-			}
-		}
-		if m.completionSuffix(m.edit, surfaceRow) != "" {
-			left += " · → completes"
-		}
-		if !listed {
-			if hint := m.sigilHint(m.edit, surfaceRow); hint != "" {
-				left = hint
-			}
-		}
-	case !m.sideFocus && m.ask == nil && m.cursor == 0 && len(m.picked) == 0 && m.sweep == "" && m.pending() == "" && m.bodyRow() != "" && m.tree.Row(m.bodyRow()).Fields[fieldBody] != "":
-		// A body is reached from the first row. Only one that is there is
-		// named: a hint on every first row would soon go unread.
-		left = "k edits its body"
-	case !m.sideFocus && len(m.picked) == 0 && m.sweep == "" && m.pending() == "":
-		// Where the row's work was left off, what to check before it is
-		// delivered, and a first step too big or not written yet.
-		left = m.rowSays(inlineResume == "")
-		if left == "" && m.at.list == kindStale && m.at.query == "" && len(m.vis) > 0 {
-			// A long Stale list names the way to set it down.
-			left = staleHint
-		}
-		if left == "" && m.at.list == kindUnlocked && m.unlocked[m.current()] != "" {
-			left = ":ack clears the cue · t picks it for Today"
-		}
-	case m.sideFocus:
-		left = "j k choose · Enter work in it"
-		// A project is a top-level row, so it is added where those rows
-		// are, in Projects; no key in the sidebar adds one, so it is said.
-		adds := ""
-		switch m.sel.kind {
-		case kindProjects:
-			adds = " · o in it adds a project"
-		case kindProject:
-			left += " · A I cc rename it · dd delete it"
-			adds = " · o in Projects adds one"
-		}
-		if says := m.sideSays(); says != "" {
-			// What the entry's marks stand for leads, since the keys are
-			// learned once and the marks change with every entry.
-			left = says + " · " + left
-		}
-		if adds != "" {
-			// Said only where it fits, so it never costs the marks, a
-			// waiting key or :help.
-			room := ansi.StringWidth(left) + ansi.StringWidth(adds) + 1 + ansi.StringWidth(right)
-			if p := m.pending(); p != "" {
-				room += 2 + ansi.StringWidth(p)
-			}
-			if room <= w {
-				left += adds
-			}
-		}
-	}
-	if !hasMessage && left != "" && m.nextKeys() == "" {
-		// A standing hint is dimmed, so a message is seen to be one.
-		left = m.colors().dim + left + sgrReset
-	}
+	right := ":help"
 	if n := len(m.picked); n > 0 {
 		// The keys now act on these rows, so the count is in the colour
 		// their marks are drawn in and only the hint is dim.
-		count := m.colors().accent + strconv.Itoa(n) + " selected" + sgrReset + m.colors().dim
-		right = count + " · Esc clears"
-		if !hasMessage && left == "" && m.at.list == kindUnlocked && m.ask == nil && m.pending() == "" && m.sweep == "" {
-			left = m.colors().dim + ":ack acknowledges the selection" + sgrReset
-		}
+		right = m.colors().accent + strconv.Itoa(n) + " selected" + sgrReset + m.colors().dim
 		if m.sweep != "" {
 			// A sweep is a mode, and a mode is said while it lasts.
-			right = count + " · V keeps · Esc clears"
+			right += " · V keeps · Esc clears"
+		} else {
+			right += " · Esc clears"
+		}
+	}
+	left := m.messageLine(inlineResume)
+	if left == "" {
+		// A standing hint is dimmed, so a message is seen to be one.
+		if left = m.nextKeys(); left == "" {
+			left = m.standingHint(w, inlineResume, listed)
+		}
+		if left != "" {
+			left = m.colors().dim + left + sgrReset
 		}
 	}
 	if m.edit != nil {
@@ -1122,6 +1017,240 @@ func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int
 	left = ansi.Truncate(left, max(w-pw-1-ansi.StringWidth(tail), 0), "…")
 	gap := max(w-ansi.StringWidth(left)-pw-ansi.StringWidth(tail), 0)
 	return left + strings.Repeat(" ", gap) + sgrBold + pend + sgrReset + tail, -1, ""
+}
+
+// messageLine is the message the status line holds, without the left-off
+// note when the row already says it.
+func (m *Model) messageLine(inlineResume string) string {
+	msg := m.msg
+	if inlineResume != "" {
+		for _, lead := range []string{"Left off · ", "left off: "} {
+			prefix := lead + inlineResume
+			if msg == prefix {
+				msg = ""
+			} else if rest, ok := strings.CutPrefix(msg, prefix+" · "); ok {
+				msg = rest
+			}
+		}
+	}
+	switch {
+	case failing(msg):
+		// What did not reach the disk or the sync folder is the one message
+		// that must not pass for a confirmation.
+		return m.colors().alert + msg + sgrReset
+	case msg != "" && m.msgResting():
+		// A message read once rests in dim, so the line is quiet until
+		// there is something new to say.
+		return m.colors().dim + msg + sgrReset
+	}
+	return msg
+}
+
+// standingHint is what the status line says with no message and no key
+// waiting. The hints are in order: the first whose turn it is and that has
+// something to say is the one read.
+func (m *Model) standingHint(w int, inlineResume string, listed bool) string {
+	fixed := func(text string) func() string { return func() string { return text } }
+	idle := m.edit == nil && !m.sideFocus && len(m.picked) == 0 && m.sweep == "" && m.pending() == ""
+	for _, hint := range []struct {
+		when bool
+		say  func() string
+	}{
+		{m.edit != nil, func() string { return m.editHint(listed) }},
+		// A body is reached from the first row. Only one that is there is
+		// named: a hint on every first row would soon go unread.
+		{idle && m.cursor == 0 && m.bodyRow() != "" && m.tree.Row(m.bodyRow()).Fields[fieldBody] != "",
+			fixed("k edits its body")},
+		// Where the row's work was left off, what to check before it is
+		// delivered, and a first step too big or not written yet.
+		{idle, func() string { return m.rowSays(inlineResume == "") }},
+		// A long Stale list names the way to set it down.
+		{idle && m.at.list == kindStale && m.at.query == "" && len(m.vis) > 0, fixed(staleHint)},
+		{idle && m.at.list == kindUnlocked && m.unlocked[m.current()] != "",
+			fixed(":ack clears the cue · t picks it for Today")},
+		{m.sideFocus, func() string { return m.sideHint(w) }},
+		{m.at.list == kindUnlocked && len(m.picked) > 0 && m.sweep == "" && m.pending() == "",
+			fixed(":ack acknowledges the selection")},
+	} {
+		if hint.when {
+			if text := hint.say(); text != "" {
+				return text
+			}
+		}
+	}
+	return ""
+}
+
+// editHint names the keys of the row, body or project name being typed.
+func (m *Model) editHint(listed bool) string {
+	switch {
+	case m.edit.normal:
+		return m.edit.textStatus()
+	case m.edit.body:
+		return "Esc back to the caret · Enter a new line · Tab a tab"
+	}
+	if !listed {
+		if hint := m.sigilHint(m.edit, surfaceRow); hint != "" {
+			return hint
+		}
+	}
+	keys := "Enter next row · Esc done · Tab indent"
+	switch {
+	case m.edit.side && m.edit.inside:
+		// A project's name is one row, and nothing moves it from here.
+		keys = "Esc back to the caret · Enter done"
+	case m.edit.side:
+		keys = "Enter or Esc done"
+	case m.edit.inside:
+		keys = "Esc back to the caret · Enter next row · Tab indent"
+	}
+	if m.completionSuffix(m.edit, surfaceRow) != "" {
+		keys += " · → completes"
+	}
+	return keys
+}
+
+// sideHint says what the chosen entry's marks stand for and the keys that
+// act on it.
+func (m *Model) sideHint(w int) string {
+	keys := "j k choose · Enter work in it"
+	// A project is a top-level row, so it is added where those rows
+	// are, in Projects; no key in the sidebar adds one, so it is said.
+	adds := ""
+	switch m.sel.kind {
+	case kindProjects:
+		adds = " · o in it adds a project"
+	case kindProject:
+		keys += " · A I cc rename it · dd delete it"
+		adds = " · o in Projects adds one"
+	}
+	if says := m.sideSays(); says != "" {
+		// What the entry's marks stand for leads, since the keys are
+		// learned once and the marks change with every entry.
+		keys = says + " · " + keys
+	}
+	if adds != "" {
+		// Said only where it fits, so it never costs the marks, a
+		// waiting key or :help.
+		room := ansi.StringWidth(keys) + ansi.StringWidth(adds) + 1 + ansi.StringWidth(":help")
+		if p := m.pending(); p != "" {
+			room += 2 + ansi.StringWidth(p)
+		}
+		if room <= w {
+			keys += adds
+		}
+	}
+	return keys
+}
+
+// promptLine draws the line being asked, its caret's column, and what is
+// read above it when that does not fit beside it.
+func (m *Model) promptLine(w int, listed bool) (string, int, string) {
+	a := m.ask
+	label := askLabels[a.kind]
+	lw := ansi.StringWidth(label)
+	text, col := a.ed.window(max(w-lw, 1), m.styler(a.kind))
+	line := m.colors().accent + label + sgrReset + text
+	room := w - lw - ansi.StringWidth(text) - 3
+	hint := ""
+	if !listed && (a.kind == askCapture || a.kind == askFilter || a.kind == askStamp) {
+		hint = m.sigilHint(&a.ed, a.kind)
+	}
+	if a.kind == askCapture && len(a.ed.buf) > 0 && m.msg == "" {
+		beside, above := m.captureNote(room, hint)
+		return line + beside, lw + col, above
+	}
+	if room <= 3 {
+		return line, lw + col, ""
+	}
+	if m.msg != "" {
+		// A line that stays open says what its Enter did, or why it did
+		// nothing, where the hint was: nowhere else is left to say it.
+		said := ansi.Truncate(m.msg, room, "…")
+		if failing(m.msg) {
+			said = m.colors().alert + said
+		}
+		return line + "   " + said + sgrReset, lw + col, ""
+	}
+	if note := m.promptNote(hint, listed); note != "" {
+		line += "   " + m.colors().dim + ansi.Truncate(note, room, "…") + sgrReset
+	}
+	return line, lw + col, ""
+}
+
+// captureNote says where the capture line will file its row: beside the
+// draft when that fits, else above it.
+func (m *Model) captureNote(room int, hint string) (beside, above string) {
+	to, _, unmatched := m.route(string(m.ask.ed.buf))
+	note := to.label
+	if unmatched != "" {
+		note += m.colors().warn + " · " + unmatched + " didn’t match" + m.colors().dim
+	}
+	picked := ""
+	if m.at.list == kindToday {
+		picked = " · picked for Today"
+	}
+	if preview := "files in " + note + picked; ansi.StringWidth(preview) <= room {
+		if hint != "" {
+			preview += " · " + hint
+		}
+		return "   " + m.colors().dim + ansi.Truncate(preview, room, "…") + sgrReset, ""
+	}
+	if hint != "" && room > 3 {
+		beside = "   " + m.colors().dim + ansi.Truncate(hint, room, "…") + sgrReset
+	}
+	above = "→ " + note
+	if paneW, _ := m.paneSize(); ansi.StringWidth(above+picked) <= paneW-2 {
+		above += picked
+	}
+	return beside, above
+}
+
+// promptNote is the hint beside the line being asked.
+func (m *Model) promptNote(hint string, listed bool) string {
+	a := m.ask
+	switch {
+	case a.kind == askCapture && len(a.ed.buf) == 0:
+		// The one word this line reads that no other does.
+		return "%name files it in a project or heading"
+	case a.kind == askFilter:
+		shape := "in context"
+		if m.at.flat {
+			shape = "flat"
+		}
+		// The line read back in words, so its marks need not be remembered.
+		found := matchCount(len(m.at.matched))
+		switch {
+		case listed:
+			return found + " · " + shape + " · Tab completes"
+		case strings.TrimSpace(string(a.ed.buf)) == "":
+			// A blank line hides nothing, so it counts nothing and names
+			// what it reads instead.
+			return shape + " · Ctrl+T switches · words, #tag, $state, @date, ! · - excludes"
+		case hint != "":
+			return found + " · " + hint
+		}
+		if reads := readBack(string(a.ed.buf), m.today()); reads != "" {
+			return found + " · " + shape + " · " + reads
+		}
+		return found + " · " + shape + " · Ctrl+T switches"
+	case a.kind == askStamp:
+		note := strconv.Itoa(len(a.rows)) + " row"
+		if len(a.rows) != 1 {
+			note += "s"
+		}
+		if hint == "" {
+			hint = "-#tag and -@ remove"
+		}
+		return note + " · " + hint
+	case a.kind == askResume || a.kind == askCheck:
+		return "Enter keeps it · a blank line takes it off · Esc leaves it"
+	case a.kind == askCommand:
+		return commandHint(a, listed)
+	case picker(a.kind) && !listed:
+		return "nothing matches"
+	}
+	return ""
 }
 
 // stuckPick is how many days ago the cursor's row was picked, when Today
@@ -1185,249 +1314,317 @@ func (m *Model) pending() string {
 	return num(m.opCount) + m.operator + num(m.count) + m.prefix
 }
 
+// paneDraw is the pane while it is drawn: what is being typed, and how the
+// rows and the body above them stand.
+type paneDraw struct {
+	*Model
+	w, h, listH int
+	flatView    bool
+	typed       *editor // the row being typed in the pane
+	editing     editLayout
+	cols        int // the width of the columns at the right edge
+
+	bodyEdit  bool // the caret is in the body
+	body      []string
+	bodyPos   editLayout
+	ruleAfter bool // a rule stands between the body and the rows
+
+	lines  []string
+	caret  *tea.Cursor
+	resume string // the left-off note drawn on its row
+}
+
 // paneLines draws the header and rows and reports the resume note it displayed.
 func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
-	listH := max(h-1, 1)
-	flat := m.at.list != "" || (m.at.query != "" && m.at.flat)
-	prefix := func(i int) int { return m.numberCols() + 2 + 2*m.vis[i].depth + 2 }
-
+	d := &paneDraw{
+		Model: m, w: w, h: h, listH: max(h-1, 1),
+		flatView: m.at.list != "" || (m.at.query != "" && m.at.flat),
+		typed:    m.edit,
+	}
 	// A project named in the sidebar is typed there, not in the pane.
-	edit := m.edit
-	if edit != nil && edit.side {
-		edit = nil
+	if d.typed != nil && d.typed.side {
+		d.typed = nil
 	}
 	// The body of the row the pane opens is drawn first, with a rule between
 	// it and the rows: folded to its first line unless it was opened, and
 	// scrolling with the rows as part of the first. Stepped into, it takes the
 	// whole pane and scrolls by its caret.
-	bodyEdit := edit != nil && edit.body
-	if bodyEdit {
-		edit = nil
+	d.bodyEdit = d.typed != nil && d.typed.body
+	if d.bodyEdit {
+		d.typed = nil
 	}
-	body, bodyLayout := m.bodyLayout(w, bodyEdit)
-	ruleAfter := len(body) > 0 && len(m.vis) > 0 && !bodyEdit
-	bodyH := len(body)
-	if ruleAfter {
-		bodyH++
-	}
-	var editing editLayout
-	if edit != nil {
-		editing = edit.wrapped(max(w-prefix(m.cursor), 1), m.styler(surfaceRow))
-		p := editing.pos[edit.caret]
-		edit.top = max(0, min(edit.top, len(editing.lines)-listH))
-		edit.top = max(0, min(edit.top, p.y))
-		if p.y >= edit.top+listH {
-			edit.top = p.y - listH + 1
-		}
-	}
+	d.body, d.bodyPos = m.bodyLayout(w, d.bodyEdit)
+	d.ruleAfter = len(d.body) > 0 && len(m.vis) > 0 && !d.bodyEdit
+	d.layTyped()
 	m.listColumns(w)
-	cols := columnsWidth(m.colW)
-	// Reuse the editing layout for height accounting and drawing. A listed
-	// row wraps short of its columns, so they stay clear on every line.
-	rowLines := func(i int) []string {
-		v := m.vis[i]
-		if edit != nil && edit.row == v.id {
-			return editing.lines
-		}
-		return wrap(m.rowWords(m.tree.Row(v.id), i == m.cursor, flat), max(w-prefix(i)-cols, 1))
-	}
-	// In Today a rule sets the day's own rows apart from the picks carried
-	// from an earlier day. It takes a line of its own above the first
-	// carried row, and only when the day has rows of its own above it.
-	carriedRuled := func(i int) bool {
-		c := m.at.carried
-		return m.at.list == kindToday && m.at.query == "" && i > 0 && c[m.vis[i].id] && !c[m.vis[i-1].id]
-	}
-	m.carriedRule = m.carriedDay(carriedRuled)
-	// A flat list ordered by when its rows changed reads in days: a rule
-	// naming the day stands above the first row of each, so no row says it.
-	dayOf := func(i int) string { return m.dayOf(m.sinceAt(m.vis[i].id)) }
-	dayRuled := func(i int) bool {
-		return m.at.byDay && (i == 0 || dayOf(i) != dayOf(i-1))
-	}
-	ruled := func(i int) bool { return carriedRuled(i) || dayRuled(i) }
-	height := func(i int) int {
-		n := len(rowLines(i))
-		if ruled(i) {
-			n++
-		}
-		if i == 0 && !bodyEdit {
-			n += bodyH
-		}
-		return n
-	}
-	span := func(from, to int) int {
-		used := 0
-		for i := from; i <= to && used <= listH; i++ {
-			used += height(i)
-		}
-		return used
-	}
-
-	m.placeTop(listH, height, span)
+	d.cols = columnsWidth(m.colW)
+	m.carriedRule = m.carriedDay(d.carriedRuled)
+	m.placeTop(d.listH, d.height, d.span)
 
 	// A jump's scroll eases in from where the pane was drawn.
 	from := m.glideTop(m.top)
 
-	lines := make([]string, 0, h)
-	lines = append(lines, "") // the header, once the rows say how far they reach
-
-	var caret *tea.Cursor
-	bodyX := m.numberCols() + 4
-	switch {
-	case bodyEdit:
-		// The rows wait while the body is read or edited.
-		e := m.edit
-		m.top = 0
-		p := bodyLayout.pos[min(e.caret, len(bodyLayout.pos)-1)]
-		e.top = max(0, min(e.top, len(body)-listH, p.y))
-		if p.y >= e.top+listH {
-			e.top = p.y - listH + 1
-		}
-		for n := e.top; n < len(body) && len(lines) < h; n++ {
-			if n == p.y {
-				caret = tea.NewCursor(bodyX+p.x, len(lines))
-				caret.Shape = tea.CursorBar
-				if e.normal {
-					caret.Shape = tea.CursorBlock
-				}
-			}
-			lines = append(lines, strings.Repeat(" ", bodyX)+body[n])
-		}
-	case from == 0 && len(body) > 0:
-		// A body taller than the room above the cursor's row gives up its
-		// first lines, so the cursor is always seen.
-		skip := 0
-		if len(m.vis) > 0 {
-			skip = min(len(body), max(0, span(0, m.cursor)-listH))
-		}
-		for n := skip; n < len(body) && len(lines) < h; n++ {
-			lines = append(lines, strings.Repeat(" ", bodyX)+body[n])
-		}
-	}
-	if ruleAfter && (bodyEdit || from == 0) && len(lines) < h {
-		lines = append(lines, m.colors().dim+strings.Repeat(" ", bodyX)+strings.Repeat("─", max(w-bodyX-2, 1))+sgrReset)
-	}
-	drawn, whole := 0, true // the rows on screen, and whether the last is all there
-	inlineResume := ""
-	showResume := m.at.list == kindToday && !m.sideFocus && m.edit == nil && m.ask == nil && len(m.picked) == 0 && m.sweep == "" && m.pending() == ""
-	for i := from; i < len(m.vis) && len(lines) < h && !bodyEdit; i++ {
-		v := m.vis[i]
-		drawn++
-		r := m.tree.Row(v.id)
-		state, kids := r.Fields[sigil.FieldState], len(m.tree.Children(v.id))
-		if flat {
-			kids = 0 // nothing folds in a flat view, so no row offers to
-		}
-		if e := edit; e != nil && e.row == v.id {
-			// The row being typed shows what its line makes of it so far.
-			notes := e.notes
-			if e.fresh {
-				notes = m.defaultsToNotes(r.Parent)
-			}
-			state = sigil.Parse(string(e.buf), notes, m.today()).State
-		}
-		glyph := m.rowGlyph(i, state, kids)
-		number, blank, gutter, mark := m.rowMargin(i)
-		indent := m.guides(i, false)
-		// A deleted row fades where it stood before the rows close up.
-		for _, g := range m.ghostsBefore(v.id, w) {
-			if len(lines) < h {
-				lines = append(lines, g)
-			}
-		}
-		if dayRuled(i) && len(lines) < h {
-			lines = append(lines, m.colors().dim+m.dayRule(w, i, dayOf)+sgrReset)
-		} else if ruled(i) && len(lines) < h {
-			lines = append(lines, m.colors().dim+m.todayRule(w)+sgrReset)
-		}
-		isEdit := edit != nil && edit.row == v.id
-		row := rowLines(i)
-		// A row indented or outdented slides a column on its way.
-		switch off := m.sliding(v.id); {
-		case off < 0 && strings.HasSuffix(indent, " "):
-			indent = indent[:len(indent)-1]
-		case off > 0:
-			indent += " "
-		}
-		rowFrom := len(lines)
-		for n, text := range row {
-			if isEdit && n < edit.top {
-				continue
-			}
-			if len(lines) == h {
-				whole = false
-				break
-			}
-			if isEdit && n == editing.pos[edit.caret].y {
-				caret = tea.NewCursor(prefix(i)+editing.pos[edit.caret].x, len(lines))
-				caret.Shape = tea.CursorBar
-				if edit.normal {
-					caret.Shape = tea.CursorBlock
-				}
-			}
-			line := blank + gutter + mark + m.guides(i, true) + text
-			if n == 0 {
-				line = number + gutter + mark + indent + glyph + " " + text
-				if m.at.list == kindToday && m.at.nextToday == v.id && !isEdit {
-					// Use the existing gutter even when only the marker fits.
-					next := m.colors().accent + "›" + sgrReset
-					space := " "
-					switch {
-					case !m.picked[v.id]:
-						mark = next
-					case i != m.cursor:
-						gutter = next
-					default:
-						space = next
-					}
-					const label = "Next · "
-					if len(row) == 1 && ansi.StringWidth(line)+ansi.StringWidth(label) <= w {
-						text = m.colors().accent + label + sgrReset + text
-					}
-					line = number + gutter + mark + indent + glyph + space + text
-				}
-				if showResume && state == sigil.Doing && i == m.cursor && len(row) == 1 {
-					if note := r.Fields[fieldResume]; note != "" && ansi.StringWidth(line)+ansi.StringWidth(" · Left off "+note) <= w {
-						inlineResume = note
-						line += m.colors().dim + " · " + m.colors().accent + "Left off " + sgrReset + m.colors().dim + note + sgrReset
-					}
-				}
-				if cols > 0 && !isEdit {
-					l := sigil.FromFields(r.Fields)
-					quiet := l.Closed() || l.State == sigil.Parked || l.Later(m.today())
-					cells := m.columns(m.listCells(r, quiet))
-					line += strings.Repeat(" ", max(w-ansi.StringWidth(line)-ansi.StringWidth(cells), 0)) + cells
-				}
-			}
-			background := m.rowBackground(i)
-			lines = append(lines, m.tint(line, w, background))
-		}
-		// A row that has just appeared eases in after the one above it.
-		if reveal := m.arriving(v.id); reveal < 1 {
-			m.fadeLines(lines[rowFrom:], reveal)
-		}
-	}
-	if !bodyEdit {
-		for _, g := range m.ghostsBefore("", w) {
-			if len(lines) < h {
-				lines = append(lines, g)
-			}
-		}
-	}
-	lines[0] = m.paneHeader(w, m.ruler(drawn, whole))
+	d.lines = make([]string, 0, h)
+	d.lines = append(d.lines, "") // the header, once the rows say how far they reach
+	d.drawBody(from)
+	drawn, whole := d.drawRows(from)
+	d.lines[0] = m.paneHeader(w, m.ruler(drawn, whole))
 	if !m.sideFocus && (m.edit == nil || !m.edit.side) {
 		// The focused pane shades its header in a hue of its own, so focus
 		// shows even with no rows, and the shade is not taken for the cursor.
-		lines[0] = m.tint(lines[0], w, m.colors().header)
+		d.lines[0] = m.tint(d.lines[0], w, m.colors().header)
 	}
-	for len(lines) < h {
-		lines = append(lines, "")
+	for len(d.lines) < h {
+		d.lines = append(d.lines, "")
 	}
-	if !bodyEdit {
-		m.drawEmpty(lines, 1+len(body), w, len(m.vis) == 0 || drawn == len(m.vis) && whole)
+	if !d.bodyEdit {
+		m.drawEmpty(d.lines, 1+len(d.body), w, len(m.vis) == 0 || drawn == len(m.vis) && whole)
 	}
-	return lines, caret, inlineResume
+	return d.lines, d.caret, d.resume
+}
+
+// add draws a line, if one is left.
+func (d *paneDraw) add(line string) {
+	if len(d.lines) < d.h {
+		d.lines = append(d.lines, line)
+	}
+}
+
+// textX is how many columns stand before a row's text.
+func (d *paneDraw) textX(i int) int { return d.numberCols() + 2 + 2*d.vis[i].depth + 2 }
+
+// bodyX is the column the body starts in.
+func (d *paneDraw) bodyX() int { return d.numberCols() + 4 }
+
+// layTyped wraps the row being typed, with the caret's line in view.
+func (d *paneDraw) layTyped() {
+	e := d.typed
+	if e == nil {
+		return
+	}
+	d.editing = e.wrapped(max(d.w-d.textX(d.cursor), 1), d.styler(surfaceRow))
+	p := d.editing.pos[e.caret]
+	e.top = max(0, min(e.top, len(d.editing.lines)-d.listH))
+	e.top = max(0, min(e.top, p.y))
+	if p.y >= e.top+d.listH {
+		e.top = p.y - d.listH + 1
+	}
+}
+
+// isTyped reports the row being typed.
+func (d *paneDraw) isTyped(i int) bool { return d.typed != nil && d.typed.row == d.vis[i].id }
+
+// rowLines reuses the editing layout for height accounting and drawing. A
+// listed row wraps short of its columns, so they stay clear on every line.
+func (d *paneDraw) rowLines(i int) []string {
+	if d.isTyped(i) {
+		return d.editing.lines
+	}
+	return wrap(d.rowWords(d.tree.Row(d.vis[i].id), i == d.cursor, d.flatView), max(d.w-d.textX(i)-d.cols, 1))
+}
+
+// carriedRuled reports the first carried row: in Today a rule sets the day's
+// own rows apart from the picks carried from an earlier day. It takes a line
+// of its own, and only when the day has rows of its own above it.
+func (d *paneDraw) carriedRuled(i int) bool {
+	c := d.at.carried
+	return d.at.list == kindToday && d.at.query == "" && i > 0 && c[d.vis[i].id] && !c[d.vis[i-1].id]
+}
+
+func (d *paneDraw) changedDay(i int) string { return d.dayOf(d.sinceAt(d.vis[i].id)) }
+
+// dayRuled reports the first row of a day: a flat list ordered by when its
+// rows changed reads in days, a rule naming each, so no row says it.
+func (d *paneDraw) dayRuled(i int) bool {
+	return d.at.byDay && (i == 0 || d.changedDay(i) != d.changedDay(i-1))
+}
+
+// height is how many lines a row takes, with the rule and body above it.
+func (d *paneDraw) height(i int) int {
+	n := len(d.rowLines(i))
+	if d.carriedRuled(i) || d.dayRuled(i) {
+		n++
+	}
+	if i == 0 && !d.bodyEdit {
+		n += len(d.body)
+		if d.ruleAfter {
+			n++
+		}
+	}
+	return n
+}
+
+func (d *paneDraw) span(from, to int) int {
+	used := 0
+	for i := from; i <= to && used <= d.listH; i++ {
+		used += d.height(i)
+	}
+	return used
+}
+
+// placeCaret puts the terminal's cursor on the line about to be drawn.
+func (d *paneDraw) placeCaret(x int, e *editor) {
+	d.caret = tea.NewCursor(x, len(d.lines))
+	d.caret.Shape = tea.CursorBar
+	if e.normal {
+		d.caret.Shape = tea.CursorBlock
+	}
+}
+
+// drawBody draws the body above the rows, or in their place while the caret
+// is in it.
+func (d *paneDraw) drawBody(from int) {
+	indent := strings.Repeat(" ", d.bodyX())
+	switch {
+	case d.bodyEdit:
+		// The rows wait while the body is read or edited.
+		e := d.edit
+		d.top = 0
+		p := d.bodyPos.pos[min(e.caret, len(d.bodyPos.pos)-1)]
+		e.top = max(0, min(e.top, len(d.body)-d.listH, p.y))
+		if p.y >= e.top+d.listH {
+			e.top = p.y - d.listH + 1
+		}
+		for n := e.top; n < len(d.body) && len(d.lines) < d.h; n++ {
+			if n == p.y {
+				d.placeCaret(d.bodyX()+p.x, e)
+			}
+			d.add(indent + d.body[n])
+		}
+	case from == 0 && len(d.body) > 0:
+		// A body taller than the room above the cursor's row gives up its
+		// first lines, so the cursor is always seen.
+		skip := 0
+		if len(d.vis) > 0 {
+			skip = min(len(d.body), max(0, d.span(0, d.cursor)-d.listH))
+		}
+		for _, line := range d.body[skip:] {
+			d.add(indent + line)
+		}
+	}
+	if d.ruleAfter && from == 0 {
+		d.add(d.colors().dim + indent + strings.Repeat("─", max(d.w-d.bodyX()-2, 1)) + sgrReset)
+	}
+}
+
+// drawRows draws the rows that fit and reports how many, and whether the
+// last is all there.
+func (d *paneDraw) drawRows(from int) (drawn int, whole bool) {
+	whole = true
+	if d.bodyEdit {
+		return 0, whole
+	}
+	for i := from; i < len(d.vis) && len(d.lines) < d.h; i++ {
+		drawn++
+		if !d.drawRow(i) {
+			whole = false
+		}
+	}
+	for _, g := range d.ghostsBefore("", d.w) {
+		d.add(g)
+	}
+	return drawn, whole
+}
+
+// drawRow draws one row and what stands above it, and reports whether all of
+// it fits.
+func (d *paneDraw) drawRow(i int) bool {
+	id, typed := d.vis[i].id, d.isTyped(i)
+	r := d.tree.Row(id)
+	state, kids := r.Fields[sigil.FieldState], len(d.tree.Children(id))
+	if d.flatView {
+		kids = 0 // nothing folds in a flat view, so no row offers to
+	}
+	if typed {
+		// The row being typed shows what its line makes of it so far.
+		notes := d.typed.notes
+		if d.typed.fresh {
+			notes = d.defaultsToNotes(r.Parent)
+		}
+		state = sigil.Parse(string(d.typed.buf), notes, d.today()).State
+	}
+	glyph := d.rowGlyph(i, state, kids)
+	number, blank, gutter, mark := d.rowMargin(i)
+	indent := d.guides(i, false)
+	// A deleted row fades where it stood before the rows close up.
+	for _, g := range d.ghostsBefore(id, d.w) {
+		d.add(g)
+	}
+	if d.dayRuled(i) {
+		d.add(d.colors().dim + d.dayRule(d.w, i, d.changedDay) + sgrReset)
+	} else if d.carriedRuled(i) {
+		d.add(d.colors().dim + d.todayRule(d.w) + sgrReset)
+	}
+	row := d.rowLines(i)
+	// A row indented or outdented slides a column on its way.
+	switch off := d.sliding(id); {
+	case off < 0 && strings.HasSuffix(indent, " "):
+		indent = indent[:len(indent)-1]
+	case off > 0:
+		indent += " "
+	}
+	rowFrom, whole := len(d.lines), true
+	for n, text := range row {
+		if typed && n < d.typed.top {
+			continue
+		}
+		if len(d.lines) == d.h {
+			whole = false
+			break
+		}
+		if p := d.editing.pos; typed && n == p[d.typed.caret].y {
+			d.placeCaret(d.textX(i)+p[d.typed.caret].x, d.typed)
+		}
+		line := blank + gutter + mark + d.guides(i, true) + text
+		if n == 0 {
+			space := " "
+			if d.at.list == kindToday && d.at.nextToday == id && !typed {
+				// Use the existing gutter even when only the marker fits.
+				next := d.colors().accent + "›" + sgrReset
+				bare := number + gutter + mark + indent + glyph + " " + text
+				switch {
+				case !d.picked[id]:
+					mark = next
+				case i != d.cursor:
+					gutter = next
+				default:
+					space = next
+				}
+				const label = "Next · "
+				if len(row) == 1 && ansi.StringWidth(bare)+ansi.StringWidth(label) <= d.w {
+					text = d.colors().accent + label + sgrReset + text
+				}
+			}
+			line = number + gutter + mark + indent + glyph + space + text
+			line += d.rowTail(i, r, state, line, len(row) == 1)
+		}
+		d.lines = append(d.lines, d.tint(line, d.w, d.rowBackground(i)))
+	}
+	// A row that has just appeared eases in after the one above it.
+	if reveal := d.arriving(id); reveal < 1 {
+		d.fadeLines(d.lines[rowFrom:], reveal)
+	}
+	return whole
+}
+
+// rowTail is what follows a row's first line: the left-off note of the doing
+// row under the cursor in Today, and the columns at the right edge.
+func (d *paneDraw) rowTail(i int, r *outline.Row, state, line string, single bool) string {
+	tail := ""
+	show := d.at.list == kindToday && !d.sideFocus && d.edit == nil && d.ask == nil && len(d.picked) == 0 && d.sweep == "" && d.pending() == ""
+	if show && state == sigil.Doing && i == d.cursor && single {
+		if note := r.Fields[fieldResume]; note != "" && ansi.StringWidth(line)+ansi.StringWidth(" · Left off "+note) <= d.w {
+			d.resume = note
+			tail = d.colors().dim + " · " + d.colors().accent + "Left off " + sgrReset + d.colors().dim + note + sgrReset
+		}
+	}
+	if d.cols > 0 && !d.isTyped(i) {
+		l := sigil.FromFields(r.Fields)
+		quiet := l.Closed() || l.State == sigil.Parked || l.Later(d.today())
+		cells := d.columns(d.listCells(r, quiet))
+		tail += strings.Repeat(" ", max(d.w-ansi.StringWidth(line+tail)-ansi.StringWidth(cells), 0)) + cells
+	}
+	return tail
 }
 
 // bodyLayout is the body drawn above the rows, and where its characters stand

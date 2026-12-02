@@ -309,10 +309,30 @@ type scanKey struct {
 	minute int64
 }
 
+// scanning is one pass over the tree while it runs: what it reads against,
+// and what it counts on the way to what the model keeps.
+type scanning struct {
+	*Model
+	asOf         time.Time
+	millis       int64  // the moment the pass reads
+	day, nearDay string // today, and the last day a delivery is near
+
+	listed     map[string][]string // the computed lists
+	tagged     map[string]int
+	contexted  map[string]int
+	picks      int             // picks not yet closed
+	before     map[string]bool // the days the usual day is read from
+	doneOn     map[string]int
+	weekDay    map[string]int // each of the last seven days' place, today last
+	firstFound map[string]bool
+	project    string // the project being visited
+	nextFound  bool   // it has its next action
+}
+
 // scan reads the whole tree once and derives everything the sidebar states:
 // the computed lists, project lines, tags and headings. Nothing here is stored.
 func (m *Model) scan() {
-	now, today := m.now(), m.today()
+	now := m.now()
 	// The pass is skipped while its answer cannot have changed, which is
 	// what keeps a keystroke that changes no row, a typed letter above all,
 	// from costing a walk of the whole outline. Ages are whole days and the
@@ -322,30 +342,46 @@ func (m *Model) scan() {
 		return
 	}
 	m.scanned = key
-	day := today.Format("2006-01-02")
-	lists := map[string][]string{}
-	tagUse := map[string]int{}
-	contextUse := map[string]int{}
-	picked := 0
+	s := m.startScan(now)
+	projects := s.visitAll()
+	s.sortLists()
+	s.countPicks()
+	s.listReview(projects)
+	s.listFilters()
+	m.lists = s.listed
+	m.tags, m.tagUse = tagsByUse(s.tagged), s.tagged
+	m.contexts, m.contextUse = tagsByUse(s.contexted), s.contexted
+	m.side = s.entries(projects)
+}
+
+// startScan clears what the pass derives.
+func (m *Model) startScan(now int64) *scanning {
+	today := m.today()
+	date := func(days int) string { return today.AddDate(0, 0, days).Format("2006-01-02") }
+	s := &scanning{
+		Model: m, asOf: today, millis: now, day: date(0), nearDay: date(nearDays),
+		listed:     map[string][]string{},
+		tagged:     map[string]int{},
+		contexted:  map[string]int{},
+		before:     make(map[string]bool, usualDays),
+		doneOn:     make(map[string]int, usualDays),
+		weekDay:    make(map[string]int, 7),
+		firstFound: map[string]bool{},
+	}
+	// The usual day is read from the days before today that finished
+	// anything, by the day each row's changed names.
+	for i := 1; i <= usualDays; i++ {
+		s.before[date(-i)] = true
+	}
+	// Each project's own last seven days, today last, for its header.
+	for i := range 7 {
+		s.weekDay[date(i-6)] = i
+	}
 	m.parked, m.doneToday, m.overdue, m.doing, m.doingRow = 0, 0, 0, 0, ""
 	m.near, m.bare, m.unsized = m.near[:0], m.bare[:0], 0
 	m.dueOn = map[string]int{}
 	m.waitPicks = 0
-	nearDay := today.AddDate(0, 0, nearDays).Format("2006-01-02")
-	// The usual day is read from the days before today that finished
-	// anything, by the day each row's changed names.
-	before := make(map[string]int, usualDays)
-	for i := 1; i <= usualDays; i++ {
-		before[today.AddDate(0, 0, -i).Format("2006-01-02")] = 0
-	}
-	doneOn := make(map[string]int, usualDays)
-	// Each project's own last seven days, today last, for its header.
-	weekDay := make(map[string]int, 7)
-	for i := range 7 {
-		weekDay[today.AddDate(0, 0, i-6).Format("2006-01-02")] = i
-	}
 	m.projectWeek = map[string][7]int{}
-	project := ""
 	m.headings = m.headings[:0]
 	m.rowNames = m.rowNames[:0]
 	m.outlineOrder = map[string]int{}
@@ -355,241 +391,296 @@ func (m *Model) scan() {
 	m.unlocked = map[string]string{}
 	m.missed = map[string]bool{}
 	m.pointers = map[string][]string{}
-	firstFound := map[string]bool{}
 	m.totals = map[string]rowTotals{}
-	found := false // the project being visited has its next action
+	return s
+}
 
-	var visit func(id string, stat *entry, touch *int64, hidden bool, path string) taskTotals
-	visit = func(id string, stat *entry, touch *int64, hidden bool, path string) taskTotals {
-		m.outlineOrder[id] = len(m.outlineOrder)
-		r := m.tree.Row(id)
-		l := sigil.FromFields(r.Fields)
-		label := strings.TrimSuffix(l.Text, ":")
-		if r.Parent == "" {
-			path = label
-		} else {
-			if strings.HasSuffix(l.Text, ":") {
-				m.headings = append(m.headings, entry{kind: kindHeading, id: id, label: path + " › " + label})
-			} else if l.Text != "" {
-				m.rowNames = append(m.rowNames, entry{kind: kindRow, id: id, label: l.Text, hint: path})
-			}
-			path += " › " + label
-		}
-		*touch = max(*touch, r.Modified)
-		if l.State == sigil.Done {
-			if i, ok := weekDay[m.dayOf(m.changedAt(id))]; ok && project != "" && id != project {
-				w := m.projectWeek[project]
-				w[i]++
-				m.projectWeek[project] = w
-			}
-			if on := m.dayOf(m.changedAt(id)); on == day {
-				m.doneToday++
-			} else if _, ok := before[on]; ok {
-				doneOn[on]++
-			}
-		}
-		if l.State == sigil.Doing {
-			m.doing++
-			m.doingRow = id
-			if r.Fields[fieldResume] == "" {
-				m.bare = append(m.bare, id)
-			}
-		}
-		for _, tag := range l.Tags {
-			tagUse[tag]++
-		}
-		if l.Context != "" {
-			contextUse[l.Context]++
-		}
-		// Today holds what was picked, and what was set to start today.
-		if isPicked(r.Fields, l, day) || (l.StartOn(today) == day && l.State != "") {
-			lists[kindToday] = append(lists[kindToday], id)
-			if !l.Closed() {
-				picked++
-			}
-			if l.State == sigil.Waiting {
-				m.waitPicks++
-			}
-			if carried(r.Fields, l, day) {
-				m.missed[id] = true
-			}
-		}
-		if to := r.Fields[fieldLink]; to != "" {
-			m.pointers[to] = append(m.pointers[to], id)
-		}
-		// Parked work, and everything under it, is out of every computed
-		// list. Today is a pick, so it is the one list that still shows it.
-		hidden = hidden || l.State == sigil.Parked
-		if !hidden && l.State != "" && !l.Closed() && l.Due != "" && l.Due < day {
-			m.overdue++
-		}
-		// A delivery is a task still to do with a deadline; near, it is
-		// one of the demands the day has to order.
-		if !hidden && delivery(l) && l.Due <= nearDay {
-			m.near = append(m.near, id)
-		}
-		if !hidden && delivery(l) {
-			m.dueOn[l.Due]++
-		}
-		if !hidden {
-			switch l.State {
-			case sigil.Waiting:
-				lists[kindWaiting] = append(lists[kindWaiting], id)
-			case sigil.Open, sigil.Doing:
-				// Work not due to start yet has not been neglected.
-				if now-r.Modified > staleAfter.Milliseconds() && !l.Later(today) {
-					lists[kindStale] = append(lists[kindStale], id)
-				}
-			}
-			// A project's next action is its first row, in outline order,
-			// that can be worked on now: so the order of its rows is its
-			// priority.
-			if (l.State == sigil.Open || l.State == sigil.Doing) &&
-				l.Text != "" && l.Start <= day && !m.blocked(r, l) {
-				m.ready[id] = true
-				if l.State == sigil.Open {
-					if completion := m.unacknowledgedCompletion(r); completion != "" {
-						m.unlocked[id] = completion
-						lists[kindUnlocked] = append(lists[kindUnlocked], id)
-					}
-				}
-				if stat != nil && !found {
-					m.next[id], found = true, true
-				}
-				if !firstFound[r.Parent] {
-					m.first[id], firstFound[r.Parent] = true, true
-				}
-			}
-			if stat != nil && (l.State == sigil.Open || l.State == sigil.Doing || l.State == sigil.Waiting) {
-				stat.idle = false
-				stat.open++
-				if l.Due != "" {
-					if _, days := sigil.DueLabel(l.Due, today); days < 0 {
-						stat.due = 2
-					} else if days <= dueSoonDays {
-						stat.due = max(stat.due, 1)
-					}
-				}
-			}
-		}
-		totals := rowTotals{own: countTask(l)}
-		for _, kid := range m.tree.Children(id) {
-			totals.under.add(visit(kid, stat, touch, hidden, path))
-		}
-		m.totals[id] = totals
-		all := totals.under
-		all.add(totals.own)
-		return all
-	}
-
+// visitAll reads every row and returns the active projects, in order.
+func (s *scanning) visitAll() []entry {
 	var projects []entry
 	var all taskTotals
-	for _, top := range m.tree.Children("") {
+	for _, top := range s.tree.Children("") {
 		var touch int64
 		if top == inboxID {
-			visit(top, nil, &touch, false, "")
+			s.visit(top, nil, &touch, false, "")
 			continue
 		}
 		if top == filtersID {
 			continue
 		}
-		l := sigil.FromFields(m.tree.Row(top).Fields)
+		l := sigil.FromFields(s.tree.Row(top).Fields)
 		stat := entry{kind: kindProject, id: top, label: l.Text, idle: true}
-		found = false
-		project = top
-		all.add(visit(top, &stat, &touch, l.Closed(), ""))
+		s.nextFound = false
+		s.project = top
+		all.add(s.visit(top, &stat, &touch, l.Closed(), ""))
 		switch {
 		case l.State == sigil.Parked:
-			m.parked++
+			s.parked++
 		case !l.Closed():
-			stat.age = int((now - touch) / (24 * time.Hour).Milliseconds())
+			stat.age = int((s.millis - touch) / (24 * time.Hour).Milliseconds())
 			projects = append(projects, stat)
 		}
 	}
-
-	m.totals[""] = rowTotals{under: all}
-	m.usualDay = usual(doneOn)
-	for i := range m.week {
-		m.week[i] = doneOn[today.AddDate(0, 0, i-6).Format("2006-01-02")]
+	s.totals[""] = rowTotals{under: all}
+	s.usualDay = usual(s.doneOn)
+	for i := range s.week {
+		s.week[i] = s.doneOn[s.asOf.AddDate(0, 0, i-6).Format("2006-01-02")]
 	}
-	m.week[6] = m.doneToday
-	m.sortToday(lists[kindToday], m.missed, m.closedOf(lists[kindToday]))
-	m.inToday = make(map[string]bool, len(lists[kindToday]))
-	for _, id := range lists[kindToday] {
-		m.inToday[id] = true
-		// A pick with no estimate and no step under it has no defined size.
-		l := sigil.FromFields(m.tree.Row(id).Fields)
-		if _, sized := estimateOf(l); !sized && todo(l) && !m.taskUnder(id) {
-			m.unsized++
+	s.week[6] = s.doneToday
+	return projects
+}
+
+// visit reads a row and the rows under it. stat is the project they are in,
+// nil in the Inbox, and touch the newest change seen in it.
+func (s *scanning) visit(id string, stat *entry, touch *int64, hidden bool, path string) taskTotals {
+	s.outlineOrder[id] = len(s.outlineOrder)
+	r := s.tree.Row(id)
+	l := sigil.FromFields(r.Fields)
+	path = s.name(r, l, path)
+	*touch = max(*touch, r.Modified)
+	s.countState(r, l)
+	for _, tag := range l.Tags {
+		s.tagged[tag]++
+	}
+	if l.Context != "" {
+		s.contexted[l.Context]++
+	}
+	s.readPick(r, l)
+	if to := r.Fields[fieldLink]; to != "" {
+		s.pointers[to] = append(s.pointers[to], id)
+	}
+	// Parked work, and everything under it, is out of every computed
+	// list. Today is a pick, so it is the one list that still shows it.
+	hidden = hidden || l.State == sigil.Parked
+	if !hidden {
+		s.readDue(id, l)
+		s.readWork(r, l, stat)
+		if stat != nil {
+			s.readStat(l, stat)
 		}
 	}
+	totals := rowTotals{own: countTask(l)}
+	for _, kid := range s.tree.Children(id) {
+		totals.under.add(s.visit(kid, stat, touch, hidden, path))
+	}
+	s.totals[id] = totals
+	all := totals.under
+	all.add(totals.own)
+	return all
+}
+
+// name offers a row to the pickers and returns the path of the rows under it.
+func (s *scanning) name(r *outline.Row, l sigil.Line, path string) string {
+	label := strings.TrimSuffix(l.Text, ":")
+	if r.Parent == "" {
+		return label
+	}
+	if strings.HasSuffix(l.Text, ":") {
+		s.headings = append(s.headings, entry{kind: kindHeading, id: r.ID, label: path + " › " + label})
+	} else if l.Text != "" {
+		s.rowNames = append(s.rowNames, entry{kind: kindRow, id: r.ID, label: l.Text, hint: path})
+	}
+	return path + " › " + label
+}
+
+// countState counts what is done, by day, and what is being done.
+func (s *scanning) countState(r *outline.Row, l sigil.Line) {
+	switch l.State {
+	case sigil.Done:
+		on := s.dayOf(s.changedAt(r.ID))
+		if i, ok := s.weekDay[on]; ok && s.project != "" && r.ID != s.project {
+			w := s.projectWeek[s.project]
+			w[i]++
+			s.projectWeek[s.project] = w
+		}
+		if on == s.day {
+			s.doneToday++
+		} else if s.before[on] {
+			s.doneOn[on]++
+		}
+	case sigil.Doing:
+		s.doing++
+		s.doingRow = r.ID
+		if r.Fields[fieldResume] == "" {
+			s.bare = append(s.bare, r.ID)
+		}
+	}
+}
+
+// readPick lists a row in Today, which holds what was picked, and what was
+// set to start today.
+func (s *scanning) readPick(r *outline.Row, l sigil.Line) {
+	if !isPicked(r.Fields, l, s.day) && (l.StartOn(s.asOf) != s.day || l.State == "") {
+		return
+	}
+	s.listed[kindToday] = append(s.listed[kindToday], r.ID)
+	if !l.Closed() {
+		s.picks++
+	}
+	if l.State == sigil.Waiting {
+		s.waitPicks++
+	}
+	if carried(r.Fields, l, s.day) {
+		s.missed[r.ID] = true
+	}
+}
+
+// readDue counts what is overdue and the deliveries of each day.
+func (s *scanning) readDue(id string, l sigil.Line) {
+	if l.State != "" && !l.Closed() && l.Due != "" && l.Due < s.day {
+		s.overdue++
+	}
+	if !delivery(l) {
+		return
+	}
+	// A delivery is a task still to do with a deadline; near, it is
+	// one of the demands the day has to order.
+	if l.Due <= s.nearDay {
+		s.near = append(s.near, id)
+	}
+	s.dueOn[l.Due]++
+}
+
+// readWork lists what is waiting, stale, ready and unlocked.
+func (s *scanning) readWork(r *outline.Row, l sigil.Line, stat *entry) {
+	switch l.State {
+	case sigil.Waiting:
+		s.listed[kindWaiting] = append(s.listed[kindWaiting], r.ID)
+		return
+	case sigil.Open, sigil.Doing:
+	default:
+		return
+	}
+	// Work not due to start yet has not been neglected.
+	if s.millis-r.Modified > staleAfter.Milliseconds() && !l.Later(s.asOf) {
+		s.listed[kindStale] = append(s.listed[kindStale], r.ID)
+	}
+	if l.Text == "" || l.Start > s.day || s.blocked(r, l) {
+		return
+	}
+	s.ready[r.ID] = true
+	if l.State == sigil.Open {
+		if completion := s.unacknowledgedCompletion(r); completion != "" {
+			s.unlocked[r.ID] = completion
+			s.listed[kindUnlocked] = append(s.listed[kindUnlocked], r.ID)
+		}
+	}
+	// A project's next action is its first row, in outline order, that can
+	// be worked on now: so the order of its rows is its priority.
+	if stat != nil && !s.nextFound {
+		s.next[r.ID], s.nextFound = true, true
+	}
+	if !s.firstFound[r.Parent] {
+		s.first[r.ID], s.firstFound[r.Parent] = true, true
+	}
+}
+
+// readStat adds a task to what its project's entry says.
+func (s *scanning) readStat(l sigil.Line, stat *entry) {
+	if l.State != sigil.Open && l.State != sigil.Doing && l.State != sigil.Waiting {
+		return
+	}
+	stat.idle = false
+	stat.open++
+	if l.Due == "" {
+		return
+	}
+	if _, days := sigil.DueLabel(l.Due, s.asOf); days < 0 {
+		stat.due = 2
+	} else if days <= dueSoonDays {
+		stat.due = max(stat.due, 1)
+	}
+}
+
+// sortLists puts each computed list in the order it is read in.
+func (s *scanning) sortLists() {
+	today, waiting := s.listed[kindToday], s.listed[kindWaiting]
+	unlocked, stale := s.listed[kindUnlocked], s.listed[kindStale]
+	s.sortToday(today, s.missed, s.closedOf(today))
 	// The soonest delivery leads, ties in outline order.
-	sort.SliceStable(m.near, func(i, j int) bool {
-		return m.tree.Row(m.near[i]).Fields[sigil.FieldDue] < m.tree.Row(m.near[j]).Fields[sigil.FieldDue]
+	sort.SliceStable(s.near, func(i, j int) bool {
+		return s.tree.Row(s.near[i]).Fields[sigil.FieldDue] < s.tree.Row(s.near[j]).Fields[sigil.FieldDue]
 	})
-
 	// Longest waiting and longest untouched first: the top is what to chase.
-	sort.SliceStable(lists[kindWaiting], func(i, j int) bool {
-		return m.changedAt(lists[kindWaiting][i]) < m.changedAt(lists[kindWaiting][j])
+	sort.SliceStable(waiting, func(i, j int) bool {
+		return s.changedAt(waiting[i]) < s.changedAt(waiting[j])
 	})
-	sort.SliceStable(lists[kindUnlocked], func(i, j int) bool {
-		return m.unlockTime(lists[kindUnlocked][i]) > m.unlockTime(lists[kindUnlocked][j])
+	sort.SliceStable(unlocked, func(i, j int) bool {
+		return s.unlockTime(unlocked[i]) > s.unlockTime(unlocked[j])
 	})
-	sort.SliceStable(lists[kindStale], func(i, j int) bool {
-		return m.tree.Row(lists[kindStale][i]).Modified < m.tree.Row(lists[kindStale][j]).Modified
+	sort.SliceStable(stale, func(i, j int) bool {
+		return s.tree.Row(stale[i]).Modified < s.tree.Row(stale[j]).Modified
 	})
+}
 
-	// The review list: every active project, the longest untouched first.
-	m.stats = map[string]entry{}
-	review := make([]entry, len(projects))
-	copy(review, projects)
+// countPicks notes what is in Today, and the picks with no size.
+func (s *scanning) countPicks() {
+	today := s.listed[kindToday]
+	s.inToday = make(map[string]bool, len(today))
+	for _, id := range today {
+		s.inToday[id] = true
+		// A pick with no estimate and no step under it has no defined size.
+		l := sigil.FromFields(s.tree.Row(id).Fields)
+		if _, sized := estimateOf(l); !sized && todo(l) && !s.taskUnder(id) {
+			s.unsized++
+		}
+	}
+}
+
+// listReview lists every active project, the longest untouched first.
+func (s *scanning) listReview(projects []entry) {
+	s.stats = map[string]entry{}
+	review := slices.Clone(projects)
 	sort.SliceStable(review, func(i, j int) bool { return review[i].age > review[j].age })
 	for _, p := range review {
-		m.stats[p.id] = p
-		lists[kindReview] = append(lists[kindReview], p.id)
+		s.stats[p.id] = p
+		s.listed[kindReview] = append(s.listed[kindReview], p.id)
 	}
+}
 
-	m.filters = m.filters[:0]
-	for _, id := range m.tree.Children(filtersID) {
-		f := m.tree.Row(id).Fields
-		m.filters = append(m.filters, savedFilter{ID: id, Name: f[sigil.FieldText], Root: f[fieldRoot], Query: f[fieldQuery], Flat: f[fieldFlat] != ""})
+// listFilters reads the saved filters, then the built-in ones, each unless
+// one is saved under its name.
+func (s *scanning) listFilters() {
+	s.filters = s.filters[:0]
+	for _, id := range s.tree.Children(filtersID) {
+		f := s.tree.Row(id).Fields
+		s.filters = append(s.filters, savedFilter{ID: id, Name: f[sigil.FieldText], Root: f[fieldRoot], Query: f[fieldQuery], Flat: f[fieldFlat] != ""})
 	}
-	// The built-in filters follow, each unless one is saved under its name.
 	for _, b := range builtins {
-		if !slices.ContainsFunc(m.filters, func(f savedFilter) bool { return f.Name == b.Name }) {
-			m.filters = append(m.filters, b)
+		if !slices.ContainsFunc(s.filters, func(f savedFilter) bool { return f.Name == b.Name }) {
+			s.filters = append(s.filters, b)
 		}
 	}
+}
 
-	m.lists = lists
-	m.tags, m.tagUse = tagsByUse(tagUse), tagUse
-	m.contexts, m.contextUse = tagsByUse(contextUse), contextUse
+// entries are the sidebar's destinations, in order.
+func (s *scanning) entries(projects []entry) []entry {
 	// The Inbox counts what is left to file or finish, so it empties as the
 	// header's count does.
 	inbox := 0
-	for _, id := range m.tree.Children(inboxID) {
-		if !sigil.FromFields(m.tree.Row(id).Fields).Closed() {
+	for _, id := range s.tree.Children(inboxID) {
+		if !sigil.FromFields(s.tree.Row(id).Fields).Closed() {
 			inbox++
 		}
 	}
-	m.side = []entry{
+	side := []entry{
 		{kind: kindInbox, label: "Inbox", count: inbox},
-		{kind: kindToday, label: "Today", count: picked, done: picked == 0 && len(lists[kindToday]) > 0},
-		{kind: kindWaiting, label: "Waiting", count: len(lists[kindWaiting])},
+		{kind: kindToday, label: "Today", count: s.picks, done: s.picks == 0 && len(s.listed[kindToday]) > 0},
+		{kind: kindWaiting, label: "Waiting", count: len(s.listed[kindWaiting])},
 	}
-	if n := len(lists[kindUnlocked]); n > 0 {
-		m.side = append(m.side, entry{kind: kindUnlocked, label: "Unlocked", count: n})
+	if n := len(s.listed[kindUnlocked]); n > 0 {
+		side = append(side, entry{kind: kindUnlocked, label: "Unlocked", count: n})
 	}
-	m.side = append(m.side, entry{kind: kindStale, label: "Stale", count: len(lists[kindStale])})
+	side = append(side, entry{kind: kindStale, label: "Stale", count: len(s.listed[kindStale])})
 	// The saved filters follow the lists, in the order they were saved.
-	for _, f := range m.filters {
-		// The built-in ones are reached with f: saved under its own name,
+	for _, f := range s.filters {
+		// The built-in ones are reached with F: saved under its own name,
 		// one becomes the user's and takes a place here.
 		if !f.Builtin {
-			m.side = append(m.side, entry{kind: kindFilter, id: f.Name, label: "/" + f.Name})
+			side = append(side, entry{kind: kindFilter, id: f.Name, label: "/" + f.Name})
 		}
 	}
-	m.side = append(append(m.side, entry{kind: kindProjects, label: "Projects"}), projects...)
+	return append(append(side, entry{kind: kindProjects, label: "Projects"}), projects...)
 }
 
 // open shows a sidebar destination in the outline pane.
