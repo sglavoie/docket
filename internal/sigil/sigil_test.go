@@ -272,15 +272,14 @@ func TestShiftMovesADayFromWhereItIs(t *testing.T) {
 
 func TestAColourIsANameOrAHexValue(t *testing.T) {
 	cases := map[string]string{
-		"teal": "teal", "Teal": "teal", "grey": "gray", "violet": "purple",
-		"#3FA7C4": "#3fa7c4", "#abc": "#aabbcc",
+		"teal": "teal", "Teal": "teal", "#3FA7C4": "#3fa7c4", "#abc": "#aabbcc",
 	}
 	for in, want := range cases {
 		if got, ok := ParseColor(in); !ok || got != want {
 			t.Errorf("ParseColor(%q) = %q, %v; want %q", in, got, ok, want)
 		}
 	}
-	for _, in := range []string{"", "tael", "3fa7c4", "#3fa7c", "#ggg", "#"} {
+	for _, in := range []string{"", "tael", "grey", "violet", "3fa7c4", "#3fa7c", "#ggg", "#"} {
 		if got, ok := ParseColor(in); ok {
 			t.Errorf("ParseColor(%q) = %q; want it unread", in, got)
 		}

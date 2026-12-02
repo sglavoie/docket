@@ -2080,7 +2080,7 @@ grammar cannot read also stays prose (`@alice`, `#123`, `$5`). `\#tag` keeps a r
 | `//` | `state` | The word `//` leading the line: the row is a note (see Default state) |
 | `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed` and `$project` are read by the filter only: they are not states |
 | `##context` | `context` | A tag's name, without a value: `##home`, `##phone`. A row has one; a later one replaces it. `##` alone and `##1` stay prose |
-| `~colour` | `color` | A colour name: `red`, `orange`, `yellow`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `magenta`, `pink`, `brown`, `gray` (also `grey`, `violet`); or a hex value, `#rgb` or `#rrggbb`, stored as `#rrggbb`. Read on any row, drawn on projects only. The filter reads `~` as a time instead |
+| `~colour` | `color` | A colour name: `red`, `orange`, `yellow`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `magenta`, `pink`, `brown`, `gray`; or a hex value, `#rgb` or `#rrggbb`, stored as `#rrggbb`. Read on any row, drawn on projects only. The filter reads `~` as a time instead |
 | `%name` | | On the capture line only: the project or heading to file the row in |
 
 `#est` values are numbers with `m`, `h` or `d` (a day is 8 hours); a bare

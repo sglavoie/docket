@@ -482,15 +482,10 @@ var ColorNames = []string{
 	"blue", "indigo", "purple", "magenta", "pink", "brown", "gray",
 }
 
-var colorAliases = map[string]string{"grey": "gray", "violet": "purple"}
-
-// ParseColor reads a colour: one of ColorNames or an alias, or a hex value
-// as #rgb or #rrggbb, kept as #rrggbb in small letters.
+// ParseColor reads a colour: one of ColorNames, or a hex value as #rgb or
+// #rrggbb, kept as #rrggbb in small letters.
 func ParseColor(s string) (string, bool) {
 	s = strings.ToLower(s)
-	if a, ok := colorAliases[s]; ok {
-		return a, true
-	}
 	if slices.Contains(ColorNames, s) {
 		return s, true
 	}

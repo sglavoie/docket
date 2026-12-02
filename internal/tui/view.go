@@ -1200,28 +1200,11 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	// it and the rows: folded to its first line unless it was opened, and
 	// scrolling with the rows as part of the first. Stepped into, it takes the
 	// whole pane and scrolls by its caret.
-	var body []string
 	bodyEdit := edit != nil && edit.body
-	var bodyLayout editLayout
 	if bodyEdit {
 		edit = nil
 	}
-	if id := m.bodyRow(); id != "" {
-		bw := m.bodyWidth(w)
-		switch {
-		case bodyEdit && len(m.edit.buf) == 0 && m.edit.normal:
-			body = []string{m.colors().dim + ansi.Truncate("no body · A writes one", bw, "…") + sgrReset}
-			bodyLayout = editLayout{lines: body, pos: []textPoint{{0, 0}}}
-		case bodyEdit:
-			bodyLayout = m.edit.wrapped(bw, nil)
-			body = bodyLayout.lines
-		case m.tree.Row(id).Fields[fieldBody] == "":
-		case m.bodyOpen(id):
-			body = m.bodyWrapped(m.tree.Row(id).Fields[fieldBody], bw)
-		default:
-			body = []string{m.bodyFolded(m.tree.Row(id).Fields[fieldBody], bw)}
-		}
-	}
+	body, bodyLayout := m.bodyLayout(w, bodyEdit)
 	ruleAfter := len(body) > 0 && len(m.vis) > 0 && !bodyEdit
 	bodyH := len(body)
 	if ruleAfter {
@@ -1281,48 +1264,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 		return used
 	}
 
-	// A row landed on from afar, and not on screen, is shown mid-pane; zt, zz
-	// and zb place the cursor's row wherever it is.
-	afar := m.centre && m.cursor < len(m.vis) && (m.cursor < m.top || span(m.top, m.cursor) > listH)
-	if m.scroll != 0 && m.cursor < len(m.vis) || afar {
-		m.top = m.cursor
-		above := listH - height(m.cursor)
-		switch m.scroll {
-		case 't':
-			above = 0
-		case 'z', 0:
-			above /= 2
-		}
-		for m.top > 0 {
-			n := height(m.top - 1)
-			if n > above {
-				break
-			}
-			m.top, above = m.top-1, above-n
-		}
-	}
-	m.centre, m.scroll = false, 0
-	if m.nudge != 0 && len(m.vis) > 0 {
-		// Ctrl+E and Ctrl+Y scroll the rows and keep the cursor on the pane,
-		// moving it only as far as it has to go.
-		m.top = max(0, min(m.top+m.nudge, len(m.vis)-1))
-		for m.top > 0 && span(m.top-1, len(m.vis)-1) <= listH {
-			m.top-- // no gap at the end
-		}
-		m.cursor = max(m.cursor, m.top)
-		for m.cursor > m.top && span(m.top, m.cursor) > listH {
-			m.cursor--
-		}
-	}
-	m.nudge = 0
-	// Keep the cursor's row whole on screen, and leave no gap at the end.
-	m.top = max(0, min(m.top, m.cursor))
-	for m.top < m.cursor && span(m.top, m.cursor) > listH {
-		m.top++
-	}
-	for m.top > 0 && span(m.top-1, len(m.vis)-1) <= listH {
-		m.top--
-	}
+	m.placeTop(listH, height, span)
 
 	// A jump's scroll eases in from where the pane was drawn.
 	from := m.glideTop(m.top)
@@ -1385,50 +1327,9 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			}
 			state = sigil.Parse(string(e.buf), notes, m.today()).State
 		}
-		glyph := m.stateGlyph(state, kids, m.isFolded(v.id))
-		if state == sigil.Doing && m.pulseOn() {
-			glyph = m.pulseGlyph()
-		}
-		if fade := m.closedFade(r); fade != "" && i != m.cursor && !m.picked[v.id] {
-			glyph = strings.Replace(glyph, m.colors().dim, fade, 1)
-		}
-		if m.closeFrame > 0 && m.flashed[v.id] && state == sigil.Done {
-			// A row just finished draws its circle filling to a check.
-			glyph = m.colors().accent + closeSweep[m.closeFrame-1] + sgrReset
-		}
-		if m.at.list == kindReview && state == "" {
-			// Every row in review is a project, so a note's dot says nothing;
-			// one parked or closed during the review keeps its glyph.
-			glyph = " "
-		}
-		gutter := " "
-		if i == m.cursor {
-			gutter = m.colors().accent + "▌" + sgrReset
-			if m.sideFocus {
-				gutter = m.colors().dim + "▌" + sgrReset
-			}
-		}
-		mark := " "
-		if m.picked[v.id] {
-			mark = m.colors().accent + "┃" + sgrReset
-		}
+		glyph := m.rowGlyph(i, state, kids)
+		number, blank, gutter, mark := m.rowMargin(i)
 		indent := m.guides(i, false)
-		// With :numbers, each row says how far it is from the cursor, so a
-		// count is read off the screen and not guessed.
-		number, blank := "", strings.Repeat(" ", m.numberCols())
-		if m.numbers {
-			// The cursor's own row says where it stands, from 1, which a
-			// count before G or gg goes back to.
-			d := i - m.cursor
-			if d < 0 {
-				d = -d
-			}
-			number = m.colors().dim + fmt.Sprintf("%*d ", m.numberCols()-1, d) + sgrReset
-			if i == m.cursor {
-				number = fmt.Sprintf("%-*d ", m.numberCols()-1, i+1)
-			}
-		}
-
 		// A deleted row fades where it stood before the rows close up.
 		for _, g := range m.ghostsBefore(v.id, w) {
 			if len(lines) < h {
@@ -1499,17 +1400,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 					line += strings.Repeat(" ", max(w-ansi.StringWidth(line)-ansi.StringWidth(cells), 0)) + cells
 				}
 			}
-			// A copy's flash wins over the selection, which wins over the cursor; only the focused pane is live.
-			background := ""
-			if m.flashed[v.id] {
-				background = m.colors().flash
-			} else if m.picked[v.id] {
-				background = m.colors().selection
-			} else if i == m.cursor && !m.sideFocus {
-				background = m.settling(v.id, m.colors().cursor)
-			} else {
-				background = m.settling(v.id, "")
-			}
+			background := m.rowBackground(i)
 			lines = append(lines, m.tint(line, w, background))
 		}
 		// A row that has just appeared eases in after the one above it.
@@ -1533,10 +1424,164 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	for len(lines) < h {
 		lines = append(lines, "")
 	}
-	if moment := m.moment(); len(moment) > 0 && !bodyEdit && (len(m.vis) == 0 || drawn == len(m.vis) && whole) {
+	if !bodyEdit {
+		m.drawEmpty(lines, 1+len(body), w, len(m.vis) == 0 || drawn == len(m.vis) && whole)
+	}
+	return lines, caret, inlineResume
+}
+
+// bodyLayout is the body drawn above the rows, and where its characters stand
+// while the caret is in it.
+func (m *Model) bodyLayout(w int, bodyEdit bool) (body []string, bodyLayout editLayout) {
+	if id := m.bodyRow(); id != "" {
+		bw := m.bodyWidth(w)
+		switch {
+		case bodyEdit && len(m.edit.buf) == 0 && m.edit.normal:
+			body = []string{m.colors().dim + ansi.Truncate("no body · A writes one", bw, "…") + sgrReset}
+			bodyLayout = editLayout{lines: body, pos: []textPoint{{0, 0}}}
+		case bodyEdit:
+			bodyLayout = m.edit.wrapped(bw, nil)
+			body = bodyLayout.lines
+		case m.tree.Row(id).Fields[fieldBody] == "":
+		case m.bodyOpen(id):
+			body = m.bodyWrapped(m.tree.Row(id).Fields[fieldBody], bw)
+		default:
+			body = []string{m.bodyFolded(m.tree.Row(id).Fields[fieldBody], bw)}
+		}
+	}
+	return body, bodyLayout
+}
+
+// rowBackground is the colour a row is drawn on. A copy's flash wins over the
+// selection, which wins over the cursor; only the focused pane is live.
+func (m *Model) rowBackground(i int) string {
+	v := m.vis[i]
+	background := ""
+	if m.flashed[v.id] {
+		background = m.colors().flash
+	} else if m.picked[v.id] {
+		background = m.colors().selection
+	} else if i == m.cursor && !m.sideFocus {
+		background = m.settling(v.id, m.colors().cursor)
+	} else {
+		background = m.settling(v.id, "")
+	}
+	return background
+}
+
+// placeTop settles the first row drawn: as a key asked for, and so the
+// cursor's row is whole on screen with no gap at the end. height is the lines
+// a row takes, span those of a run of rows.
+func (m *Model) placeTop(listH int, height func(int) int, span func(from, to int) int) {
+	// A row landed on from afar, and not on screen, is shown mid-pane; zt, zz
+	// and zb place the cursor's row wherever it is.
+	afar := m.centre && m.cursor < len(m.vis) && (m.cursor < m.top || span(m.top, m.cursor) > listH)
+	if m.scroll != 0 && m.cursor < len(m.vis) || afar {
+		m.top = m.cursor
+		above := listH - height(m.cursor)
+		switch m.scroll {
+		case 't':
+			above = 0
+		case 'z', 0:
+			above /= 2
+		}
+		for m.top > 0 {
+			n := height(m.top - 1)
+			if n > above {
+				break
+			}
+			m.top, above = m.top-1, above-n
+		}
+	}
+	m.centre, m.scroll = false, 0
+	if m.nudge != 0 && len(m.vis) > 0 {
+		// Ctrl+E and Ctrl+Y scroll the rows and keep the cursor on the pane,
+		// moving it only as far as it has to go.
+		m.top = max(0, min(m.top+m.nudge, len(m.vis)-1))
+		for m.top > 0 && span(m.top-1, len(m.vis)-1) <= listH {
+			m.top-- // no gap at the end
+		}
+		m.cursor = max(m.cursor, m.top)
+		for m.cursor > m.top && span(m.top, m.cursor) > listH {
+			m.cursor--
+		}
+	}
+	m.nudge = 0
+	// Keep the cursor's row whole on screen, and leave no gap at the end.
+	m.top = max(0, min(m.top, m.cursor))
+	for m.top < m.cursor && span(m.top, m.cursor) > listH {
+		m.top++
+	}
+	for m.top > 0 && span(m.top-1, len(m.vis)-1) <= listH {
+		m.top--
+	}
+}
+
+// rowGlyph is the state drawn before a row, as it fades, breathes or sweeps.
+func (m *Model) rowGlyph(i int, state string, kids int) string {
+	v := m.vis[i]
+	r := m.tree.Row(v.id)
+	glyph := m.stateGlyph(state, kids, m.isFolded(v.id))
+	if state == sigil.Doing && m.pulseOn() {
+		glyph = m.pulseGlyph()
+	}
+	if fade := m.closedFade(r); fade != "" && i != m.cursor && !m.picked[v.id] {
+		glyph = strings.Replace(glyph, m.colors().dim, fade, 1)
+	}
+	if m.closeFrame > 0 && m.flashed[v.id] && state == sigil.Done {
+		// A row just finished draws its circle filling to a check.
+		glyph = m.colors().accent + closeSweep[m.closeFrame-1] + sgrReset
+	}
+	if m.at.list == kindReview && state == "" {
+		// Every row in review is a project, so a note's dot says nothing;
+		// one parked or closed during the review keeps its glyph.
+		glyph = " "
+	}
+	return glyph
+}
+
+// rowMargin is what stands left of a row: its number under :numbers, the
+// blank its wrapped lines leave there, the cursor's mark and the selection's.
+func (m *Model) rowMargin(i int) (number, blank, gutter, mark string) {
+	v := m.vis[i]
+	gutter = " "
+	if i == m.cursor {
+		gutter = m.colors().accent + "▌" + sgrReset
+		if m.sideFocus {
+			gutter = m.colors().dim + "▌" + sgrReset
+		}
+	}
+	mark = " "
+	if m.picked[v.id] {
+		mark = m.colors().accent + "┃" + sgrReset
+	}
+	// With :numbers, each row says how far it is from the cursor, so a
+	// count is read off the screen and not guessed.
+	blank = strings.Repeat(" ", m.numberCols())
+	if m.numbers {
+		// The cursor's own row says where it stands, from 1, which a
+		// count before G or gg goes back to.
+		d := i - m.cursor
+		if d < 0 {
+			d = -d
+		}
+		number = m.colors().dim + fmt.Sprintf("%*d ", m.numberCols()-1, d) + sgrReset
+		if i == m.cursor {
+			number = fmt.Sprintf("%-*d ", m.numberCols()-1, i+1)
+		}
+	}
+	return number, blank, gutter, mark
+}
+
+// drawEmpty fills the room the rows leave: a moment when nothing is left to
+// do here, or why a pane is empty. The rows start at line start, and all says
+// that every row is on screen.
+func (m *Model) drawEmpty(lines []string, start, w int, all bool) {
+	h := len(lines)
+	if moment := m.moment(); len(moment) > 0 && all {
 		// A pane with nothing left to do here says so in the middle of the
 		// room the rows leave, as a moment and not a hint.
-		used := 1 + len(body)
+		used := start
 		for i := len(lines) - 1; i >= used; i-- {
 			if lines[i] != "" {
 				used = i + 1
@@ -1556,13 +1601,12 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			}
 			moment = nil
 		}
-		if len(m.vis) == 0 && moment != nil && 1+len(body) < h {
-			lines[1+len(body)] = "  " + ansi.Truncate(m.keyed(m.emptyText(), m.colors().dim), max(w-2, 1), "…")
+		if len(m.vis) == 0 && moment != nil && start < h {
+			lines[start] = "  " + ansi.Truncate(m.keyed(m.emptyText(), m.colors().dim), max(w-2, 1), "…")
 		}
-	} else if len(m.vis) == 0 && 1+len(body) < h && !bodyEdit {
-		lines[1+len(body)] = "  " + ansi.Truncate(m.keyed(m.emptyText(), m.colors().dim), max(w-2, 1), "…")
+	} else if len(m.vis) == 0 && start < h {
+		lines[start] = "  " + ansi.Truncate(m.keyed(m.emptyText(), m.colors().dim), max(w-2, 1), "…")
 	}
-	return lines, caret, inlineResume
 }
 
 // carriedDay is the day every carried pick in Today was made, when they
