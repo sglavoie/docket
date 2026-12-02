@@ -12,7 +12,7 @@ import AppKit
 /// word, `~colour`, and `%name` for a project or heading. ↑/↓ choose, Tab
 /// takes one, Enter takes one unless the word already stands as typed, and
 /// Esc closes the list before the panel. What it offers is read from
-/// `docket ls` as the panel opens.
+/// `docket --capture-vocabulary` as the panel opens.
 final class QuickCapturePanel: NSObject, NSTextFieldDelegate, NSWindowDelegate,
     NSTableViewDataSource, NSTableViewDelegate {
     /// Sends one line and reports the outcome on the main thread.

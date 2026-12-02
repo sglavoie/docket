@@ -59,7 +59,6 @@ targets:
       - sdk: IOSurface.framework
       - sdk: QuartzCore.framework
       - sdk: UniformTypeIdentifiers.framework
-      - sdk: CoreSpotlight.framework
     scheme:
       testTargets:
         - DocketAppTests

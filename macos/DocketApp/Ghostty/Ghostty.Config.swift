@@ -98,23 +98,6 @@ extension Ghostty {
             home.appendingPathComponent(".config/docket-app/ghostty.conf")
         }
 
-        /// Moves `~/.config/tt-app`, where the app kept this file before its
-        /// rename to Docket, to `~/.config/docket-app`, once: only while the old
-        /// directory exists and the new one does not. A failed move is logged and
-        /// the app starts without the file, as it would with none.
-        static func adoptLegacyUserConfig(
-            home: URL = FileManager.default.homeDirectoryForCurrentUser, fileManager: FileManager = .default
-        ) {
-            let legacy = home.appendingPathComponent(".config/tt-app")
-            let current = userConfigURL(home: home).deletingLastPathComponent()
-            guard fileManager.fileExists(atPath: legacy.path), !fileManager.fileExists(atPath: current.path) else { return }
-            do {
-                try fileManager.moveItem(at: legacy, to: current)
-            } catch {
-                NSLog("Docket: moving %@ to %@ failed: %@", legacy.path, current.path, error.localizedDescription)
-            }
-        }
-
         private(set) var config: ghostty_config_t? {
             didSet {
                 guard let old = oldValue else { return }

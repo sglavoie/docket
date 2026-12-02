@@ -2288,7 +2288,9 @@ by itself; [`macos/README.md`](macos/README.md) is its contract. Quick capture
 is `docket add`, and the overdue count it shows is `docket ls '@overdue'`.
 Quick capture completes a sigil being typed as the capture line does. For
 `%name`, it offers projects and the full paths of headings that a single
-word can reach unambiguously, from what `docket ls` prints.
+word can reach unambiguously. Its internal `--capture-vocabulary` query
+lists what each sigil takes and those words from a read-only snapshot, so
+the app holds no copy of the grammar.
 Before Enter submits the line, it previews the destination, the first
 unmatched `%name` and the resolved deadline and start date. Its internal
 `--capture-preview` query uses the Go capture parser and a read-only

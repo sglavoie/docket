@@ -100,7 +100,7 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(titles(help), ["Docket Specification", "Report an Issue…"])
         XCTAssertEqual(help.item(withTitle: "Docket Specification")?.action, MainMenu.showGuide)
         XCTAssertEqual(help.item(withTitle: "Report an Issue…")?.action, MainMenu.reportIssue)
-        XCTAssertEqual(MainMenu.guideURL.absoluteString, "https://github.com/sglavoie/docket/blob/v2/SPEC.md")
+        XCTAssertEqual(MainMenu.guideURL.absoluteString, "https://github.com/sglavoie/docket/blob/main/SPEC.md")
         XCTAssertEqual(MainMenu.issuesURL.absoluteString, "https://github.com/sglavoie/docket/issues")
     }
 

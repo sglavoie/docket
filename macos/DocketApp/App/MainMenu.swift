@@ -29,7 +29,7 @@ enum MainMenu {
     /// Docket's repository, which the guide and issue links are read from.
     static let repositoryURL = URL(string: "https://github.com/sglavoie/docket")!
     /// The contract, read on GitHub: an installed app carries no docs tree.
-    static let guideURL = repositoryURL.appendingPathComponent("blob/v2/SPEC.md")
+    static let guideURL = repositoryURL.appendingPathComponent("blob/main/SPEC.md")
     static let issuesURL = repositoryURL.appendingPathComponent("issues")
 
     /// `captureHotKey` is the live quick-capture shortcut, shown on its item.

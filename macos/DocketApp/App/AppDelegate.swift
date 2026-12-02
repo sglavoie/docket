@@ -1,5 +1,4 @@
 import AppKit
-import CoreSpotlight
 import GhosttyKit
 import UserNotifications
 
@@ -55,7 +54,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
             return
         }
         guard !Self.isRunningTests else { return }
-        Ghostty.Config.adoptLegacyUserConfig()
         setUpShell()
 
         let detected = LaunchEnvironment.current()
@@ -471,13 +469,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         }
         quickCapture.readVocabulary = { [weak self] done in
             guard let target = self?.commandTarget else { return done(nil) }
-            // The whole outline, as :export writes it: its tags, contexts and places.
-            DocketCommand.run(target, arguments: ["ls"], timeout: 20) { result in
-                guard result.succeeded else { return done(nil) }
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let vocabulary = DocketVocabulary(export: result.stdout)
-                    DispatchQueue.main.async { done(vocabulary) }
-                }
+            DocketCommand.run(target, arguments: ["--capture-vocabulary"], timeout: 20) { result in
+                done(result.succeeded
+                    ? try? JSONDecoder().decode(DocketVocabulary.self, from: Data(result.stdout.utf8))
+                    : nil)
             }
         }
         overdue.isEnabled = { [weak model] in model?.dockBadge ?? false }
@@ -485,8 +480,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         overdue.onChange = { [weak self] _ in self?.showBadge() }
         overdue.start()
 
-        // An earlier Docket.app indexed rows in Spotlight; nothing opens them now.
-        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: ["io.github.sglavoie.docket.rows"])
         UNUserNotificationCenter.current().delegate = self
         notices.target = { [weak self] in self?.commandTarget }
         notices.preference = { [weak model] notice in

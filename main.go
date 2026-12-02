@@ -63,21 +63,40 @@ const usage = `usage: docket              open the outline
        docket ls            print the whole outline, as :export writes it
        docket --version     print the version`
 
+// readOutline reads a snapshot for one of the Quick Capture panel's queries,
+// or nil when there is no database yet.
+func readOutline() (*outline.Tree, error) {
+	path, err := dbPath()
+	if err != nil {
+		return nil, err
+	}
+	tree, err := store.ReadOutline(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	return tree, nil
+}
+
 // capturePreview is the Quick Capture panel's read-only query. A draft with
 // no routing sigil can only go to the Inbox and needs no database snapshot.
 func capturePreview(line string, now func() int64) error {
 	var tree *outline.Tree
 	if strings.Contains(line, "%") {
-		path, err := dbPath()
-		if err != nil {
+		var err error
+		if tree, err = readOutline(); err != nil {
 			return err
-		}
-		tree, err = store.ReadOutline(path)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("read %s: %w", path, err)
 		}
 	}
 	return json.NewEncoder(os.Stdout).Encode(tui.PreviewCapture(tree, line, now))
+}
+
+// captureVocabulary prints what the Quick Capture panel can complete.
+func captureVocabulary(now func() int64) error {
+	tree, err := readOutline()
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(tui.ReadCaptureVocabulary(tree, now))
 }
 
 func run() error {
@@ -94,6 +113,9 @@ func run() error {
 	}
 	if len(args) == 2 && args[0] == "--capture-preview" {
 		return capturePreview(args[1], now)
+	}
+	if len(args) == 1 && args[0] == "--capture-vocabulary" {
+		return captureVocabulary(now)
 	}
 	if len(args) > 0 && args[0] != "add" && args[0] != "ls" {
 		return errors.New("unknown command " + args[0] + "\n" + usage)

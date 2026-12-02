@@ -2,41 +2,43 @@ import AppKit
 import XCTest
 @testable import Docket
 
-final class DocketVocabularyTests: XCTestCase {
-    static let export = """
-    Inbox
-    \tCall the bank #money #home ##phone
-    \tFix the shed #home @2026-12-01 $doing
-    \t> a body line #notatag
-    \tRead pull request #212 #home #p=1
-    Alpha ~teal
-    \tTUI:
-    \t\tDraw the list #home ##office
-    \tDocs:
-    Client Work $parked
-    \tTUI:
-    """
+/// As `docket --capture-vocabulary` prints it. Both TUI headings answer to the
+/// same word, so neither has one.
+private let vocabularyJSON = """
+{"marks": {
+  "#": [{"name": "home", "count": 4}, {"name": "money", "count": 1}, {"name": "p=1", "count": 1}],
+  "##": [{"name": "office", "count": 1}, {"name": "phone", "count": 1}],
+  "$": [{"name": "open"}, {"name": "doing"}, {"name": "waiting"}, {"name": "done"}],
+  "@": [{"name": "today"}, {"name": "tomorrow"}, {"name": "tue"}, {"name": "thu"}, {"name": "fri"}],
+  "@@": [{"name": "today"}, {"name": "fri"}],
+  "~": [{"name": "teal"}, {"name": "red"}]
+}, "places": [
+  {"label": "Inbox", "key": "inbox"},
+  {"label": "Alpha", "key": "alpha", "word": "alpha"},
+  {"label": "Client Work", "key": "client work", "word": "client"},
+  {"label": "Alpha › TUI", "key": "alpha › tui"},
+  {"label": "Alpha › Docs", "key": "alpha › docs", "word": "docs"},
+  {"label": "Client Work › TUI", "key": "client work › tui"}
+]}
+"""
 
-    func testItReadsTagsContextsAndPlacesFromTheExport() {
-        let v = DocketVocabulary(export: Self.export)
-        XCTAssertEqual(v.tags.map(\.name), ["home", "money", "p"])
-        XCTAssertEqual(v.tags.map(\.count), [4, 1, 1])
-        XCTAssertEqual(v.contexts.map(\.name), ["office", "phone"])
-        XCTAssertEqual(v.places, ["Inbox", "Alpha", "Client Work", "Alpha › TUI", "Alpha › Docs", "Client Work › TUI"])
-        XCTAssertEqual(v.destinations.map { v.places[$0.index] }, ["Alpha", "Client Work", "Alpha › Docs"])
-        XCTAssertEqual(v.destinations.map(\.word), ["alpha", "client", "docs"])
-    }
+private func decodedVocabulary() throws -> DocketVocabulary {
+    try JSONDecoder().decode(DocketVocabulary.self, from: Data(vocabularyJSON.utf8))
 }
 
 final class DocketSigilCompleterTests: XCTestCase {
-    private let vocabulary = DocketVocabulary(export: DocketVocabularyTests.export)
+    private var vocabulary = DocketVocabulary.empty
+
+    override func setUpWithError() throws {
+        vocabulary = try decodedVocabulary()
+    }
 
     private func complete(_ before: String) -> DocketCompletion? {
         DocketSigilCompleter.complete(before, vocabulary: vocabulary)
     }
 
     func testATagListsTheTagsInUseMostUsedFirst() {
-        XCTAssertEqual(complete("Call Sam #")?.items.map(\.insert), ["#home", "#money", "#p"])
+        XCTAssertEqual(complete("Call Sam #")?.items.map(\.insert), ["#home", "#money", "#p=1"])
         let ho = complete("Call Sam #HO")
         XCTAssertEqual(ho?.token, "#HO")
         XCTAssertEqual(ho?.items, [.init(label: "#home", detail: "4", insert: "#home")])
@@ -83,44 +85,15 @@ final class DocketSigilCompleterTests: XCTestCase {
         XCTAssertNil(complete("Call Sam %tu"))
         XCTAssertNil(complete("Call Sam %inb"))
     }
-
-    func testNestedHeadingUsesItsUniqueWordAndFullPath() {
-        let v = DocketVocabulary(export: """
-        Inbox
-        Docket:
-        \t// planning notes
-        \t\tRelease checklists:
-        Other
-        \tRelease:
-        """)
-        let completion = DocketSigilCompleter.complete("File this %check", vocabulary: v)
-        XCTAssertEqual(completion?.items, [
-            .init(label: "Docket › planning notes › Release checklists", detail: "", insert: "%checklists"),
-        ])
-        XCTAssertEqual(completion?.exact, true)
-    }
-
-    func testHeadingRoutingWordUsesTheCaptureParsersCaseMapping() {
-        let v = DocketVocabulary(export: "Inbox\nDocket\n\tİşler:\n\tΣΕΙΡΕΣ:")
-        let completion = DocketSigilCompleter.complete("File this %", vocabulary: v)
-        XCTAssertEqual(completion?.items.map(\.insert), ["%docket", "%işler", "%σειρεσ"])
-    }
-
-    func testRankFollowsTheCaptureLine() {
-        XCTAssertEqual(DocketSigilCompleter.rank("Client Work", "cli"), 0)
-        XCTAssertEqual(DocketSigilCompleter.rank("Client Work", "work"), 1)
-        XCTAssertEqual(DocketSigilCompleter.rank("Client Work", "ork"), 2)
-        XCTAssertEqual(DocketSigilCompleter.rank("Client Work", "cwk"), 3)
-        XCTAssertNil(DocketSigilCompleter.rank("Client Work", "zz"))
-    }
 }
 
 final class QuickCaptureCompletionPanelTests: XCTestCase {
     private var panel: QuickCapturePanel!
 
-    override func setUp() {
+    override func setUpWithError() throws {
         panel = QuickCapturePanel()
-        panel.readVocabulary = { done in done(DocketVocabulary(export: DocketVocabularyTests.export)) }
+        let vocabulary = try decodedVocabulary()
+        panel.readVocabulary = { done in done(vocabulary) }
     }
 
     override func tearDown() {
@@ -217,13 +190,13 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
         XCTAssertEqual(sent, ["Call Sam %docs"])
     }
 
-    func testHeadingSuggestionsAppearWhenTheOutlineArrivesAfterTyping() {
+    func testHeadingSuggestionsAppearWhenTheOutlineArrivesAfterTyping() throws {
         var respond: ((DocketVocabulary?) -> Void)?
         panel.readVocabulary = { respond = $0 }
         panel.show()
         type("Call Sam %do")
         XCTAssertNil(panel.completion)
-        respond?(DocketVocabulary(export: DocketVocabularyTests.export))
+        respond?(try decodedVocabulary())
         XCTAssertEqual(panel.completion?.items.map(\.label), ["Alpha › Docs"])
     }
 

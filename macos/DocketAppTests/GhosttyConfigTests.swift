@@ -32,24 +32,6 @@ final class GhosttyConfigTests: XCTestCase {
         XCTAssertEqual(Ghostty.Config.userConfigURL(home: home).path, "/Users/someone/.config/docket-app/ghostty.conf")
     }
 
-    func testLegacyConfigDirMovesOnceAndNeverOverAnExistingOne() throws {
-        let fm = FileManager.default
-        let legacy = dir.appendingPathComponent(".config/tt-app")
-        try fm.createDirectory(at: legacy, withIntermediateDirectories: true)
-        try "font-size = 15\n".write(to: legacy.appendingPathComponent("ghostty.conf"), atomically: true, encoding: .utf8)
-
-        Ghostty.Config.adoptLegacyUserConfig(home: dir)
-        let adopted = Ghostty.Config.userConfigURL(home: dir)
-        XCTAssertEqual(try String(contentsOf: adopted, encoding: .utf8), "font-size = 15\n")
-        XCTAssertFalse(fm.fileExists(atPath: legacy.path))
-
-        try fm.createDirectory(at: legacy, withIntermediateDirectories: true)
-        try "font-size = 9\n".write(to: legacy.appendingPathComponent("ghostty.conf"), atomically: true, encoding: .utf8)
-        Ghostty.Config.adoptLegacyUserConfig(home: dir)
-        XCTAssertEqual(try String(contentsOf: adopted, encoding: .utf8), "font-size = 15\n")
-        XCTAssertTrue(fm.fileExists(atPath: legacy.path))
-    }
-
     func testOverrideLinesForceCommandAndCloseBehavior() {
         XCTAssertEqual(overrides.lines, [
             "command = direct:/usr/local/bin/docket",

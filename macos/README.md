@@ -192,8 +192,10 @@ full path, as `Docket › Releases`, and taking it inserts that word, as
 `%releases`. `Up` and `Down` choose, `Tab` or a click takes one, `Enter`
 takes one unless the word already files under the first place listed, and
 `Esc` closes the list before the panel. What it
-offers is read with `docket ls`, the whole outline, each time the panel opens
-and after each capture.
+offers is read with `docket --capture-vocabulary`, a read-only query, each
+time the panel opens and after each capture: Docket says what each sigil takes
+and which word files a row in each place, and the panel only narrows that. A
+binary override that predates the query completes nothing.
 
 An open Docket window sees the row at its next key, or within a minute. Change
 or clear the shortcut in Settings › Shortcuts; it is stored as
