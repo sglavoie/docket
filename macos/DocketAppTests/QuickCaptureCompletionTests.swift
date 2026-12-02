@@ -92,6 +92,9 @@ final class QuickCaptureCompletionPanelTests: XCTestCase {
 
     override func setUpWithError() throws {
         panel = QuickCapturePanel()
+        // Losing key hides the panel and drops a pending preview, so another app
+        // taking focus during a wait would time it out.
+        panel.panel.delegate = nil
         let vocabulary = try decodedVocabulary()
         panel.readVocabulary = { done in done(vocabulary) }
     }
