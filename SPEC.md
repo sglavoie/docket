@@ -62,29 +62,28 @@ a rule here changes this file first.
 
 ### Fields
 
-| Field | Milestone | Meaning |
-| --- | --- | --- |
-| `text` | 1 | The row's title |
-| `deleted` | 1 | Tombstone |
-| `state` | 2 | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`; unset is a note |
-| `flag` | 2 | The single priority mark `!` |
-| `due` | 2 | A hard deadline, a calendar day. Never "when I plan to do it" |
-| `tags` | 2 | Space-separated, normalised; a tag may carry a value, as `est=2h` |
-| `changed` | 2 | When `state` last changed, for Waiting and Stale ages |
-| `today` | 3 | The day the row was picked for Today |
-| `todaypos` | 7 | Fractional position in Today; read only while the row is in Today |
-
-| `start` | 5 | Not before this day, a calendar day |
-| `repeat` | 5 | An interval, as in `2w`: the row comes back after it is closed; a waiting row with a start day and no deadline comes back while it waits instead (see Follow-up) |
-| `link` | 13 | The row this one points at |
-| `color` | 19 | A project's colour: a name, or a hex value as `#rrggbb` |
-| `context` | 20 | Where the work is done: one name, normalised as a tag without a value |
-| `pin` | 21 | The row is drawn before its unpinned siblings |
-| `body` | 23 | Free text under the row's line, lines and blanks kept as typed; never read for sigils |
-| `resume` | 28 | Where the row's work was left off: one line, written with `R` (see Left off) |
-| `check` | 31 | What to verify before the row is delivered: one line, written with `C` (see Deliveries) |
-| `completion` | 39 | Identity of a task completion, so the next completion can be acknowledged on its own |
-| `unlockack/…` | 39 | Acknowledgement of one prerequisite completion, kept independently of later ones |
+| Field | Meaning |
+| --- | --- |
+| `text` | The row's title |
+| `deleted` | Tombstone |
+| `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`; unset is a note |
+| `flag` | The single priority mark `!` |
+| `due` | A hard deadline, a calendar day. Never "when I plan to do it" |
+| `tags` | Space-separated, normalised; a tag may carry a value, as `est=2h` |
+| `changed` | When `state` last changed, for Waiting and Stale ages |
+| `today` | The day the row was picked for Today |
+| `todaypos` | Fractional position in Today; read only while the row is in Today |
+| `start` | Not before this day, a calendar day |
+| `repeat` | An interval, as in `2w`: the row comes back after it is closed; a waiting row with a start day and no deadline comes back while it waits instead (see Follow-up) |
+| `link` | The row this one points at |
+| `color` | A project's colour: a name, or a hex value as `#rrggbb` |
+| `context` | Where the work is done: one name, normalised as a tag without a value |
+| `pin` | The row is drawn before its unpinned siblings |
+| `body` | Free text under the row's line, lines and blanks kept as typed; never read for sigils |
+| `resume` | Where the row's work was left off: one line, written with `R` (see Left off) |
+| `check` | What to verify before the row is delivered: one line, written with `C` (see Deliveries) |
+| `completion` | Identity of a task completion, so the next completion can be acknowledged on its own |
+| `unlockack/…` | Acknowledgement of one prerequisite completion, kept independently of later ones |
 
 ## Storage
 
@@ -1712,51 +1711,51 @@ the pane and otherwise moves to the nearest row still drawn, as in Vim. A
 sweep follows the cursor it moves; nothing is selected or changed
 otherwise.
 
-| Keys | Act | Milestone |
-| --- | --- | --- |
-| `j` `k` `gg` `G` | Move; `Home` `End` as `gg` `G`; a count before `gg` `G` names the row; `k` on the first row steps into the body | 1, 10, 23, 25 |
-| `Ctrl+D` `Ctrl+U` | Move half a pane down, up; `Ctrl+F` `Ctrl+B` `PgDn` `PgUp` a whole pane | 7, 10 |
-| `}` `{` `)` `(` | Next, previous sibling; last, first sibling | 12 |
-| `H` `]` `[` | Parent; next, previous heading | 12 |
-| `n` `N` | Next, previous match of the last filter | 12 |
-| `gn` `gN` | Step into the text on what the filter found, first or last place | 18 |
-| `h` `l` | Fold, unfold; step to parent, first child; in lists and flat filters, `h` shows the row where it lives (`Esc` returns), `l` does nothing | 1, 10 |
-| `zc` `zo` | Fold, unfold the row's whole branch | 15 |
-| `zM` `zR` | Fold, unfold every row in the pane | 15 |
-| `zm` `zr` | Fold, unfold one level more of the pane | 24 |
-| `zj` `zk` | Next, previous row with rows under it | 24 |
-| `zt` `zz` `zb` | Draw the cursor's row at the top, middle, bottom of the pane | 15 |
-| `Ctrl+E` `Ctrl+Y` | Scroll the pane a row, or the count, under the cursor | 25 |
-| `Enter` `Esc` | Zoom in, back out | 1 |
-| `o` `O` `A` `I` `cc` | New row below, above; type at end, at start; retype keeping fields | 1, 11 |
-| `gi` | Type again where typing last ended, in that row | 24 |
-| `w` `b` `e` `W` `B` `E` | Step into the row's text, on that word | 13 |
-| `J` `K` | Reorder | 1 |
-| `d` `y` `>` `<` | Delete, copy, indent, outdent: doubled they take rows; a motion takes an inclusive range; `ic` `is` take the rows under the row, the row and its siblings | 1, 7, 11, 13, 14 |
-| `p` `P` | Put the register after or before the row, as new rows | 11 |
-| `gp` `gP` | Put the last copy, whatever was deleted since | 14 |
-| `u` `Ctrl+R` | Undo, redo | 1 |
-| `.` | Repeat the last change to rows | 10, 13 |
-| `x` `!` | Done and back, flag | 2 |
-| `Ctrl+A` `Ctrl+X` | Move the row's deadline, else its start, a day or the count later, earlier | 24 |
-| `^` | Pin, and unpin: drawn first among its siblings | 21 |
-| `t` | Pick for Today, and unpick, a pick carried from an earlier day too | 3, 19 |
-| `Tab` `f` | Sidebar focus, where `A` `I` `cc` `cw` rename the chosen project, `dd` deletes it and `u` `Ctrl+R` undo and redo; go to a project, heading, list or row by name | 3, 13 |
-| `F` | Open a saved or built-in filter by name | 32 |
-| `Ctrl+O` `Ctrl+I` | Back along the places jumps left, and forward | 13 |
-| `g;` `g,` | Back to the rows changed this session, and on again | 17 |
-| `a` `m` | Capture to the Inbox from anywhere; move to a project or heading | 3 |
-| `gf` | Go to the whole project the row is filed in, the cursor on the row; a jump | 22 |
-| `R` | Write where the row's work was left off, read back when it is taken up | 28 |
-| `C` | Write what to check before the row is delivered, read back as its deadline nears | 31 |
-| `L` `gl` | Link the row to another; follow the link | 13 |
-| `gx` | Open the row's first web address, Mail link or file | 16, 33 |
-| `gL` | Go back to the row linking here, or show the unlocked backlinks | 19, 33, 39 |
-| `v` `V` | Pick a row; sweep with motions; `o` while sweeping swaps its ends | 4, 11, 24 |
-| `gv` | Select again the rows last cleared | 24 |
-| `/` `:` | Filter, command; on the filter line `Tab` completes and `Ctrl+T` switches flat and in context | 4, 33 |
-| `:ack` | Acknowledge the unlocked cue on the row or selection | 39 |
-| `#` `@` `$` `*` `-` `~` | Stamp sigils on rows; `~` a colour, so selected projects take one at once | 4, 19 |
+| Keys | Act |
+| --- | --- |
+| `j` `k` `gg` `G` | Move; `Home` `End` as `gg` `G`; a count before `gg` `G` names the row; `k` on the first row steps into the body |
+| `Ctrl+D` `Ctrl+U` | Move half a pane down, up; `Ctrl+F` `Ctrl+B` `PgDn` `PgUp` a whole pane |
+| `}` `{` `)` `(` | Next, previous sibling; last, first sibling |
+| `H` `]` `[` | Parent; next, previous heading |
+| `n` `N` | Next, previous match of the last filter |
+| `gn` `gN` | Step into the text on what the filter found, first or last place |
+| `h` `l` | Fold, unfold; step to parent, first child; in lists and flat filters, `h` shows the row where it lives (`Esc` returns), `l` does nothing |
+| `zc` `zo` | Fold, unfold the row's whole branch |
+| `zM` `zR` | Fold, unfold every row in the pane |
+| `zm` `zr` | Fold, unfold one level more of the pane |
+| `zj` `zk` | Next, previous row with rows under it |
+| `zt` `zz` `zb` | Draw the cursor's row at the top, middle, bottom of the pane |
+| `Ctrl+E` `Ctrl+Y` | Scroll the pane a row, or the count, under the cursor |
+| `Enter` `Esc` | Zoom in, back out |
+| `o` `O` `A` `I` `cc` | New row below, above; type at end, at start; retype keeping fields |
+| `gi` | Type again where typing last ended, in that row |
+| `w` `b` `e` `W` `B` `E` | Step into the row's text, on that word |
+| `J` `K` | Reorder |
+| `d` `y` `>` `<` | Delete, copy, indent, outdent: doubled they take rows; a motion takes an inclusive range; `ic` `is` take the rows under the row, the row and its siblings |
+| `p` `P` | Put the register after or before the row, as new rows |
+| `gp` `gP` | Put the last copy, whatever was deleted since |
+| `u` `Ctrl+R` | Undo, redo |
+| `.` | Repeat the last change to rows |
+| `x` `!` | Done and back, flag |
+| `Ctrl+A` `Ctrl+X` | Move the row's deadline, else its start, a day or the count later, earlier |
+| `^` | Pin, and unpin: drawn first among its siblings |
+| `t` | Pick for Today, and unpick, a pick carried from an earlier day too |
+| `Tab` `f` | Sidebar focus, where `A` `I` `cc` `cw` rename the chosen project, `dd` deletes it and `u` `Ctrl+R` undo and redo; go to a project, heading, list or row by name |
+| `F` | Open a saved or built-in filter by name |
+| `Ctrl+O` `Ctrl+I` | Back along the places jumps left, and forward |
+| `g;` `g,` | Back to the rows changed this session, and on again |
+| `a` `m` | Capture to the Inbox from anywhere; move to a project or heading |
+| `gf` | Go to the whole project the row is filed in, the cursor on the row; a jump |
+| `R` | Write where the row's work was left off, read back when it is taken up |
+| `C` | Write what to check before the row is delivered, read back as its deadline nears |
+| `L` `gl` | Link the row to another; follow the link |
+| `gx` | Open the row's first web address, Mail link or file |
+| `gL` | Go back to the row linking here, or show the unlocked backlinks |
+| `v` `V` | Pick a row; sweep with motions; `o` while sweeping swaps its ends |
+| `gv` | Select again the rows last cleared |
+| `/` `:` | Filter, command; on the filter line `Tab` completes and `Ctrl+T` switches flat and in context |
+| `:ack` | Acknowledge the unlocked cue on the row or selection |
+| `#` `@` `$` `*` `-` `~` | Stamp sigils on rows; `~` a colour, so selected projects take one at once |
 
 A Vim key the outline does not bind (`i`, `s`, `S`, `r`, `X`,
 `D`, `Y`, `U`, `q`) changes nothing and names the outline's way to do
@@ -2310,307 +2309,9 @@ today, as `2 due today · 1 without a check`); and Check in, 14:00 by default, w
 open picks, as `3 of 5 picks still open`. Each has its own switch and time in
 Docket.app's Settings, and choosing one types `Esc`, `f`, `today`, `Enter`.
 
-## Milestones
+## Not planned
 
-1. **Outline editor.** Rows on SQLite, in-place editing, indent, reorder,
-   fold, zoom, undo. *Built.*
-2. **Tasks.** Sigil parsing, states, flag, deadline, row rendering. *Built.*
-3. **Sidebar.** The four lists, projects, parking, `t`, `a`, `m` and `f`.
-   *Built.*
-4. **Filter line.** `/`, stamping, selection, `:` commands. *Built.*
-
-5. **After the trial.** Typing polish, backups, wrapping, paste, persistent
-   undo, start dates, repeating rows, saved filters, review, sync. *Built.*
-
-6. **Before daily use.** A copied database takes its own sync name, a stuck
-   sync file is named, a session left open keeps taking backups, sync works
-   in the folder away from the keys and reads only what is new, and rule 5
-   is held by a test. *Built.*
-
-7. **Outliner.** Indent, outdent and reorder a selected block of adjacent
-   siblings in one undo step. Rows under tasks default to notes; pasted
-   checkboxes explicitly keep their task state. `yy` copies rows and their
-   subtrees for lossless paste under the same kind of parent. `m` and capture
-   `%name` file rows under headings as well as projects. While typing,
-   `Enter` splits a line and `Backspace` at its start joins it into the row
-   above, each in one undo step, in outlines only. `:fold [level]` and `:unfold`
-   control the pane's folds; `Ctrl+D` and `Ctrl+U` move half a pane. Today
-   keeps pick order; `J` and `K` reorder it without moving outline rows. *Built.*
-
-8. **Fluid.** `Up` and `Down` go on typing in the next row. A filter shows
-   matches inside folded rows, reads alternatives (`$open|doing`) and when
-   a state changed (`~7d`). `f` reaches headings. `:archive` shelves closed
-   work under `Archive:`. Web addresses are links. `docket add` captures
-   from a shell. *Built.*
-
-9. **Queries.** `$next` filters each project's next action; `@<date` and
-   `@>date` filter deadline ranges, and a flat deadline filter reads soonest
-   first. `:all` selects every row the pane shows. `m` `Enter` moves the selection
-   `here`, where `o` would open a row. *Built.*
-
-10. **Repeat and reach.** `h` in a list or flat filter shows the cursor's
-   row where it lives; `Esc` returns to the held list or filter on that row.
-   A jump leaves a place to come back to, with its zoom and cursor, and a
-   sidebar visit counts as one jump; since milestone 13 `Ctrl+O` goes back
-   and a blank `f` `Enter` opens the Inbox. Filters read bare `#`
-   and `$` as any tag and any state, and alternatives may mix sigils
-   (`#home|!`, `$waiting|@overdue`, `milk|#food`). `^term` tests ancestors,
-   including above the pane root; `-^term` excludes such ancestry.
-   `:sort [keys]` stably orders siblings or a selected block by deadline,
-   flag, state, or text, within its span and in one undo step.
-   `.` repeats the last stamp or named move; `:help` (or `:h`) opens help.
-   *Built.*
-
-11. **Grammar.** Counts repeat motions, reorder, undo and redo, or take
-   shown rows for an act; each counted act is one undo step. `V` sweeps a
-   selection with motions, preserving earlier picks. `d` and `y` take doubled
-   keys or counted motions and fill the session register and clipboard;
-   each delete is one undo step. `p` and `P` put the register after or before
-   the cursor as new rows in one undo step; Go to moved from `p` to `f`.
-   `A` and `I` open typing at the end and start; `cc` retypes text while
-   keeping fields, as one undo step. The typed row wraps, preserving spaces
-   and sigil colours; arrows move by drawn line and scrolling follows the caret.
-   *Built.*
-
-12. **Motions.** `}` `{` `)` `(` move among siblings, `H` to the parent and
-   `]` `[` between headings, by the shown rows and without folding. `n` and
-   `N` find the next and previous match of the filter on screen or the one
-   last kept or dropped. All take counts, sweep with `V` and complete `d`
-   and `y`. *Built.*
-
-13. **Modal.** `w` `b` `e` step into a row's text, where motions, the
-   operators `d` `c` `y` with text objects, and acts on characters edit it
-   in one undo step. `>` and `<` are operators, doubled as `>>` and `<<`.
-   `.` repeats every change to rows, typed text included, and has a
-   counterpart inside a row. `f` reaches any row by its text. `Ctrl+O` and
-   `Ctrl+I` walk the trail of jumps, replacing the picker's `back`. `L`
-   links a row to another and `gl` follows it. `:numbers` shows each row's
-   count from the cursor. Filters test the rows below with `_term`, and a
-   tag carries a value (`#est=2h`, `#est<3`). *Built.*
-
-14. **Recall.** `:import file` reads back what `:export` wrote. `@++1w` and
-   `@--3d` on the stamp line move a day from where the row has it. The
-   filter, stamp and command lines recall earlier lines with `Up` and
-   `Down`, across restarts. `&` filters by link, and `&.` finds the rows
-   that point at the cursor's row. `gp` and `gP` put the last copy after a
-   delete has replaced the register. Operators take the row objects `ic`
-   and `is`. A row reached from afar is drawn mid-pane. *Built.*
-
-15. **Flow.** Typing opened inside a row ends inside it, so a row takes
-   several changes on one visit; `v` selects there and `*` filters by the
-   word under the caret. A filter groups terms with a bar and brackets
-   standing alone, tests the parent with `<term` and the children with
-   `>term`, and reads `$today`. `zc` and `zo` fold and unfold a whole
-   branch; `zt` `zz` `zb` place the cursor's row in the pane.
-   `:s/old/new` changes text across rows, and `.` repeats it. `docket ls`
-   answers a filter from a shell. *Built.*
-
-16. **Arrival.** Closing a repeating row reopens every done row under it,
-   at any depth, preserving their dates and undoing together. `gl` opens
-   the first web address on a row with no row link. The header counts tasks
-   left to do and sums their `#est` values; headings show done/total across
-   all descendants. Filters read quoted phrases and `$first`, the first
-   workable sibling under each parent. Quoted filter phrases stay plain while
-   typing, without sigil colours or completions; empty phrases are passed over.
-   Dark and light palettes follow the terminal background; cursor and
-   selection backgrounds span wrapped rows,
-   and dates outside this year name their year. An empty interactive launch
-   opens a Welcome tutorial; `:tutor` adds a fresh copy in one undo step.
-   Tutorial repeat and sweep steps include sibling tasks to act on, and
-   its join and sidebar instructions describe the keys' actual outcomes.
-   Help has eight sections walked with `]` and `[`. *Built.*
-
-17. **Feedback.** `u` and `Ctrl+R` say what they took back. A filter draws
-   what it found on its matches. A waiting prefix or operator says what may
-   follow it. Headings and projects are drawn with weight. Dates are typed
-   as they read (`@dec4`, `@jan5-2027`, `@eom`). Typing a `#tag` names
-   the tags in use with their counts. A new outline comes with `/next`,
-   `/week` and `/done`. `g;` and `g,` walk back through the rows changed
-   this session. A Vim key the outline does not bind names what does, and
-   every refusal names the way that works. *Built.*
-
-18. **Seam.** `gn` and `gN` step into a row's text on what the filter
-   found, and `n` and `N` inside a row go on to the next place, row to
-   row. `j` and `k` inside a row go on into the row below and above. The
-   status line reads a filter back in words as it is typed. A filter with
-   a `~` term says when each match changed and reads newest first when
-   flat. Saved filters follow the four lists in the sidebar. `:import`
-   reads TaskPaper, OPML and Bike files. *Built.*
-
-19. **Return.** A row that others link to shows `←` and the way back, and
-   `gl` takes it when the row has no link or address of its own. A pick
-   left undone stays in Today, saying since when, until it is closed or
-   unpicked, below a rule that sets the day's own rows apart, and
-   `$missed` finds those picks. Tags are told apart by colour, and `~colour` gives a
-   project its own, by name or hex. *Built.*
-
-20. **Context.** `##context` gives a row one context, drawn in brackets
-   before its text in the colour its name hashes to. Typed, it is
-   completed and listed as a tag is; the filter reads `##name`, `##` and
-   `-##`, and the stamp line sets and takes it off. *Built.*
-
-21. **Pins.** `^` pins a row, or a project, so it is drawn first among its
-   siblings, and unpinning puts it back where it was. `J` and `K` keep to
-   their group, `:sort` sorts each group, new rows take the pin of where
-   they open, and the filter reads `$pinned`. *Built.*
-
-22. **Home.** `gf` goes from any row to the whole project it is filed in,
-   or the Inbox, with the cursor on the row, the rows above it unfolded and
-   the sidebar on the project. It is a jump, so `Ctrl+O` returns to Today
-   or wherever it was pressed. *Built.*
-
-23. **Body.** A row carries a `body` of plain text, marked `≡` after its
-   text and drawn at the head of the pane that opens it, folded to its
-   first line unless `zo` opened it. `k` from the first row steps into it,
-   and it takes the whole pane, where the in-row grammar edits lines, with
-   paragraphs, sentences, line operators and `o` `O` `J`; `Enter` there is
-   a newline and nothing in it is read as a sigil. The filter reads
-   bodies, and `=` holds a word to the row's own line. Copy, export,
-   paste, `:import` and `docket ls` carry the body as `>` lines under its
-   row. *Built.*
-
-24. **Reach.** `zj` and `zk` go to the next and previous row with rows
-   under it, and `zm` and `zr` fold and open a level at a time. `gv`
-   selects again the rows last cleared, `o` swaps a sweep's ends, and `gi`
-   types again where typing ended, and `Ctrl+A` and `Ctrl+X` put a
-   row's day off or bring it forward. Inside a row `ge` and `gE` go back to a
-   word's end, `%` to the paired bracket, `gu` `gU` `g~` change case
-   through a motion, and `Ctrl+A` and `Ctrl+X` add to a number. *Built.*
-
-25. **Fields in reach.** Inside a row `i@` `i#` `i$` `i~` `i*` and their
-   `a` forms name a field, so `ci@` retypes a date and `da#` drops a tag
-   from anywhere in the line, and `o` swaps the ends of a selection there.
-   `Ctrl+E` and `Ctrl+Y` scroll the pane under the cursor. `:numbers`
-   draws the cursor's own place, which a count before `G` or `gg` goes to.
-   *Built.*
-
-26. **Settle.** Done and canceled rows sink below the open ones in Today
-   and in a flat filter, read when the view is opened, so nothing moves
-   under the cursor. Outlines keep their order. *Built.*
-
-27. **From v1.** `gl` opens a Mail link, a file URL or a file path as well
-   as a web address. A waiting row that repeats from a start day, with no
-   deadline, comes back to Today every interval while it waits, and closing
-   it closes it. Quitting leaves a line saying what the day finished and
-   what Today still holds. An empty Today names `/next` beside `t`.
-   Docket.app adds a Today widget and Spotlight results, read with `docket
-   ls`. *Built.*
-
-28. **More from v1.** A day typed on a row, the capture or the stamp line
-   is named in full before it is kept, and `@eow` is the end of the week.
-   The terminal's title counts the Inbox, Today and what is overdue, and
-   its progress bar fills as Today's picks close. `R` notes where a row's
-   work was left off, read back when the cursor is on it or it is taken up
-   again. Finishing rows says how many the day has done. `/suggest`,
-   `/slipping`, `/stuck` and `/blocked` are built in. `~~` filters by the
-   last edit, and `:sort` orders by `~`, `~~` and a tag's value. A line
-   captured in Today is picked for it. `$blocked` finds work waiting on an
-   open link. *Built.*
-
-29. **Copies off this machine.** `:backup` copies the database hourly, at
-   launch and on quit to `Docket Backups` in iCloud Drive, or a folder it
-   names, one file a day per database, the newest 14 kept, never in the
-   sync folder. *Built.*
-
-30. **Cue.** The outline speaks first and makes time seen. A `doing` row
-   says how long it has been doing, or since which day, in the warning
-   colour once past its `#est`; closing one says what it took beside its
-   `#est`. Today's header gives the usual day as secondary context from
-   the days before it. Setting a second row
-   `doing` says how many are; a pick carried three days with no task under
-   it names the way to a smaller first step. Docket.app posts Plan the day
-   and Check in, each once a day at its time and silent with nothing to say.
-   Nothing is stored and no key is added. *Built.*
-
-31. **Deliver.** Work is kept in blocks, in order, and picked up where it
-   was left. A task still to do with a deadline is a delivery, near when
-   due within 3 days. `C` notes what to check before one is delivered,
-   read back as its deadline nears and when it is taken up; a near one
-   with no check, or no first step under it, says so. Today's header
-   counts the near deliveries and names the soonest, and a deadline
-   stamped among them says so; `/deliveries` lists them and `$unchecked`
-   finds those with no check. A pick or a `doing` row estimated past 2
-   hours with no task under it names a smaller first step at once, a
-   carried pick after one day instead of three, and Today's header counts
-   its unsized picks. Work put down with no left-off note is named: on
-   starting another row, on taking one off `doing`, on quitting, and the
-   next launch says what was left doing. Docket.app's Plan the day counts
-   what is due today with no check. *Built.*
-
-32. **Now.** `/now` is a built-in filter of the work in hand: each doing
-   row in context, with the steps still open under it. `F` opens the
-   filters, saved and built in, by name, and Go to no longer lists them,
-   so each picker reads one kind of thing. *Built.*
-
-33. **One act a key.** `gl` only follows a row link: `gx` opens the
-   address in the row's text and `gL` goes back to the row linking here,
-   so a row holding a link and an address reaches both. On the filter line
-   `Tab` only completes and `Ctrl+T` switches flat and in context. A key
-   that finds nothing names the others that would act. *Built.*
-
-34. **Lift.** Finishing is seen and coming back is easy. A row closed as
-   done is lit for a moment; a finished day says `all 5 done` in the
-   accent, and Today draws the last seven days as bars beside the usual
-   day, with no streak to break. With nothing doing the outline names one
-   row to start on, at launch and on coming back to the window; back after
-   10 minutes it reads the work in hand back, and a launch after days away
-   says how long and what slipped. Stale names the way to set itself down.
-   Nothing is stored in the outline and no key is added. *Built.*
-
-36. **Ta-da.** A row closed as done sweeps its glyph from a filling circle
-   to the check while it is lit. With `DOCKET_BELL=1` finishing rings the
-   terminal's bell, which Docket.app plays as a sound when its setting,
-   off by default, asks for one. Nothing is stored in the outline and no
-   key is added. *Built.*
-
-35. **Weight.** The sidebar draws the Inbox's and Today's counts in the
-   text colour and Waiting's and Stale's dim, saying `99+` past 99. `/small`
-   is built in, what can be started cold, and after time away start here
-   names its first row. A tag value with a unit compares as a length of
-   time. The first launch of a week says what the week before finished.
-   Nothing is stored in the outline and no key is added. *Built.*
-
-37. **Ease.** Another place eases into the pane over 160 ms, and help
-   eases in as it opens. Nothing is stored in the
-   outline and no key is added. *Built.*
-
-38. **Resume.** Opening Today lands on the only doing row when it is
-   there and leads with its left-off note. Today leads with what is left
-   and the deadline or workload that calls for attention. Capture keeps
-   its destination in sight above a long draft and calls out an unmatched
-   `%name`. *Built.*
-
-39. **Unlocked.** Completion names newly ready successors. Unlocked
-   lists handoffs until handled, and `:ack` clears the cue on open work.
-   *Built.*
-
-40. **Calm.** The screen shows more than it says. Ages read on a fixed
-   scale and one mark speaks for a sidebar entry; a day with an alarm
-   says only that in Today's header. Indent guides draw the outline's
-   shape, closed rows recede as they age, and headings fill a bar. A day
-   being typed shows its weeks and what is due on them. The row in hand
-   breathes, a finished day raises its week, an undo lights what came
-   back, and a jump glides. Nothing is stored in the outline and no key
-   is added. *Built.*
-
-41. **Feel.** The screen says less and moves well. Today's rule names the
-   day its carried picks share, a message rests in dim once read, and the
-   welcome leads a launch's notices. A deleted row fades where it stood,
-   rows that appear ease in, an indented row slides and a moved one
-   settles. An Inbox filed and a finished day are moments. The log is read
-   back: a task opened says what it has been through, a project closed
-   what it finished, a project's header draws its week, and `/logbook`
-   reads what was done in days. The title names the row in hand, which
-   Docket.app shows in the menu bar, and its title bar takes the project's
-   colour. Nothing is stored in the outline and no key is added. *Built.*
-
-42. **Less.** Some surfaces are taken away: `:fold N`, since
-   `zM` `zR` `zm` `zr` `zc` `zo` do the folding; `:import` of TaskPaper,
-   OPML and Bike files; and Docket.app's Today widget, Spotlight results,
-   Share and Services menus, `docket://` links and `⌘K` in quick capture.
-   *Built.*
-
-Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
+A reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any
 command-line interface beyond `docket add`, `docket ls` and `--version`, macros (`.`,
 `:all` and `:s` repeat what a recording would), marks (the trail, the change list, links and each
