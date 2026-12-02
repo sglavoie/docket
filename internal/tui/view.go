@@ -1359,7 +1359,7 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	m.listColumns(w)
 	d.cols = columnsWidth(m.colW)
 	m.carriedRule = m.carriedDay(d.carriedRuled)
-	m.placeTop(d.listH, d.height, d.span)
+	m.placeTop(d.listH, d.rowHeight, d.span)
 
 	// A jump's scroll eases in from where the pane was drawn.
 	from := m.glideTop(m.top)
@@ -1439,8 +1439,8 @@ func (d *paneDraw) dayRuled(i int) bool {
 	return d.at.byDay && (i == 0 || d.changedDay(i) != d.changedDay(i-1))
 }
 
-// height is how many lines a row takes, with the rule and body above it.
-func (d *paneDraw) height(i int) int {
+// rowHeight is how many lines a row takes, with the rule and body above it.
+func (d *paneDraw) rowHeight(i int) int {
 	n := len(d.rowLines(i))
 	if d.carriedRuled(i) || d.dayRuled(i) {
 		n++
@@ -1457,7 +1457,7 @@ func (d *paneDraw) height(i int) int {
 func (d *paneDraw) span(from, to int) int {
 	used := 0
 	for i := from; i <= to && used <= d.listH; i++ {
-		used += d.height(i)
+		used += d.rowHeight(i)
 	}
 	return used
 }

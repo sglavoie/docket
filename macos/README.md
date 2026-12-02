@@ -50,7 +50,7 @@ and writes the cask with `scripts/homebrew_cask.sh`.
 | `just mac-ghosttykit` | Build and vendor `Vendor/GhosttyKit.xcframework` and `Vendor/ghostty.h` |
 | `just mac-app` | Debug build into `macos/build/Docket.app`, no bundled `docket` |
 | `just mac-app Release` | Release build with the bundled `docket` |
-| `just mac-test` | `xcodebuild test` over `DocketAppTests` (hosted in the app) |
+| `just mac-test` | `xcodebuild test` over `DocketAppTests` (hosted in the app), then the test count |
 | `just mac-install` | Release build, then install to `/Applications` |
 
 `macos/Docket.xcodeproj` is generated from `project.yml` on every build and is

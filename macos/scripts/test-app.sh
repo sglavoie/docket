@@ -17,16 +17,32 @@ macos_dir=$(dirname -- "$script_dir")
 
 # A unique bundle also makes repeated local runs safe; xcodebuild refuses an
 # existing result path. Keep failed runs too for CI artifact collection.
-set --
 if [ -n "${DOCKET_MACOS_RESULTS:-}" ]; then
 	mkdir -p "$DOCKET_MACOS_RESULTS"
 	result_dir=$(mktemp -d "$DOCKET_MACOS_RESULTS/desktop.XXXXXX")
-	set -- -resultBundlePath "$result_dir/tests.xcresult"
+else
+	result_dir=$(mktemp -d)
+	trap 'rm -rf "$result_dir"' EXIT
 fi
+bundle="$result_dir/tests.xcresult"
 
-xcodebuild test "$@" \
+status=0
+xcodebuild test \
+	-resultBundlePath "$bundle" \
 	-project "$macos_dir/Docket.xcodeproj" \
 	-scheme Docket \
 	-destination "platform=macOS,arch=$(uname -m)" \
 	-derivedDataPath "$macos_dir/DerivedData" \
-	-quiet
+	-quiet || status=$?
+
+# -quiet drops xcodebuild's own count, so print it from the bundle. A run that
+# did not get as far as a summary has no count to print.
+if summary=$(xcrun xcresulttool get test-results summary --path "$bundle" --compact); then
+	count() { printf '%s' "$summary" | plutil -extract "$1" raw -o - -; }
+	printf 'Tests: %s run, %s passed, %s failed, %s skipped\n' \
+		"$(count totalTestCount)" "$(count passedTests)" \
+		"$(count failedTests)" "$(count skippedTests)"
+else
+	echo "Tests: no count in the result bundle" >&2
+fi
+exit "$status"
