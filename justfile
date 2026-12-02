@@ -21,7 +21,8 @@ install: build
 test:
     go test ./...
 
-check:
+# gofmt, vet, tests, and the README animation's freshness; needs uv
+check: && readme-media-check
     test -z "$(gofmt -l main.go internal tools)"
     go vet ./...
     go test ./...

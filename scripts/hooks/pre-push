@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 
-# Pre-push gate: what CI's checks and lint jobs hold, run before the push
+# Pre-push gate: what CI's checks, README animation and lint jobs hold, run before the push
 # leaves the machine. Read-only; it never rewrites a file.
 # Install with `just install-hooks`.
 

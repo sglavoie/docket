@@ -379,7 +379,7 @@ func (m *Model) awayDays() int {
 	if err != nil {
 		return 0
 	}
-	return int(m.today().Sub(then).Hours()/24 + 0.5)
+	return m.daysBetween(then.UnixMilli(), m.now())
 }
 
 // markSeen notes that the outline is open today, once a day.

@@ -121,8 +121,9 @@ func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
 	if got := launch(); got != "start here: First, first in Today" {
 		t.Fatalf("first launch: %q", got)
 	}
-	// The next morning is not time away.
-	h.clock = h.clock.AddDate(0, 0, 1)
+	// The next day is not time away, however late in it.
+	first := h.clock.Local()
+	h.clock = time.Date(first.Year(), first.Month(), first.Day()+1, 23, 0, 0, 0, time.Local)
 	if got := launch(); strings.Contains(got, "away") {
 		t.Fatalf("the next day said %q", got)
 	}

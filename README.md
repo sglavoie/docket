@@ -94,7 +94,7 @@ These are the only commands; everything else is done in the outline.
 ## Development
 
 ```bash
-just check   # fmt, vet, test
+just check   # fmt, vet, test, and whether the README animation is current; needs uv
 just run     # against ./dev.db, never the real database
 just lint    # golangci-lint and tidy module files
 just readme-media  # re-record docs/images/demo.svg from TestReadmeDemo; needs uv

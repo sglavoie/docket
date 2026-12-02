@@ -11,7 +11,7 @@ it describes.
 ```bash
 just build   # bin/docket
 just test
-just check   # fmt, vet, test
+just check   # fmt, vet, test, README animation is current
 just run     # against ./dev.db, never the real database; seeds it if absent
 just seed    # replace ./dev.db with ~6,000 tasks in 48 projects
 just mac-install  # build Docket.app and put it in /Applications

@@ -37,7 +37,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # What `just check` runs.
+      # What `just check` runs, with the README animation in its own job.
       - name: Format
         run: test -z "$(gofmt -l main.go internal tools)"
 
