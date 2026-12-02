@@ -252,6 +252,8 @@ whichever was written last.
 Inbox › Buy milk %home
 ```
 
+### Header
+
 After the place’s name, the header states the open, doing and waiting tasks
 as `14 to do`, followed by their readable `#est` sum, as `14 to do · 6h30m`.
 An outline counts every such row under its root, folded or not; a list counts
@@ -307,6 +309,8 @@ too narrow gives up the rows above the place, from the project down, behind
 a `…`, as `… › Sidebar  · 3 to do`: the place is what the pane shows, so it
 is the last thing cut. A heading in the header drops its colon, as it does
 in the pickers and after a flat row.
+
+### Colours and messages
 
 On the status line a message is in the text colour and a standing hint
 about keys is dim, so a message is seen to be one. A message that something
@@ -372,6 +376,8 @@ reads as the work it has left, while what was finished lately still shows.
 The cursor's row and a selected row keep dim, so each reads where it
 stands.
 
+### Motion
+
 **The outline's shape moves as it changes.** After a key that changes
 the rows the pane shows, in the same place, what changed is drawn moving
 for about a tenth of a second, so the eye follows what the key did: a
@@ -406,7 +412,9 @@ cursor stands in reads at a glance; with sidebar focus none is. A wrapped
 row carries its own guide on its later lines when its children follow, so
 the line runs unbroken into them. A flat view has no depth and draws none.
 
-**Behind other windows.** The terminal's title counts what waits, as
+### Behind other windows
+
+The terminal's title counts what waits, as
 `Docket · inbox 2 · today 3 · overdue 1`: the Inbox and Today as the
 sidebar counts them, and the tasks still to do past their deadline outside
 parked work; a count of none is left out, so a quiet day reads `Docket`.
@@ -436,36 +444,7 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
 - **The lists.** Inbox counts its rows not yet done or
   canceled, so it empties as they are filed or finished; Today counts
   picks not yet closed, and shows a dimmed `✓` once every pick is closed,
-  so a finished day is told from one with nothing picked. A change the
-  user makes that finishes rows says how many the day has finished,
-  wherever they are, as `3 done today`; one that closes the last open
-  pick says so too, once, as `today is done: every pick is closed · 4
-  done today`. Finishing a pick in Today with work left and no newly
-  unlocked task leads with
-  `Done · 1 left · Next › Send installer to Ana`. Next names the
-  first open pick ready to start after the cursor in the held Today order,
-  wrapping to the top if needed. A `›` in the next row's gutter stays as the
-  cursor moves. `Next` precedes the title when the label fits without
-  rewrapping the row. It clears on undo or redo, when the next pick becomes unavailable,
-  or when Today is reopened. A completion that leaves only waiting picks
-  says `Done · Only waiting picks left`. The cursor and rows stay in
-  place, and any elapsed time follows the cue.
-  The rows such a change finished as done are lit for a
-  moment, as a copy lights what it took, wherever they are drawn, so a row
-  done is seen to be done: for 300 ms, while its glyph sweeps from a
-  circle filling, `◍` then `◉`, to the check, in the accent, a third of
-  the light each, and the check stays dimmed once the light is out. No
-  frame is a state's own glyph, so none is read as one, and a copy's
-  light sweeps nothing. With `DOCKET_BELL` set to `1` the same change rings
-  the terminal's bell once, which Docket.app plays as a sound when its
-  setting asks for one (see Docket.app); unset, as it is by default, it
-  rings nothing. Canceling, an undo or a sync pass lights none and rings
-  nothing. A change that takes one row from `doing` to `done` first
-  says what it took, wall-clock time from when it went doing: `done in
-  1h40m`, or `done in 1h40m · est 30m` with a readable `#est`, and `done ·
-  doing since Nov 18` when it went doing on an earlier day; several rows
-  closed at once say only the rest. Neither is said when the key has something of its own to
-  say, and an undo, a sync pass or the day turning over says nothing. Waiting counts
+  so a finished day is told from one with nothing picked. Waiting counts
   rows in that state; Stale counts open
   and doing rows untouched for 14 days, leaving out rows whose start day is
   still ahead. The counts read in two weights: the Inbox's and Today's are
@@ -490,7 +469,7 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   bold for one overdue, so the two are not told apart by colour alone, then
   `∅` when
   it holds no task to do, else the whole days since anything inside changed,
-  on the fixed age scale (see Screen), so the project left alone for weeks
+  on the fixed age scale (see Colours and messages), so the project left alone for weeks
   is the one the eye finds. One mark speaks for an entry: beside a deadline
   mark the age stays dim. The two stand in columns at the
   sidebar's right edge, as review's do: the mark in one of its own whenever
@@ -660,6 +639,8 @@ from the first frame (rule 5); only the rows drawn around it travel. `j`,
   column widens to the digits of the last row's place. It works in outlines, lists and filters, and the setting is
   kept on this machine.
 
+### Today
+
 Today is hand-picked, and a pick stays until it is dealt with: a row is in
 Today when its `today` field is the current day, or an earlier day while the
 row is still open, doing or waiting. So what a day left undone is still in
@@ -711,9 +692,43 @@ row has to say comes before it, each part set off by a dot: its left-off
 note, then its check (see Deliveries). Nothing moves and nothing is
 stored.
 
-### Bottom line
+### Finishing a row
 
-The status line becomes a prompt for three acts, named at its left edge:
+A change the user makes that finishes rows says how many the day has
+finished, wherever they are, as `3 done today`; one that closes the last
+open pick says so too, once, as `today is done: every pick is closed · 4
+done today`. Finishing a pick in Today with work left and no newly unlocked
+task leads with `Done · 1 left · Next › Send installer to Ana`. Next names
+the first open pick ready to start after the cursor in the held Today order,
+wrapping to the top if needed. A `›` in the next row's gutter stays as the
+cursor moves. `Next` precedes the title when the label fits without
+rewrapping the row. It clears on undo or redo, when the next pick becomes
+unavailable, or when Today is reopened. A completion that leaves only
+waiting picks says `Done · Only waiting picks left`. The cursor and rows
+stay in place, and any elapsed time follows the cue.
+
+The rows such a change finished as done are lit for a moment, as a copy
+lights what it took, wherever they are drawn, so a row done is seen to be
+done: for 300 ms, while its glyph sweeps from a circle filling, `◍` then
+`◉`, to the check, in the accent, a third of the light each, and the check
+stays dimmed once the light is out. No frame is a state's own glyph, so none
+is read as one, and a copy's light sweeps nothing.
+
+With `DOCKET_BELL` set to `1` the same change rings the terminal's bell
+once, which Docket.app plays as a sound when its setting asks for one (see
+Docket.app); unset, as it is by default, it rings nothing. Canceling, an
+undo or a sync pass lights none and rings nothing.
+
+A change that takes one row from `doing` to `done` first says what it took,
+wall-clock time from when it went doing: `done in 1h40m`, or `done in 1h40m
+· est 30m` with a readable `#est`, and `done · doing since Nov 18` when it
+went doing on an earlier day; several rows closed at once say only the rest.
+Neither is said when the key has something of its own to say, and an undo, a
+sync pass or the day turning over says nothing.
+
+### Capture and pickers
+
+The status line becomes a prompt for five acts, named at its left edge:
 
 - `a` **Inbox ›** files a typed line in the Inbox. A `%name` word files it in
   the project or heading that name matches instead; the line names where it
@@ -756,6 +771,33 @@ The status line becomes a prompt for three acts, named at its left edge:
   `Enter` moves the selection where `o` would open a row, as described under
   Selection. Typing a name drops the offer.
 
+**A line that stays open says why.** While the bottom line is a prompt it
+is the only place left to say anything, so what an `Enter` did or could not
+do is said there, after what was typed and in place of the hint, until the
+next key: where a captured line went, the word a stamp cannot read, that a
+picker matches nothing. One saying that something was not written is in the
+alert colour, as on the status line.
+
+The pickers list their matches one per line above the prompt as you type,
+best first. `Down` and `Up` walk them, and `Enter` takes the highlighted
+match. The list scrolls to keep it in view. A name matches by its start, the
+start of a word, anywhere inside, or its letters in order. `Esc` leaves a
+picker without acting.
+
+**Recall.** On the filter, stamp and command lines `Up` brings back the
+line last kept there, and again the one before; `Down` comes forward, and
+past the newest to the line as it was typed. Only lines beginning with what
+was typed come back, so `/#h` `Up` walks the filters that began that way.
+The filter narrows the pane to each line as it is shown. A line is kept
+when it is used: a filter with `Enter`, a stamp when it is applied, a
+command with `Enter`; one given twice is kept once, at the newest end.
+`Ctrl+P` and `Ctrl+N` are aliases. The command line recalls once its name
+is finished, so `:sort ` `Up` walks the sorts given before; until then the
+same keys complete the name. The pickers and the capture line keep
+nothing: there the arrows walk the matches.
+
+### Getting back
+
 **Home.** `gf` opens the whole project the cursor's row is filed in, or the
 Inbox, from a list, a filter or a zoom inside the project. The cursor lands
 on the row: the rows above it are unfolded, and a closed row is shown even
@@ -793,31 +835,6 @@ the app asks every terminal for, which Kitty, Ghostty, WezTerm, foot,
 Alacritty, iTerm2 and xterm answer, and tmux passes on with `extended-keys
 on`. A terminal that answers nothing sends `Tab` for both, so there `Ctrl+I`
 gives the sidebar focus and the trail only goes back.
-
-**A line that stays open says why.** While the bottom line is a prompt it
-is the only place left to say anything, so what an `Enter` did or could not
-do is said there, after what was typed and in place of the hint, until the
-next key: where a captured line went, the word a stamp cannot read, that a
-picker matches nothing. One saying that something was not written is in the
-alert colour, as on the status line.
-
-The pickers list their matches one per line above the prompt as you type,
-best first. `Down` and `Up` walk them, and `Enter` takes the highlighted
-match. The list scrolls to keep it in view. A name matches by its start, the
-start of a word, anywhere inside, or its letters in order. `Esc` leaves a
-picker without acting.
-
-**Recall.** On the filter, stamp and command lines `Up` brings back the
-line last kept there, and again the one before; `Down` comes forward, and
-past the newest to the line as it was typed. Only lines beginning with what
-was typed come back, so `/#h` `Up` walks the filters that began that way.
-The filter narrows the pane to each line as it is shown. A line is kept
-when it is used: a filter with `Enter`, a stamp when it is applied, a
-command with `Enter`; one given twice is kept once, at the newest end.
-`Ctrl+P` and `Ctrl+N` are aliases. The command line recalls once its name
-is finished, so `:sort ` `Up` walks the sorts given before; until then the
-same keys complete the name. The pickers and the capture line keep
-nothing: there the arrows walk the matches.
 
 ### Links
 
@@ -864,263 +881,270 @@ to name the others that would act on the row, as `this row has no link: L
 makes one · gx opens https://example.com · gL goes back to the row linking
 here`.
 
-Three more acts use the same line:
+### Filter
 
-- `/` **Filter ›** narrows the pane as the query is typed. Words match a
-  row's text or its body, ignoring case. A leading `=` holds a word or
-  phrase to the row's own line, body left out: `=milk` is the rows whose
-  line says milk, `=milk $` the tasks among them, and `milk -=milk` the
-  rows whose body alone does. It goes after `-` and any of `^` `_` `<` `>`
-  and before the word, and is read back as `"milk" on the row's line`; a
-  bare `=` is skipped while typing and `==` starts literal text. A match
-  found only in the body draws its `≡` in the accent colour, underlined.
-  Double quotes match a phrase, blanks included:
-  `"per the spec"`. A quote not closed yet reads to the end of the line;
-  a quote inside a word (`5"`) stays part of that word. A bare quote or empty
-  phrase is passed over, including with prefixes or inside alternatives,
-  until it holds text. Words inside an open or closed phrase stay plain,
-  without sigil colours or completions. Phrases take the same prefixes as
-  words: `-"per the spec"` excludes, and `^`, `_`, `<`,
-  `>` test the phrase on related rows. `!`, `#tag`, `$state` and `@date`
-  match fields; a leading `-` excludes. `#name` holds whatever value the tag
-  carries and `#name=value` only that one; `#name<value` holds for a value at most that
-  and `#name>value` for one at least that, compared as numbers when both
-  are, as lengths of time when either ends in `m`, `h` or `d` and both read
-  as `#est` does, and else as text ignoring case, so `#est<15m` holds `5m`
-  and not `1h`, `#est<3` reads three hours, and `#who>m` reads.
-  `##name` holds a row with that context, `##` alone any context, and `-##`
-  a row with none; `##home|town` reads either.
-  `#` alone is any tag, `$` alone is any state (a task),
-  and `@` alone is any deadline; `-#` is untagged and `-$` is notes or
-  headings. `@overdue` and `@week` read the calendar. `@<date` holds for an
-  open row due on or before that day and `@>date` for one due on or after it,
-  in any form `@date` takes
-  (`@<+30d`, `@<fri`, `@>12-31`); like `@overdue` they leave out done and
-  canceled rows, so `-@<+30d` is everything else, rows with no deadline
-  included. `~7d`, `~2w`, `~1m`, `~1y` and `~today` match a row whose
-  state last changed that recently, or which was made that recently if it
-  never had one, so `$done ~7d` is what was finished this week and
-  `$waiting -~2w` what has waited longer than two. `~~7d`, `~~today` and
-  the rest match a row last edited that recently instead (see Model): its
-  text, a tag, a date or any other field written, so `~~today` is what was
-  touched today and `-~~1m` what has been left alone for a month. `~` and
-  `~~` alone hold for every row, so they only order the list. Every
-  term must hold. A
-  bar standing alone, with a blank on each side, splits the terms around it
-  into alternatives, and brackets standing alone set a part off as one
-  term: `#home $open | #work !` is the open rows at home or the flagged
-  ones at work, `fix ( #docs | cache )` needs `fix` and either of the two,
-  and `-(` opens a part that must not hold (`#bug -( cache | ! )`). Parts
-  nest. Terms side by side bind before a bar, so brackets are only needed
-  around a bar that is not the whole line. A part left empty, a bracket
-  not closed yet and one closed too often are passed over, so the pane
-  follows the line while it is typed. `(`, `)` and `|` touching a word
-  belong to that word.
-  A bar inside a word offers alternatives, and the word holds when any does:
-  `$open|doing`, `#home|errands`, `milk|eggs`. Each side may carry its own
-  sigil (`#home|!`, `$waiting|@overdue`, `milk|#food`); a side without one
-  inherits the first side's sigil. If a side cannot be read as its own or
-  inherited sigil, the whole word is text. Each side is coloured and
-  completed according to its sigil. A leading `^` tests the term on any
-  ancestor, from the parent up to the project, excluding the row itself:
-  `^#work` finds rows under a tagged row, `^docket $next` a project's next
-  action, and `^$waiting` rows under a waiting row. `-^#work` means no
-  ancestor has that tag; `^#work|home` accepts either tag. Write `^` once,
-  before the alternatives. Ancestors above the pane's root count too,
-  including in lists. A bare `^` is skipped while typing; `^^` starts
-  literal text. Colour and completion use the term after `^`.
-  A leading `_` tests the term on the rows under the row, at any depth,
-  excluding the row itself: `_@overdue` finds every row with an overdue row
-  somewhere beneath it, `_#bug alpha` the rows named alpha that hold a bug,
-  and `-_$open|doing` the rows with nothing left to do under them. It
-  reads as `^` does: once, before the alternatives, with `-` before it; a
-  bare `_` is skipped while typing and `__` starts literal text. Rows under
-  a row count whether or not a fold or `:closed` hides them.
-  A leading `<` tests the term on the row's parent alone, and a leading `>`
-  on the rows directly under it: `<#work` is the rows whose parent is
-  tagged, `>$waiting` the rows holding a waiting row of their own, and
-  `->$` the rows with no task directly under them. They read as `^` and `_`
-  do: once, before the alternatives, with `-` before them; a bare `<` or
-  `>` is skipped while typing and `<<` or `>>` starts literal text. A
-  top-level row has no parent, so `<term` never holds for it.
-  `$next` holds for each active project's next action: its first row, in
+`/` opens **Filter ›** on the status line and narrows the pane as the query
+is typed. Words match a row's text or its body, ignoring case. A leading `=`
+holds a word or phrase to the row's own line, body left out: `=milk` is the
+rows whose line says milk, `=milk $` the tasks among them, and `milk -=milk`
+the rows whose body alone does. It goes after `-` and any of `^` `_` `<` `>`
+and before the word, and is read back as `"milk" on the row's line`; a bare
+`=` is skipped while typing and `==` starts literal text. A match found only
+in the body draws its `≡` in the accent colour, underlined.
+
+Double quotes match a phrase, blanks included: `"per the spec"`. A quote not
+closed yet reads to the end of the line; a quote inside a word (`5"`) stays
+part of that word. A bare quote or empty phrase is passed over, including
+with prefixes or inside alternatives, until it holds text. Words inside an
+open or closed phrase stay plain, without sigil colours or completions.
+Phrases take the same prefixes as words: `-"per the spec"` excludes, and
+`^`, `_`, `<`, `>` test the phrase on related rows.
+
+`!`, `#tag`, `$state` and `@date` match fields; a leading `-` excludes.
+`#name` holds whatever value the tag carries and `#name=value` only that
+one; `#name<value` holds for a value at most that and `#name>value` for one
+at least that, compared as numbers when both are, as lengths of time when
+either ends in `m`, `h` or `d` and both read as `#est` does, and else as
+text ignoring case, so `#est<15m` holds `5m` and not `1h`, `#est<3` reads
+three hours, and `#who>m` reads. `##name` holds a row with that context,
+`##` alone any context, and `-##` a row with none; `##home|town` reads
+either. `#` alone is any tag, `$` alone is any state (a task), and `@` alone
+is any deadline; `-#` is untagged and `-$` is notes or headings.
+
+`@overdue` and `@week` read the calendar. `@<date` holds for an open row due
+on or before that day and `@>date` for one due on or after it, in any form
+`@date` takes (`@<+30d`, `@<fri`, `@>12-31`); like `@overdue` they leave out
+done and canceled rows, so `-@<+30d` is everything else, rows with no
+deadline included.
+
+`~7d`, `~2w`, `~1m`, `~1y` and `~today` match a row whose state last changed
+that recently, or which was made that recently if it never had one, so
+`$done ~7d` is what was finished this week and `$waiting -~2w` what has
+waited longer than two. `~~7d`, `~~today` and the rest match a row last
+edited that recently instead (see Model): its text, a tag, a date or any
+other field written, so `~~today` is what was touched today and `-~~1m` what
+has been left alone for a month. `~` and `~~` alone hold for every row, so
+they only order the list.
+
+Every term must hold. A bar standing alone, with a blank on each side,
+splits the terms around it into alternatives, and brackets standing alone
+set a part off as one term: `#home $open | #work !` is the open rows at home
+or the flagged ones at work, `fix ( #docs | cache )` needs `fix` and either
+of the two, and `-(` opens a part that must not hold (`#bug -( cache | !
+)`). Parts nest. Terms side by side bind before a bar, so brackets are only
+needed around a bar that is not the whole line. A part left empty, a bracket
+not closed yet and one closed too often are passed over, so the pane follows
+the line while it is typed. `(`, `)` and `|` touching a word belong to that
+word.
+
+A bar inside a word offers alternatives, and the word holds when any does:
+`$open|doing`, `#home|errands`, `milk|eggs`. Each side may carry its own
+sigil (`#home|!`, `$waiting|@overdue`, `milk|#food`); a side without one
+inherits the first side's sigil. If a side cannot be read as its own or
+inherited sigil, the whole word is text. Each side is coloured and completed
+according to its sigil.
+
+A leading `^` tests the term on any ancestor, from the parent up to the
+project, excluding the row itself: `^#work` finds rows under a tagged row,
+`^docket $next` a project's next action, and `^$waiting` rows under a
+waiting row. `-^#work` means no ancestor has that tag; `^#work|home` accepts
+either tag. Write `^` once, before the alternatives. Ancestors above the
+pane's root count too, including in lists. A bare `^` is skipped while
+typing; `^^` starts literal text. Colour and completion use the term after
+`^`.
+
+A leading `_` tests the term on the rows under the row, at any depth,
+excluding the row itself: `_@overdue` finds every row with an overdue row
+somewhere beneath it, `_#bug alpha` the rows named alpha that hold a bug,
+and `-_$open|doing` the rows with nothing left to do under them. It reads as
+`^` does: once, before the alternatives, with `-` before it; a bare `_` is
+skipped while typing and `__` starts literal text. Rows under a row count
+whether or not a fold or `:closed` hides them.
+
+A leading `<` tests the term on the row's parent alone, and a leading `>` on
+the rows directly under it: `<#work` is the rows whose parent is tagged,
+`>$waiting` the rows holding a waiting row of their own, and `->$` the rows
+with no task directly under them. They read as `^` and `_` do: once, before
+the alternatives, with `-` before them; a bare `<` or `>` is skipped while
+typing and `<<` or `>>` starts literal text. A top-level row has no parent,
+so `<term` never holds for it.
+
+`$next` holds for each active project's next action: its first row, in
 outline order, that matches `$ready`, so the order of a project's rows is
-its priority. It is one row per project, not per
-  heading; the Inbox has none.
-  It combines like any state word (`$next #home`, `-$next`,
-  `$next|waiting`), so `/$next`, `Tab` and
-  `:save next` keep the daily list of what could be done.
-`$first` holds for the first sibling matching `$ready` under each parent.
-It includes the Inbox and combines like
-  any state word (`$first #home`, `$first|waiting`). `$first -<$` gives
-  the next action under each heading and project, leaving out children
-  of tasks. Both phrases and `$first` work in saved filters and with `n`
-  and `N`, just as they do on the filter line.
-`$ready` holds for an open or doing task with text, no future start day
-and no unresolved dependency, outside parked work and closed projects.
-Today uses the same rule for its ready count, and Start here and the
-completion cue choose from its open tasks.
-  `$today` holds for a row in Today, picked or starting on the day, and is
-  read like `$next`: a filter word, not a state.
-  `$missed` holds for a pick carried into Today from an earlier day, a
-  task still open, doing or waiting, so `$missed #work` is what the work
-  days left undone. It is read like `$next`.
-  `$blocked` holds for a task still to do, not parked, whose link points
-  at a task that is not done or canceled: work held up by other work. A
-  note that links to a task is a reference, not a wait, and is not
-  blocked. It is read like `$next`.
-  `$unlocked` holds for the tasks in Unlocked, so it combines with other
-  terms, as `$unlocked #work`.
-  `$unchecked` holds for a delivery with no check note (see Deliveries),
-  near or not, so `@today $unchecked` is what goes out today unverified.
-  It is read like `$next`.
-  `$project` holds for a project, a top-level row other than the Inbox,
-  and is read like `$next`, so `$parked $project` is the parked projects
-  the sidebar counts. `$pinned` holds for a row pinned with `^` (see Pins)
-  and is read like `$next`: a leading `^` reads the ancestors, so the pin
-  is a word here. `$p` still reads as `parked`, since only a state
-  is read from a prefix; `Tab` after it offers both.
-  `&` holds for a row that links to another (see Links): `&` alone for any
-  link, `&word` for a link to a row whose text holds the word, and `&.` for
-  a link to the row the cursor was on when the filter was opened, which is
-  how the rows pointing at a row are found. It reads like any sigil
-  (`-&`, `&ann|bob`, `^&.`). A filter reads the pane, so in Projects `&.`
-  finds every such row. A saved filter and `n` read `&.` as the cursor's
-  row when the filter was opened. In an
-  outline a match keeps its
-  ancestors, dimmed, so it is read where it lives; `Ctrl+T` switches to a
-  flat list of matches and back, wherever the caret stands. `Tab` only
-  completes, so a `Tab` pressed once too often never changes what the pane
-  shows: while the line ends in a sigil that has values to take (`$`,
-  `$d`, `#ho`, `@to`, `$next|w`), `Tab` completes it:
-  it writes the first value in the list, again the next, and past
-  the last the sigil as typed; `Shift+Tab` walks back. A sigil only one
-  value finishes is finished at once. The list appears as you type, under
-  the letters it completes or at the pane's left edge when those stand
-  under the sidebar. The value written from the list is reversed. A list
-  longer than ten, or than the pane, scrolls to keep it in view. Once `Tab`
-  or `Shift+Tab` begins a walk, `Down`, `Ctrl+N`, `Up` and `Ctrl+P` walk it
-  too. Typing again ends the walk and updates the list. The status line says `Tab completes`
-  while `Tab` has something to complete, and `Ctrl+T switches` otherwise. A match is drawn with what was found in it:
-  each word of its text that a looked-for word or phrase touches, and each
-  tag the query names, in the accent colour and underlined. A term that
-  excludes, one read on other rows (`^ _ < >`) and one inside `-(` mark
-  nothing. While the line is typed the status line reads it back in words,
-  after the count of matches (`no match`, `1 match`, `12 matches`), so its
-  marks need not be remembered. A blank line hides nothing, so it counts
-  nothing and names what the line reads, as `words, #tag, $state, @date, !
-  · - excludes`:
-  `-_$open|doing` says `no row under it: open or doing`, `$done ~7d` says
-  `done and changed since Nov 8`, and a bar or brackets standing alone read
-  as `, or` and brackets. A word that starts like a sigil and cannot be
-  read is looked for as text, and says so with what a word of its kind
-  reads as, as the stamp line does: `"@tomorow" as text: a day reads as
-  @fri, @+3d, @dec4 or @2026-12-04`. A tag being typed names the tags in use instead.
-  When the query has an un-negated `~` term on the row itself, each match
-  says the day its state last changed, or it was made, as `~today` or
-  `~Nov 12`, after its fields; a flat list of such matches reads newest
-  first, ties in outline order, unless a deadline term orders it. A `~~`
-  term does the same with the day the row was last edited, as `~~Nov 12`;
-  a query with both reads the `~` one. A flat list read newest first reads
-  in days instead: a dim rule stands above the first row of each day and
-  names it, as `── Yesterday ──` or `── Tue Nov 24 · 7 done ──`, the
-  count said when every row of the day is done, and no row repeats its
-  day. Like Today's rule it is a line of the pane, not a row.
-  When the query has an un-negated deadline term
-  (`@`, `@date`, `@overdue`, `@week`, `@<`, `@>`), the flat list reads
-  soonest deadline first, ties in outline order; in context, and in Today,
-  Waiting and Stale, the order is the outline's or the list's. A flat list
-  then puts its done and canceled rows last, each part keeping its order,
-  so what is left to do reads first. The order is
-  set when the query is read, and nothing in the outline moves: a row
-  closed while the filter shows stays where it is. The cursor
-  goes to the first match as the line is typed: in context the rows above
-  it are only there to place it, and no key is meant for them. `Enter`
-  keeps the filter and returns to the rows, where the header names it, and
-  the status line says what is held and the keys that are new while it is,
-  as `12 matches kept · n N step through them · Esc drops the filter`,
-  since the count leaves with the line; `Esc` drops it. Like a list, a filter holds the
-  rows it found until the query changes, and refuses the keys that
-  restructure the tree. Changing the filter clears the selection. A filter
-  shows every match: the outline's folds never hide one. In context it
-  folds on its own instead: `h`, `l`, `zc`, `zo`, `zM` and `zR`
-  fold and unfold as in the outline, a folded row counts the rows the
-  filter found under it (`+1`), and `h` on a folded row or one with nothing
-  under it steps to the parent shown. These folds are held with the filter,
-  never saved, and dropped when the query changes. In a flat filter, `h` opens the
-  cursor's row among its siblings in its parent's outline, keeping it
-  visible even with `:closed` on; `Esc` returns to the held filter with
-  its query and cursor intact. `h` refuses a selection and `l` does
-  nothing there. Neither changes a fold. A flat row names its project, as
-  a list's does; when the pane is inside that project, which the header
-  names already, it names the nearest heading over the row instead, colon
-  dropped, and nothing when there is none.
-- `#` `@` `$` `*` `-` `~` **Stamp ›** opens holding that character, and lists
-  what that sigil could become. The line is
-  sigils only: `#tag`, `##context`, `@date`, `@@date`, `*interval`, `$state`, `~colour`, `!` and `^`
-  set; `-#tag`, `-##`, `-@`, `-@@`, `-*`, `-~`, `-!` and `-^` remove; `-##name`
-  takes the context off only the rows that have that one. `#name=value` sets the value,
-  replacing any the name had; `-#name` takes the tag off whatever its value
-  and `-#name=value` only that one. `@++1w` and `@--3d` move a deadline on
-  or back from the day the row has, not from today, by a count of `d`, `w`,
-  `m` or `y`, a month keeping its day as a repeat does; `@@++1w` moves a
-  start day. A row with no such day is left as it is, so a selection of
-  rows each slips from its own date, and `.` slips them again. These two
-  forms are read on the stamp line only. `Enter` applies them to the selection, else to the cursor's row, as
-  one undo step. A word it cannot read is named on the line, with what a
-  word of its kind reads as (`cannot read @firday: a day reads as @fri,
-  @+3d, @dec4 or @2026-12-04`); nothing is applied and the line stays open
-  to be put right.
-- `:` runs a command. A scrollable list above the prompt shows the commands
-  and what each takes, narrowed by the name as it is typed. The status line
-  describes the command when one is written or matches the name, as `order siblings
-  once: @ deadline, ! flag, $ state, ~ changed, ~~ edited, #tag value, else
-  text`; a line that starts none
-  says `no such command`. A name is read in any case, so `:Q` is `:q` when
-Shift or Caps Lock was held. `Enter` on a name that only one command starts, as
-  `hel`, runs that command; one given anyway is named with the list. While
-  the line holds no more than a name, `Tab` writes the first command it
-  could become and `Tab` again the next, each with the space or slash that
-  what it takes is typed after, and past the last the line as it was typed;
-  `Shift+Tab` walks back. The command written in the prompt is reversed in
-  the list. A name only one command starts is finished at once. `Down`, `Ctrl+N` and
-  `Ctrl+J` are aliases of `Tab`, and `Up`, `Ctrl+P` and `Ctrl+K` of
-  `Shift+Tab`; once the name is finished the same keys do what they do on
-  any line. `q` quits; `help` opens help; `tutor` adds a fresh
-  `Welcome` tutorial as the last project and opens it, from any place, in
-  one undo step; `export [file]` writes
-  the whole outline as tab-indented lines in the row grammar, to `~/docket-YYYY-MM-DD.txt` unless
-  a file is named; `import file` reads such a file back, as described below;
-  `closed` hides or shows closed rows; `numbers` shows or
-  hides each row's distance from the cursor, and the cursor's own place; `all` selects every
-  row the pane shows, as described under Selection; `s/old/new` changes
-  text across rows, as described below; `archive` moves
-  closed rows under an `Archive:` heading, as described below; `review`
-  opens the review list; `sort [keys]` orders siblings once, as described below;
-  `save name` and `forget name` keep and drop a filter; `sync
-  folder` and `sync off` are described under Sync, and `backup [folder|off]`
-  under Copies off this machine.
+its priority. It is one row per project, not per heading; the Inbox has
+none. It combines like any state word (`$next #home`, `-$next`,
+`$next|waiting`), so `/$next`, `Tab` and `:save next` keep the daily list of
+what could be done.
 
-`zM` folds every row with children under the pane's root and `zR` unfolds
-them all, as in Vim; a count and the selection play no part. `:fold` and
-`:unfold` name them. A filter in context folds
-its own rows, as described under Filter; lists and flat filters say there is
-nothing to fold. The cursor stays
-on its row, or moves to its nearest visible ancestor. Folds are saved together
-as this machine's view state, never logged or synced.
+`$first` holds for the first sibling matching `$ready` under each parent. It
+includes the Inbox and combines like any state word (`$first #home`,
+`$first|waiting`). `$first -<$` gives the next action under each heading and
+project, leaving out children of tasks. Both phrases and `$first` work in
+saved filters and with `n` and `N`, just as they do on the filter line.
 
-`zm` folds one level more and `zr` opens one, as in Vim: `zm` folds the
-deepest shown rows whose rows are shown under them, and `zr` opens the
-shallowest folded rows shown. A count takes that many levels, `2zm` two,
-stopping when there is no level left; with none at all `zm` says every row
-is folded and `zr` that nothing is. The selection plays no part.
+`$ready` holds for an open or doing task with text, no future start day and
+no unresolved dependency, outside parked work and closed projects. Today
+uses the same rule for its ready count, and Start here and the completion
+cue choose from its open tasks.
 
-`zc` folds the cursor's row and every row under it that has rows of its
-own, and `zo` unfolds them all, so a branch is shut or laid open whole
-where `h` and `l` take one level. They act on the selection, or with a
-count on that many shown rows, and a row with nothing under it says so.
-`zM` and `zR` work from the pane's root, `zm` and `zr` from the folds it
-already shows, and `zc`, `zo` from a row, so none repeats another (rule 3).
+`$today` holds for a row in Today, picked or starting on the day, and is
+read like `$next`: a filter word, not a state.
+
+`$missed` holds for a pick carried into Today from an earlier day, a task
+still open, doing or waiting, so `$missed #work` is what the work days left
+undone. It is read like `$next`.
+
+`$blocked` holds for a task still to do, not parked, whose link points at a
+task that is not done or canceled: work held up by other work. A note that
+links to a task is a reference, not a wait, and is not blocked. It is read
+like `$next`.
+
+`$unlocked` holds for the tasks in Unlocked, so it combines with other
+terms, as `$unlocked #work`.
+
+`$unchecked` holds for a delivery with no check note (see Deliveries), near
+or not, so `@today $unchecked` is what goes out today unverified. It is read
+like `$next`.
+
+`$project` holds for a project, a top-level row other than the Inbox, and is
+read like `$next`, so `$parked $project` is the parked projects the sidebar
+counts. `$pinned` holds for a row pinned with `^` (see Pins) and is read
+like `$next`: a leading `^` reads the ancestors, so the pin is a word here.
+`$p` still reads as `parked`, since only a state is read from a prefix;
+`Tab` after it offers both.
+
+`&` holds for a row that links to another (see Links): `&` alone for any
+link, `&word` for a link to a row whose text holds the word, and `&.` for a
+link to the row the cursor was on when the filter was opened, which is how
+the rows pointing at a row are found. It reads like any sigil (`-&`,
+`&ann|bob`, `^&.`). A filter reads the pane, so in Projects `&.` finds every
+such row. A saved filter and `n` read `&.` as the cursor's row when the
+filter was opened.
+
+In an outline a match keeps its ancestors, dimmed, so it is read where it
+lives; `Ctrl+T` switches to a flat list of matches and back, wherever the
+caret stands. `Tab` only completes, so a `Tab` pressed once too often never
+changes what the pane shows: while the line ends in a sigil that has values
+to take (`$`, `$d`, `#ho`, `@to`, `$next|w`), `Tab` completes it: it writes
+the first value in the list, again the next, and past the last the sigil as
+typed; `Shift+Tab` walks back. A sigil only one value finishes is finished
+at once. The list appears as you type, under the letters it completes or at
+the pane's left edge when those stand under the sidebar. The value written
+from the list is reversed. A list longer than ten, or than the pane, scrolls
+to keep it in view. Once `Tab` or `Shift+Tab` begins a walk, `Down`,
+`Ctrl+N`, `Up` and `Ctrl+P` walk it too. Typing again ends the walk and
+updates the list. The status line says `Tab completes` while `Tab` has
+something to complete, and `Ctrl+T switches` otherwise.
+
+A match is drawn with what was found in it: each word of its text that a
+looked-for word or phrase touches, and each tag the query names, in the
+accent colour and underlined. A term that excludes, one read on other rows
+(`^ _ < >`) and one inside `-(` mark nothing.
+
+While the line is typed the status line reads it back in words, after the
+count of matches (`no match`, `1 match`, `12 matches`), so its marks need
+not be remembered. A blank line hides nothing, so it counts nothing and
+names what the line reads, as `words, #tag, $state, @date, ! · - excludes`:
+`-_$open|doing` says `no row under it: open or doing`, `$done ~7d` says
+`done and changed since Nov 8`, and a bar or brackets standing alone read as
+`, or` and brackets. A word that starts like a sigil and cannot be read is
+looked for as text, and says so with what a word of its kind reads as, as
+the stamp line does: `"@tomorow" as text: a day reads as @fri, @+3d, @dec4
+or @2026-12-04`. A tag being typed names the tags in use instead.
+
+When the query has an un-negated `~` term on the row itself, each match says
+the day its state last changed, or it was made, as `~today` or `~Nov 12`,
+after its fields; a flat list of such matches reads newest first, ties in
+outline order, unless a deadline term orders it. A `~~` term does the same
+with the day the row was last edited, as `~~Nov 12`; a query with both reads
+the `~` one. A flat list read newest first reads in days instead: a dim rule
+stands above the first row of each day and names it, as `── Yesterday ──` or
+`── Tue Nov 24 · 7 done ──`, the count said when every row of the day is
+done, and no row repeats its day. Like Today's rule it is a line of the
+pane, not a row.
+
+When the query has an un-negated deadline term (`@`, `@date`, `@overdue`,
+`@week`, `@<`, `@>`), the flat list reads soonest deadline first, ties in
+outline order; in context, and in Today, Waiting and Stale, the order is the
+outline's or the list's. A flat list then puts its done and canceled rows
+last, each part keeping its order, so what is left to do reads first. The
+order is set when the query is read, and nothing in the outline moves: a row
+closed while the filter shows stays where it is.
+
+The cursor goes to the first match as the line is typed: in context the rows
+above it are only there to place it, and no key is meant for them. `Enter`
+keeps the filter and returns to the rows, where the header names it, and the
+status line says what is held and the keys that are new while it is, as `12
+matches kept · n N step through them · Esc drops the filter`, since the
+count leaves with the line; `Esc` drops it.
+
+Like a list, a filter holds the rows it found until the query changes, and
+refuses the keys that restructure the tree. Changing the filter clears the
+selection. A filter shows every match: the outline's folds never hide one.
+In context it folds on its own instead: `h`, `l`, `zc`, `zo`, `zM` and `zR`
+fold and unfold as in the outline, a folded row counts the rows the filter
+found under it (`+1`), and `h` on a folded row or one with nothing under it
+steps to the parent shown. These folds are held with the filter, never
+saved, and dropped when the query changes.
+
+In a flat filter, `h` opens the cursor's row among its siblings in its
+parent's outline, keeping it visible even with `:closed` on; `Esc` returns
+to the held filter with its query and cursor intact. `h` refuses a selection
+and `l` does nothing there. Neither changes a fold. A flat row names its
+project, as a list's does; when the pane is inside that project, which the
+header names already, it names the nearest heading over the row instead,
+colon dropped, and nothing when there is none.
+
+### Stamp line
+
+`#` `@` `$` `*` `-` `~` **Stamp ›** opens holding that character, and lists
+what that sigil could become. The line is sigils only: `#tag`, `##context`,
+`@date`, `@@date`, `*interval`, `$state`, `~colour`, `!` and `^` set;
+`-#tag`, `-##`, `-@`, `-@@`, `-*`, `-~`, `-!` and `-^` remove; `-##name`
+takes the context off only the rows that have that one. `#name=value` sets
+the value, replacing any the name had; `-#name` takes the tag off whatever
+its value and `-#name=value` only that one. `@++1w` and `@--3d` move a
+deadline on or back from the day the row has, not from today, by a count of
+`d`, `w`, `m` or `y`, a month keeping its day as a repeat does; `@@++1w`
+moves a start day. A row with no such day is left as it is, so a selection
+of rows each slips from its own date, and `.` slips them again. These two
+forms are read on the stamp line only. `Enter` applies them to the
+selection, else to the cursor's row, as one undo step. A word it cannot read
+is named on the line, with what a word of its kind reads as (`cannot read
+@firday: a day reads as @fri, @+3d, @dec4 or @2026-12-04`); nothing is
+applied and the line stays open to be put right.
+
+### Commands
+
+`:` runs a command. A scrollable list above the prompt shows the commands
+and what each takes, narrowed by the name as it is typed. The status line
+describes the command when one is written or matches the name, as `order
+siblings once: @ deadline, ! flag, $ state, ~ changed, ~~ edited, #tag
+value, else text`; a line that starts none says `no such command`. A name is
+read in any case, so `:Q` is `:q` when Shift or Caps Lock was held. `Enter`
+on a name that only one command starts, as `hel`, runs that command; one
+given anyway is named with the list. While the line holds no more than a
+name, `Tab` writes the first command it could become and `Tab` again the
+next, each with the space or slash that what it takes is typed after, and
+past the last the line as it was typed; `Shift+Tab` walks back. The command
+written in the prompt is reversed in the list. A name only one command
+starts is finished at once. `Down`, `Ctrl+N` and `Ctrl+J` are aliases of
+`Tab`, and `Up`, `Ctrl+P` and `Ctrl+K` of `Shift+Tab`; once the name is
+finished the same keys do what they do on any line.
+
+`q` quits; `help` opens help; `tutor` adds a fresh `Welcome` tutorial as the
+last project and opens it, from any place, in one undo step; `export [file]`
+writes the whole outline as tab-indented lines in the row grammar, to
+`~/docket-YYYY-MM-DD.txt` unless a file is named; `import file` reads such a
+file back, as described below; `closed` hides or shows closed rows;
+`numbers` shows or hides each row's distance from the cursor, and the
+cursor's own place; `all` selects every row the pane shows, as described
+under Selection; `s/old/new` changes text across rows, as described below;
+`archive` moves closed rows under an `Archive:` heading, as described below;
+`review` opens the review list; `sort [keys]` orders siblings once, as
+described below; `save name` and `forget name` keep and drop a filter; `sync
+folder` and `sync off` are described under Sync, and `backup [folder|off]`
+under Copies off this machine.
 
 `:s/old/new` puts `new` wherever `old` stands in the text of the cursor's
 row, or of every selected row, as one undo step: `/old`, `:all`,
@@ -1163,12 +1187,28 @@ row. The rows are new: importing twice adds them twice, and links are not
 carried, as with copy. Lists, filters and selections refuse it; a file that
 cannot be read is said and nothing changes.
 
-`Ctrl+D` and `Ctrl+U` move down and up by half the pane's usable row height
-(excluding header and status), at least one row, stopping at either end;
-`Ctrl+F` and `Ctrl+B`, or `PgDn` and `PgUp`, move by the whole of it.
-They work in outlines, lists and filters and keep the cursor visible. While
-typing they retain their existing behavior (`Ctrl+U` cuts before the caret);
-in help they retain half-page scrolling.
+### Folding
+
+`zM` folds every row with children under the pane's root and `zR` unfolds
+them all, as in Vim; a count and the selection play no part. `:fold` and
+`:unfold` name them. A filter in context folds
+its own rows, as described under Filter; lists and flat filters say there is
+nothing to fold. The cursor stays
+on its row, or moves to its nearest visible ancestor. Folds are saved together
+as this machine's view state, never logged or synced.
+
+`zm` folds one level more and `zr` opens one, as in Vim: `zm` folds the
+deepest shown rows whose rows are shown under them, and `zr` opens the
+shallowest folded rows shown. A count takes that many levels, `2zm` two,
+stopping when there is no level left; with none at all `zm` says every row
+is folded and `zr` that nothing is. The selection plays no part.
+
+`zc` folds the cursor's row and every row under it that has rows of its
+own, and `zo` unfolds them all, so a branch is shut or laid open whole
+where `h` and `l` take one level. They act on the selection, or with a
+count on that many shown rows, and a row with nothing under it says so.
+`zM` and `zR` work from the pane's root, `zm` and `zr` from the folds it
+already shows, and `zc`, `zo` from a row, so none repeats another (rule 3).
 
 ### Help
 
@@ -1251,16 +1291,14 @@ off, and `Esc` leaves it as it was. Blanks inside it are folded to one,
 and nothing in it is read as a sigil. It is the field `resume`, so it is
 undone, backed up and synced like any other; copy, export and `docket ls`
 do not carry it, since a pasted row has not been worked on. It works in
-lists and filters; a selection refuses it and a count is dropped.
+lists and filters.
 
 On Today's focused doing row, the note is read as `· Left off Reproduce
 it with an expired token` when it fits on the row without wrapping it.
 The status line reads the note back when it does not fit, and in other
 places while the cursor is on the row and nothing else is to be said.
 A change that sets a row `doing`, by a stamp or its line, says it once
-as the change's message. A change that sets a row `doing` while
-another is already doing says how many are, after any note, as `3 rows
-doing: /$doing lists them`; it asks nothing and changes nothing. `R` is the only way to write it (rule 3);
+as the change's message. `R` is the only way to write it (rule 3);
 the body is for what the row is, the note for where its work stands.
 
 **Work put down is named when nothing says where it stands.** The note is
@@ -1279,9 +1317,7 @@ of putting work down says which row has none, and names `R`:
   note`, or how many rows are.
 - Opening the outline says what was left doing and where, as `left doing:
   Draft report · left off: Next: reproduce it with an expired token`, or
-  `3 rows left doing: /$doing lists them`. When the cursor can land on the
-  only doing row in Today, the note leads as `Left off · Next: reproduce
-  it with an expired token`. See Coming back.
+  `3 rows left doing: /$doing lists them` (see Coming back).
 
 Each is said only when the key has nothing of its own to say; an undo or a
 sync pass says none.
@@ -1348,7 +1384,7 @@ none stored.
 
 - **Which comes first.** Today's header gives the soonest near deadline
   or the number overdue, with the group of near deliveries named when
-  space allows (see Screen). A change that writes a deadline landing a row among other
+  space allows (see Header). A change that writes a deadline landing a row among other
   near deliveries says so when it is made, as `2 others due by Wed:
   /deliveries lists them`, and `/deliveries` is the pass that orders them.
 - **Its first step.** While the cursor is on a near delivery with no task
@@ -1356,13 +1392,8 @@ none stored.
   not written: Enter, then o`.
 - **Its check.** `C` writes what to verify before the row is delivered, a
   line such as `totals, names, the attachment`. It opens a `Check ›` line
-  holding the note as it stands, and is kept, taken off and left as the
-  left-off note is: `Enter` keeps it as one undo step, a blank line takes
-  it off, `Esc` leaves it, blanks are folded and nothing in it is read as
-  a sigil. It is the field `check`, so it is undone, backed up and synced;
-  copy, export and `docket ls` do not carry it. It works in lists and
-  filters; a selection refuses it and a count is dropped. Any row may have
-  one. It is read back, never drawn on the row (rule 6): while the cursor
+  holding the note as it stands, and is typed, kept, taken off and carried as the
+  left-off note is, in the field `check`. Any row may have one. It is read back, never drawn on the row (rule 6): while the cursor
   is on a near delivery the status line says it dimmed, as `check: totals,
   names, the attachment`, and a change that sets a row `doing` says it
   once, after any left-off note. A near delivery with none says `due Wed,
@@ -1479,7 +1510,7 @@ deselects. While rows are selected, `x`, `!`, `^`, `t`, `dd`, `m`, `L`, `>`, `<`
 no second key on a selection, as in Vim's visual mode: `Vj>` indents two rows,
 and each press shifts them again. `x`, `!`, `^` and `t` set
 their value on every row unless all already hold it, in which case they
-clear it. The keys that work on one row (`A`, `I`, `cc`, `R`, `o`, `O`, `Enter`,
+clear it. The keys that work on one row (`A`, `I`, `cc`, `gi`, `R`, `C`, `o`, `O`, `Enter`,
 `gf`, `gl`, `gx`, `gL`, `gn`, `gN` and the word motions that step into a row) are refused and say so. The status line counts the selection, in the accent colour its
 marks are drawn in since the keys now act on those rows, and `Esc` clears it.
 
@@ -1502,7 +1533,7 @@ opening a place clears both the selection and the sweep.
 by `Esc`, a filter, a jump or a place opened, as Vim's `gv` does: those of
 them shown here, matches only in a filter in context. With a selection
 standing, the two change places, so `gv` again returns to it. With nothing
-cleared yet, or none of its rows shown, it says so. It drops a count.
+cleared yet, or none of its rows shown, it says so.
 
 `m` then `Enter` on a blank query moves the selection `here`: where `o`
 would open a row at the cursor, as the first children of its row when that
@@ -1534,7 +1565,9 @@ filters still refuse these keys.
 `Esc` undoes the most recent narrowing: the selection, then the filter, then
 the zoom.
 
-**Repeat.** `.` makes the last change to rows again, on the selection, else
+### Repeat
+
+`.` makes the last change to rows again, on the selection, else
 on the cursor's row, as one undo step. What it remembers is the last of:
 
 - a stamp, remembered as typed and read again against today (`@+3d` counts
@@ -1608,6 +1641,8 @@ with the rows under them, or changed are lit for a moment as a copy lights
 what it took, so what came back is seen as well as read; a row a step took
 away lights nothing.
 
+`:help` lists every key; `Enter` zooms into the cursor's row.
+
 **Structural motions** read the shown rows by depth and change no fold.
 `}` and `{` go to the next and previous sibling, passing over the rows under
 each; `)` and `(` go to the last and first sibling. `H` goes to the parent,
@@ -1632,8 +1667,7 @@ so `/old` `Enter` `Esc` `gn` `cw` `new` `Esc` `n` `.` changes a word across
 rows without leaving the text. Each row is its own undo step. After an
 operator `n` and `N` stay in the row (`dn` deletes up to the next place).
 A filter that names no word or tag says so and names `w`; with no filter
-kept, both say there is nothing to find. `gn` and `gN` drop a count and
-refuse a selection.
+kept, both say there is nothing to find.
 
 **Find motions.** `n` and `N` go to the next and previous shown row matching
 a filter, stopping at the last and saying so; they do not wrap. While a
@@ -1658,9 +1692,7 @@ and before the motion multiply: `d3j` and `3dj` both delete four rows.
 `d` or `y` with a motion is refused while rows are selected: double the
 key instead. `Esc` or any other key cancels the pending operator and does
 nothing. `y` alone waits; a completed copy keeps the cursor where it was.
-Every copy and delete writes whole subtrees to the session's text register
-and system clipboard; delete writes before deleting and is one undo step.
-`u` restores the deleted rows without changing the register.
+What they write is described under Copy, paste and put.
 
 **Row objects.** An operator also takes a part of the tree named from the
 cursor's row: `ic` is the rows under it, and `is` is the row with all its
@@ -1685,7 +1717,7 @@ presses of `v` would, stopping at the last row. With rows already selected,
 a count before an act on rows (including `v`) is refused and says so.
 The word motions that step into a row take the count as theirs, and
 `Ctrl+O` and `Ctrl+I` go that many places. Every other key, including `o`,
-`O`, `A`, `I`, `cc`, `R`, `Enter`, `h`, `l`, `f`, `F`, `gf`, `gl`, `gx`, `gL`, `gn`, `gN`, `p`, `P`, `gp`, `gP`,
+`O`, `A`, `I`, `cc`, `R`, `C`, `Enter`, `h`, `l`, `f`, `F`, `gf`, `gl`, `gx`, `gL`, `gn`, `gN`, `p`, `P`, `gp`, `gP`,
 `zt`, `zz`, `zb`, `a`, `/`, `:`, `gv`, `gi` and `Tab`, drops the count and acts as usual, as do `zM` and `zR`.
 `zm` and `zr` take the count as levels, and `Ctrl+A` and `Ctrl+X` as days.
 
@@ -1699,6 +1731,13 @@ the stamp `@++Nd` or `@@++Nd` made a key, since putting a day off is the
 commonest change a list asks for; the stamp line keeps weeks, months and
 years and setting a day outright.
 
+**Paging.** `Ctrl+D` and `Ctrl+U` move down and up by half the pane's usable row height
+(excluding header and status), at least one row, stopping at either end;
+`Ctrl+F` and `Ctrl+B`, or `PgDn` and `PgUp`, move by the whole of it.
+They work in outlines, lists and filters and keep the cursor visible. While
+typing they retain their existing behavior (`Ctrl+U` cuts before the caret);
+in help they retain half-page scrolling.
+
 **Placing the row.** `zt` draws the cursor's row at the top of the pane,
 `zz` in the middle and `zb` at the bottom, as far as the ends of the rows
 allow. The cursor stays on its row, nothing is selected or changed, and
@@ -1710,52 +1749,6 @@ the ends of the rows allow. The cursor stays on its row while the row is on
 the pane and otherwise moves to the nearest row still drawn, as in Vim. A
 sweep follows the cursor it moves; nothing is selected or changed
 otherwise.
-
-| Keys | Act |
-| --- | --- |
-| `j` `k` `gg` `G` | Move; `Home` `End` as `gg` `G`; a count before `gg` `G` names the row; `k` on the first row steps into the body |
-| `Ctrl+D` `Ctrl+U` | Move half a pane down, up; `Ctrl+F` `Ctrl+B` `PgDn` `PgUp` a whole pane |
-| `}` `{` `)` `(` | Next, previous sibling; last, first sibling |
-| `H` `]` `[` | Parent; next, previous heading |
-| `n` `N` | Next, previous match of the last filter |
-| `gn` `gN` | Step into the text on what the filter found, first or last place |
-| `h` `l` | Fold, unfold; step to parent, first child; in lists and flat filters, `h` shows the row where it lives (`Esc` returns), `l` does nothing |
-| `zc` `zo` | Fold, unfold the row's whole branch |
-| `zM` `zR` | Fold, unfold every row in the pane |
-| `zm` `zr` | Fold, unfold one level more of the pane |
-| `zj` `zk` | Next, previous row with rows under it |
-| `zt` `zz` `zb` | Draw the cursor's row at the top, middle, bottom of the pane |
-| `Ctrl+E` `Ctrl+Y` | Scroll the pane a row, or the count, under the cursor |
-| `Enter` `Esc` | Zoom in, back out |
-| `o` `O` `A` `I` `cc` | New row below, above; type at end, at start; retype keeping fields |
-| `gi` | Type again where typing last ended, in that row |
-| `w` `b` `e` `W` `B` `E` | Step into the row's text, on that word |
-| `J` `K` | Reorder |
-| `d` `y` `>` `<` | Delete, copy, indent, outdent: doubled they take rows; a motion takes an inclusive range; `ic` `is` take the rows under the row, the row and its siblings |
-| `p` `P` | Put the register after or before the row, as new rows |
-| `gp` `gP` | Put the last copy, whatever was deleted since |
-| `u` `Ctrl+R` | Undo, redo |
-| `.` | Repeat the last change to rows |
-| `x` `!` | Done and back, flag |
-| `Ctrl+A` `Ctrl+X` | Move the row's deadline, else its start, a day or the count later, earlier |
-| `^` | Pin, and unpin: drawn first among its siblings |
-| `t` | Pick for Today, and unpick, a pick carried from an earlier day too |
-| `Tab` `f` | Sidebar focus, where `A` `I` `cc` `cw` rename the chosen project, `dd` deletes it and `u` `Ctrl+R` undo and redo; go to a project, heading, list or row by name |
-| `F` | Open a saved or built-in filter by name |
-| `Ctrl+O` `Ctrl+I` | Back along the places jumps left, and forward |
-| `g;` `g,` | Back to the rows changed this session, and on again |
-| `a` `m` | Capture to the Inbox from anywhere; move to a project or heading |
-| `gf` | Go to the whole project the row is filed in, the cursor on the row; a jump |
-| `R` | Write where the row's work was left off, read back when it is taken up |
-| `C` | Write what to check before the row is delivered, read back as its deadline nears |
-| `L` `gl` | Link the row to another; follow the link |
-| `gx` | Open the row's first web address, Mail link or file |
-| `gL` | Go back to the row linking here, or show the unlocked backlinks |
-| `v` `V` | Pick a row; sweep with motions; `o` while sweeping swaps its ends |
-| `gv` | Select again the rows last cleared |
-| `/` `:` | Filter, command; on the filter line `Tab` completes and `Ctrl+T` switches flat and in context |
-| `:ack` | Acknowledge the unlocked cue on the row or selection |
-| `#` `@` `$` `*` `-` `~` | Stamp sigils on rows; `~` a colour, so selected projects take one at once |
 
 A Vim key the outline does not bind (`i`, `s`, `S`, `r`, `X`,
 `D`, `Y`, `U`, `q`) changes nothing and names the outline's way to do
@@ -1772,15 +1765,14 @@ opens it at the start. `cc` removes its text and keeps its fields as sigils,
 with a space before them and the caret at the start. Its state is explicit
 so replacement text cannot change it by gaining or losing a trailing colon.
 Keeping the line saves the new text in one undo step; leaving it blank keeps
-the existing row with no text. All three drop counts, refuse a selection,
-and work in lists and filters. `c` waits only for another `c`; `Esc` or any
+the existing row with no text. All three work in lists and filters. `c` waits only for another `c`; `Esc` or any
 other key drops it and does nothing.
 
 `gi` opens typing in the row where typing last ended this session, with the
 caret where it stood, as Vim's `gi`: the cursor goes to that row, and `Esc`
 keeps it and returns to the outline. A body and a project's name in the
 sidebar are not counted. A row since gone, or not shown here, says so and
-names `u` or `g;`. It drops a count and refuses a selection.
+names `u` or `g;`.
 
 ### Inside a row
 
@@ -1880,6 +1872,8 @@ nothing is written when nothing changed. `u` inside the row takes back one
 change at a time, what was typed included.
 A sync pass and another window's changes wait, as they do for typing.
 
+### Typing
+
 While typing: `Enter` inside a line splits it literally at the caret,
 sigils included, and keeps typing at the start of the new row. It goes
 where `o` would: first child of an open parent, otherwise next sibling.
@@ -1901,6 +1895,8 @@ mean the start or end of the whole typed row, not the drawn line.
 cancel: `u` restores the line. `Alt+Left`, `Alt+Right` and `Alt+Backspace`
 work by word.
 
+### Copy, paste and put
+
 **Copy.** `yy` puts the cursor's row or selection, with whole subtrees, on the
 system clipboard and one unnamed register as tab-indented row-grammar lines.
 Depth is relative to the copied roots; selected descendants are not written
@@ -1911,9 +1907,7 @@ cursor, so the copy can be checked against the screen; a copy made sooner
 takes the light over. Copy works in lists and filters, using the chosen rows
 without adding dimmed ancestors. It keeps the selection and cursor and makes
 no undo step. `y` with a motion copies the inclusive shown range, excluding
-dimmed ancestors, with the same message; `y` alone waits, and `Esc` or an unrelated key cancels it. Counts
-before the operator and motion multiply. A motion with selected rows is
-refused; use `yy` (or `dd` to delete) on the selection. `dd` and `d` with a
+dimmed ancestors, with the same message. `dd` and `d` with a
 motion write the same subtree text before deleting, as one undo step, and
 say `deleted N rows`, counting the rows under each as copy does: delete
 asks nothing (rule 1), so a folded row says how much went with it. Undo
@@ -1967,7 +1961,7 @@ leaves the register unchanged: `yyp` duplicates a row with its subtree,
 `ddp` swaps a row with the one below, and `p` twice puts twice. An empty
 register says `nothing to put`; in an empty place either key adds children
 of that place. Lists, filters and selections refuse put; with sidebar focus
-both keys do nothing. A count before either key is dropped. Put does not
+both keys do nothing. Put does not
 keep a row's identity; `m`, `J` and `K` do.
 
 A delete replaces the register, so after `yy` and a `dd` on the way `p`
@@ -2094,7 +2088,9 @@ canonical line: text, `!`, `^`, `@YYYY-MM-DD`, tags, context, state. Deleting a 
 that line clears its field. Typed on a row outside an edit, they open the
 stamp line.
 
-**While typing.** On every line that reads sigils (a row, the capture line,
+### While typing sigils
+
+On every line that reads sigils (a row, the capture line,
 the stamp line, the filter) a word the line reads as a sigil is drawn in the
 accent colour, and a word that starts like one and cannot be read in the
 warning colour, so a mistyped `@firday` is seen before `Enter`. A day
@@ -2135,7 +2131,9 @@ keys walk the list as soon as it appears. On a filter, `Tab` or `Shift+Tab`
 begins the walk. Other keys end the walk and keep what is written. A value typed in
 full, or a hex value, lists nothing.
 
-**Default state.** A row whose line names no state is a note when it is
+### Default state
+
+A row whose line names no state is a note when it is
 top-level or its text ends in a colon. Otherwise it is an open task: children
 of a project, the Inbox, a heading, a note or a task default to tasks, so `o`
 builds a hierarchy of tasks at any depth. A line led by the word `//`, as
@@ -2151,7 +2149,9 @@ the truth; existing rows keep their states without migration. A row keeps
 its state when it moves, including while editing. A fresh row takes the
 default of where it ends up when the edit is kept.
 
-**On the row.** One glyph column says what the row is: `○` open, `●` doing,
+### On the row
+
+One glyph column says what the row is: `○` open, `●` doing,
 `◔` waiting, `✓` done, `✕` canceled, `◌` parked; a note shows `▾` or `▸` when it has
 children and a dimmed `·` otherwise, so its depth is read off the same column. A folded row
 counts the rows it hides after its text (`+3`): a task, which keeps its
@@ -2204,13 +2204,14 @@ warning colour: the alert colour is kept for an overdue deadline and what
 was not written, so a list of flagged rows raises no alarm. A word starting `http://`,
 `https://`, `message://` or `file://` is written as a terminal hyperlink, without the punctuation a
 sentence leaves after it; every piece of an address broken across lines
-carries the whole of it, so it opens wherever it is clicked. `gx` opens the
-first address, or file path, from the keyboard.
+carries the whole of it, so it opens wherever it is clicked.
 
 **Parked** is "not now" for any row: a project leaves the active list, and a
 parked row and everything under it is in no computed list however long it
 sits. It is the one place for work that is kept and not being done. Today
 still shows a parked row that was picked, since a pick is explicit.
+
+### States and dates that move
 
 `x` toggles done and open; `!` toggles the flag. Every other state is typed
 or stamped.
@@ -2284,32 +2285,12 @@ These are the commands for use from a shell.
 `macos/` builds Docket.app: its own window, Dock and menu-bar icons, and a
 global shortcut that shows or hides it. It runs the ordinary `docket` on a
 pty inside an embedded Ghostty terminal and changes nothing in the outline
-by itself; [`macos/README.md`](macos/README.md) is its contract. Quick capture
-is `docket add`, and the overdue count it shows is `docket ls '@overdue'`.
-Quick capture completes a sigil being typed as the capture line does. For
-`%name`, it offers projects and the full paths of headings that a single
-word can reach unambiguously. Its internal `--capture-vocabulary` query
-lists what each sigil takes and those words from a read-only snapshot, so
-the app holds no copy of the grammar.
-Before Enter submits the line, it previews the destination, the first
-unmatched `%name` and the resolved deadline and start date. Its internal
-`--capture-preview` query uses the Go capture parser and a read-only
-outline snapshot. After Enter succeeds, the panel briefly shows the stored
-title and destination returned by `docket add`.
-A row finished as done can be heard as well as seen: Docket.app runs
-`docket` with `DOCKET_BELL=1`, and plays the bell that rings as a short
-sound when Settings asks for one, off by default, and as nothing
-otherwise; nothing else in Docket rings it.
-Two notices say it is time to look, each at most once a day at the first
-minute's read at or after its time, caught up later that day if the Mac slept,
-and silent with nothing to say: Plan the day, 09:00 by default, when `docket
-ls '$today -$missed $ready|done'` prints nothing, as `No new ready picks · 2 due
-today · 1 overdue · 4 carried` (with a ready or completed pick for today, only what is due or overdue
-outside Today, if anything; what is due today outside Today with no check
-note, `docket ls '@today $unchecked -$today'`, is counted after what is due
-today, as `2 due today · 1 without a check`); and Check in, 14:00 by default, while Today holds
-open picks, as `3 of 5 picks still open`. Each has its own switch and time in
-Docket.app's Settings, and choosing one types `Esc`, `f`, `today`, `Enter`.
+by itself; [`macos/README.md`](macos/README.md) is its contract, quick
+capture, the overdue count and the two notices included. It reaches the
+outline only through `docket add`, `docket ls` and two read-only queries of
+its own: `--capture-preview` reads a draft with the capture parser, and
+`--capture-vocabulary` lists what each sigil takes and the word that files a
+row in each place, so the app holds no copy of the grammar.
 
 ## Not planned
 
@@ -2322,5 +2303,6 @@ place's remembered cursor reach the same rows), inline formatting.
 ## Tests
 
 Behaviour is tested by pressing keys against the model and comparing the
-drawn rows, in `internal/tui/model_test.go`. A new behaviour arrives with a
+drawn rows, in the test files of `internal/tui`,
+each named for what it tests. A new behaviour arrives with a
 scenario; a test that reaches into the model's fields is the exception.
