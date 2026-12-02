@@ -37,8 +37,6 @@ func TestReviewListsProjectsLongestUntouchedFirst(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"Today",
-		"Waiting",
-		"Stale",
 		"Projects",
 		"1 parked project",
 	)
@@ -115,7 +113,6 @@ func TestTheInboxCountsWhatIsLeftInIt(t *testing.T) {
 		"Inbox 2",
 		"Today",
 		"Waiting 1",
-		"Stale",
 		"▌ Projects",
 		"Beta ∅",
 		"Alpha @",
@@ -128,7 +125,6 @@ func TestTheInboxCountsWhatIsLeftInIt(t *testing.T) {
 		"▌ Inbox 1",
 		"Today",
 		"Waiting 1",
-		"Stale",
 		"Projects",
 		"Beta ∅",
 		"Alpha @",

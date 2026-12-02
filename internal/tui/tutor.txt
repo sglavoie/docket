@@ -86,7 +86,7 @@ Welcome
 		Press $ then doing and Enter, then $ then open and Enter: work put down without a left-off note says so.
 		Press @ then tomorrow and Enter, then C, write what to check before delivering, and Enter: the line reads both back as the deadline nears.
 		Press F, type now and Enter for each doing row with the steps still open under it; Ctrl+O returns, and $ then open puts the rows above down.
-		Press Tab and visit Waiting and Stale: rows waiting on others, and open rows untouched for two weeks. Ctrl+O returns.
+		Press $ then waiting and Enter here, then Tab and visit Waiting: rows waiting on others, which the sidebar lists only while there are some, as it does Stale, open rows untouched for two weeks. Ctrl+O returns, and u reopens this row.
 	Counts and operators:
 		Press 2j to move two shown rows; 2k returns. :numbers and Enter shows each row's distance, 5G goes to the fifth row, and :numbers hides them again.
 		Press yy here, then p to put a new copy below and P one above; 2u removes both, as a count repeats u and Ctrl+R.

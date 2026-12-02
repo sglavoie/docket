@@ -197,10 +197,10 @@ func TestSavedFiltersFollowTheListsInTheSidebar(t *testing.T) {
 	h := work(t)
 	h.press("/", `"#bug"`, "enter")
 	h.command("save bugs")
-	if !strings.Contains(h.side(), "Stale\n/bugs\n") {
+	if !strings.Contains(h.side(), "Today\n/bugs\n") {
 		t.Fatalf("sidebar:\n%s", h.side())
 	}
-	h.press("esc", "tab", "g", "g", "j", "j", "j", "j", "enter")
+	h.press("esc", "tab", "g", "g", "j", "j", "enter")
 	if h.m.at.query != "#bug" || h.m.sideFocus {
 		t.Fatalf("the sidebar opened %+v", h.m.at)
 	}

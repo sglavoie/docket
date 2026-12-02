@@ -653,6 +653,14 @@ func (s *scanning) listFilters() {
 	}
 }
 
+// cueLists are the lists that are places only while they hold a row: empty,
+// they are in neither the sidebar nor Go to.
+var cueLists = []entry{
+	{kind: kindWaiting, label: "Waiting"},
+	{kind: kindUnlocked, label: "Unlocked"},
+	{kind: kindStale, label: "Stale"},
+}
+
 // entries are the sidebar's destinations, in order.
 func (s *scanning) entries(projects []entry) []entry {
 	// The Inbox counts what is left to file or finish, so it empties as the
@@ -666,12 +674,12 @@ func (s *scanning) entries(projects []entry) []entry {
 	side := []entry{
 		{kind: kindInbox, label: "Inbox", count: inbox},
 		{kind: kindToday, label: "Today", count: s.picks, done: s.picks == 0 && len(s.listed[kindToday]) > 0},
-		{kind: kindWaiting, label: "Waiting", count: len(s.listed[kindWaiting])},
 	}
-	if n := len(s.listed[kindUnlocked]); n > 0 {
-		side = append(side, entry{kind: kindUnlocked, label: "Unlocked", count: n})
+	for _, e := range cueLists {
+		if e.count = len(s.listed[e.kind]); e.count > 0 {
+			side = append(side, e)
+		}
 	}
-	side = append(side, entry{kind: kindStale, label: "Stale", count: len(s.listed[kindStale])})
 	// The saved filters follow the lists, in the order they were saved.
 	for _, f := range s.filters {
 		// The built-in ones are reached with F: saved under its own name,
@@ -1081,15 +1089,13 @@ func (m *Model) targets(kind string) []entry {
 	}
 	out := []entry{{kind: kindInbox, label: "Inbox"}}
 	if kind == askJump {
-		out = append(out,
-			entry{kind: kindToday, label: "Today"},
-			entry{kind: kindWaiting, label: "Waiting"})
-		if len(m.lists[kindUnlocked]) > 0 {
-			out = append(out, entry{kind: kindUnlocked, label: "Unlocked"})
+		out = append(out, entry{kind: kindToday, label: "Today"})
+		for _, e := range cueLists {
+			if len(m.lists[e.kind]) > 0 {
+				out = append(out, e)
+			}
 		}
-		out = append(out,
-			entry{kind: kindStale, label: "Stale"},
-			entry{kind: kindProjects, label: "Projects"})
+		out = append(out, entry{kind: kindProjects, label: "Projects"})
 	}
 	for _, top := range m.tree.Children("") {
 		if !hiddenTop(top) {

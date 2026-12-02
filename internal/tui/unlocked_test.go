@@ -24,7 +24,7 @@ func TestCompletionSurfacesUnlockedWorkOutsideToday(t *testing.T) {
 	if h.on() != "Build" || strings.Contains(h.rows(), "Install") || strings.Contains(h.rows(), "Next") {
 		t.Fatalf("completion changed Today or its cursor: %s", h.rows())
 	}
-	if got := h.side(); !strings.Contains(got, "Waiting 1\nUnlocked 1\nStale") {
+	if got := h.side(); !strings.Contains(got, "Waiting 1\nUnlocked 1\nProjects") {
 		t.Fatalf("sidebar did not place Unlocked after Waiting: %s", got)
 	}
 	h.press("g", "L")

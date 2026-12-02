@@ -396,8 +396,6 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"Today 1",
-		"Waiting",
-		"Stale",
 		"▌ Projects",
 		"Beta ∅",
 		"Alpha @",
@@ -411,8 +409,6 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"▌ Today ✓",
-		"Waiting",
-		"Stale",
 		"Projects",
 		"Beta ∅",
 		"Alpha @",
@@ -441,8 +437,6 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	next.wantSide(
 		"Inbox",
 		"▌ Today 1",
-		"Waiting",
-		"Stale",
 		"Projects",
 		"Beta ∅",
 		"Alpha @ 1d",
@@ -456,8 +450,6 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	next.wantSide(
 		"Inbox",
 		"▌ Today",
-		"Waiting",
-		"Stale",
 		"Projects",
 		"Beta ∅",
 		"Alpha @",

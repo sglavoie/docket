@@ -37,8 +37,6 @@ func TestAStartDateDimsARowUntilItsDayThenPutsItInToday(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"Today 1",
-		"Waiting",
-		"Stale",
 		"▌ Projects",
 		"Project 5d",
 	)

@@ -29,8 +29,6 @@ func TestTwoMachinesShareAnOutline(t *testing.T) {
 	lap.wantSide(
 		"Inbox",
 		"Today",
-		"Waiting",
-		"Stale",
 		"▌ Projects",
 		"Alpha @",
 		lap.m.syncNote,
@@ -123,8 +121,6 @@ func TestAFailedSyncIsSaidAndWorkGoesOn(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"Today",
-		"Waiting",
-		"Stale",
 		"▌ Projects",
 		"Beta ∅",
 		"Alpha @",

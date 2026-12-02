@@ -80,7 +80,7 @@ func TestAProjectIsDrawnInTheColourItsSigilNames(t *testing.T) {
 	}
 	// Waiting is read by the heat of its ages, so the project a row lives
 	// in is named dim there, and no hue competes with them.
-	h.press("k", "k", "k", "k")
+	h.press("k", "k", "k")
 	if raw := h.raw(); strings.Contains(raw, "· "+teal) || !strings.Contains(h.rows(), "· Alpha") {
 		t.Fatalf("Waiting names the project in its colour:\n%q", raw)
 	}

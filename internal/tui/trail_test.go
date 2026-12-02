@@ -239,7 +239,7 @@ func TestCtrlOGoesBackAlongTheTrailOfJumps(t *testing.T) {
 			h := fixture(t)
 			h.press("f", `"alpha"`, "enter", "j")
 			before, side := h.rows(), h.m.sel
-			h.press("tab", "k", "k", "k") // Projects, Stale, Waiting.
+			h.press("tab", "k", "k", "k") // Projects, Today, Inbox.
 			// Canceling a picker keeps the sidebar visit in progress.
 			h.press("f", `"beta"`, "esc")
 			if exit == "picker" {

@@ -452,7 +452,9 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   are not, so they are dim, and past 99 they say only `99+`, since a number
   that large reads as a debt and not as a count. The list's own header
   gives it exactly, as `374 waiting`. Unlocked appears after Waiting while
-  it has unacknowledged work (see Unlocked work).
+  it has unacknowledged work (see Unlocked work). Waiting and Stale too are
+  listed, here and in Go to, only while they hold a row: one emptied while
+  open stays in the pane and leaves the sidebar.
 - **Saved filters** follow the lists, each as `/name`, in the order
   they were saved, set apart from the lists by a blank line, since they are
   the user's places and the lists are every outline's. The built-in
@@ -1458,7 +1460,7 @@ number. None of this is stored and no key is added.
 whether it was flat. It then appears in the `F` picker as `/name`, and
 opens with the cursor on its first match unless the place remembers a row
 the filter still shows.
-`:forget name` drops it. It is also an entry in the sidebar, after the four
+`:forget name` drops it. It is also an entry in the sidebar, after the
 lists, reached with the sidebar's ordinary keys: a place, as a list is, and
 not a second route to a key (rule 3). Each is a row
 under a hidden top-level row with the fixed identity `filters`, so saving

@@ -32,7 +32,6 @@ func TestSidebarStatesWhatNeedsAttention(t *testing.T) {
 		"Inbox",
 		"Today",
 		"Waiting 1",
-		"Stale",
 		"▌ Projects",
 		"Beta ∅",
 		"Alpha @",
@@ -68,27 +67,45 @@ func TestSidebarFocusShowsEachDestination(t *testing.T) {
 		"▌ ○ One @tomorrow",
 		"  ◔ Two",
 	)
-	h.press("k", "k", "k", "k")
+	h.press("k", "k", "k")
 	if h.header() != "Waiting  · 1 waiting" {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.want(h.edge("▌ ◔ Two · Alpha", "0d waiting"))
 
 	// Back in the pane, closing the row leaves it in the list it was found
-	// in; the list is read again when reopened.
+	// in. Its last row closed, the list leaves the sidebar, and undo brings
+	// it back.
 	h.press("enter", "x")
 	h.want(h.edge("▌ ✓ Two · Alpha", "0d"))
 	h.wantSide(
 		"Inbox",
 		"Today",
-		"▌ Waiting",
-		"Stale",
 		"Projects",
 		"Beta ∅",
 		"Alpha @",
 	)
-	h.press("tab", "j", "k", "tab")
-	h.want("  Nothing is waiting. Stamp a row $waiting to list it here.")
+	h.press("u")
+	h.wantSideHas("Today", "▌ Waiting 1")
+}
+
+// Waiting and Stale are places only while they hold a row, in the sidebar
+// and in Go to alike.
+func TestWaitingAndStaleGoWhenEmpty(t *testing.T) {
+	h := two(t)
+	h.wantSide("Inbox", "Today", "Waiting 1", "▌ Projects", "Beta ∅", "Alpha @")
+	h.press("f")
+	h.wantList([]string{"Inbox", "Today", "Waiting", "Projects", "Beta", "Alpha"}, "Inbox")
+	h.press("esc", "j", "j", "j", "x")
+	h.wantSide("Inbox", "Today", "▌ Projects", "Beta ∅", "Alpha @")
+	h.press("f")
+	h.wantList([]string{"Inbox", "Today", "Projects", "Beta", "Alpha"}, "Inbox")
+	h.press("esc")
+	h.clock = h.clock.AddDate(0, 0, 15)
+	h.tick()
+	h.wantSideHas("Today", "Stale 1")
+	h.press("f")
+	h.wantList([]string{"Inbox", "Today", "Stale", "Projects", "Beta", "Alpha"}, "Inbox")
 }
 
 func TestAListHasNoStructure(t *testing.T) {
@@ -136,7 +153,6 @@ func TestCaptureFilesInTheInboxOrANamedProject(t *testing.T) {
 		"Inbox 2",
 		"Today",
 		"Waiting 1",
-		"Stale",
 		"▌ Projects",
 		"Beta ∅",
 		"Alpha @",
@@ -194,8 +210,6 @@ func TestParkedAndClosedProjectsLeaveTheSidebar(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"Today",
-		"Waiting",
-		"Stale",
 		"▌ Projects",
 		"1 parked project",
 	)
@@ -208,8 +222,6 @@ func TestParkedAndClosedProjectsLeaveTheSidebar(t *testing.T) {
 	h.wantSide(
 		"Inbox",
 		"Today",
-		"Waiting",
-		"Stale",
 		"Projects",
 		"▌ 1 parked project",
 	)
@@ -400,17 +412,17 @@ func TestSidebarPagesLikeThePane(t *testing.T) {
 	}
 	h.press(append(keys, "esc")...)
 
-	// Entries: Inbox, Today, Waiting, Stale, Projects, then P01 to P20.
+	// Entries: Inbox, Today, Projects, then P01 to P20.
 	h.press("tab")
 	for _, step := range []struct{ key, header string }{
 		{"ctrl+d", "P07"},
 		{"ctrl+f", "P20"},
 		{"ctrl+u", "P13"},
-		{"ctrl+b", "Stale"},
+		{"ctrl+b", "Today"},
 		{"G", "P20"},
 		{"g", "P20"},
 		{"g", "Inbox"},
-		{"pgdown", "P10"},
+		{"pgdown", "P12"},
 		{"pgup", "Inbox"},
 		{"g", "Inbox"},
 		{"j", "Today"},
@@ -435,16 +447,16 @@ func TestSidebarCountsWhatIsScrolledOut(t *testing.T) {
 	h.press("esc")
 	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 9})
 	side := func() []string { return strings.Split(h.side(), "\n") }
-	if got := side(); got[0] != "Inbox" || got[len(got)-1] != "↓ 7" {
+	if got := side(); got[0] != "Inbox" || got[len(got)-1] != "↓ 5" {
 		t.Fatalf("at the top:\n%s", h.side())
 	}
 	h.press("tab", "G")
-	if got := side(); got[0] != "↑ 6" || got[len(got)-1] != "▌ H ∅" {
+	if got := side(); got[0] != "↑ 4" || got[len(got)-1] != "▌ H ∅" {
 		t.Fatalf("at the end:\n%s", h.side())
 	}
 	h.press("k", "k", "k", "k")
 	got := side()
-	if got[0] != "↑ 5" || got[len(got)-1] != "↓ 2" || !slices.Contains(got, "▌ D ∅") {
+	if got[0] != "↑ 3" || got[len(got)-1] != "↓ 2" || !slices.Contains(got, "▌ D ∅") {
 		t.Fatalf("in the middle:\n%s", h.side())
 	}
 }
@@ -462,17 +474,17 @@ func TestTheSidebarDeletesAProjectAndUndoesIt(t *testing.T) {
 	if h.m.msg != fmt.Sprintf("deleted %d rows", len(readPaste(tutorText))) || !h.m.sideFocus {
 		t.Fatalf("msg = %q, focus = %v", h.m.msg, h.m.sideFocus)
 	}
-	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "Alpha ∅", "▌ Beta ∅")
+	h.wantSide("Inbox", "Today", "Projects", "Alpha ∅", "▌ Beta ∅")
 	h.press("u")
 	if h.m.msg != fmt.Sprintf("undo: %d rows back", len(readPaste(tutorText))) {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
-	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "Alpha ∅", "Beta ∅", "▌ Welcome")
+	h.wantSide("Inbox", "Today", "Projects", "Alpha ∅", "Beta ∅", "▌ Welcome")
 	h.press("ctrl+r")
 	if h.m.msg != fmt.Sprintf("redo: %d rows gone", len(readPaste(tutorText))) {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
-	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "Alpha ∅", "▌ Beta ∅")
+	h.wantSide("Inbox", "Today", "Projects", "Alpha ∅", "▌ Beta ∅")
 
 	// Anything else in the sidebar is not a row, and says what works.
 	h.press("k", "k", "d", "d")
@@ -480,8 +492,8 @@ func TestTheSidebarDeletesAProjectAndUndoesIt(t *testing.T) {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
 	h.press("d", "j", "d")
-	h.wantSide("Inbox", "Today", "Waiting", "Stale", "Projects", "▌ Alpha ∅", "Beta ∅")
-	h.press("enter", "/", `"x"`, "enter", ":", `"save x"`, "enter", "esc", "tab", "g", "g", "j", "j", "j", "j", "d", "d")
+	h.wantSide("Inbox", "Today", "Projects", "▌ Alpha ∅", "Beta ∅")
+	h.press("enter", "/", `"x"`, "enter", ":", `"save x"`, "enter", "esc", "tab", "g", "g", "j", "j", "d", "d")
 	if h.m.msg != "a saved filter is not deleted here: :forget x drops it" {
 		t.Fatalf("msg = %q\n%s", h.m.msg, h.side())
 	}
@@ -568,7 +580,7 @@ func TestSavedFiltersAreAGroupOfTheirOwn(t *testing.T) {
 	for _, l := range h.lines()[:9] {
 		side = append(side, strings.Join(strings.Fields(string([]rune(l)[:sidebarCols])), " "))
 	}
-	want := []string{"Inbox", "Today", "Waiting 1", "Stale", "", "/one", "", "▌ Projects"}
+	want := []string{"Inbox", "Today", "Waiting 1", "", "/one", "", "▌ Projects"}
 	if got := side[:len(want)]; !slices.Equal(got, want) {
 		t.Fatalf("sidebar = %q\nwant %q", got, want)
 	}
@@ -607,8 +619,8 @@ func TestTheSidebarRenamesAProject(t *testing.T) {
 	if got := h.status(); got != "Enter or Esc done" {
 		t.Fatalf("status = %q", got)
 	}
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ Alpha Two")
-	if c := h.m.View().Cursor; c == nil || c.X != 2+len("Alpha Two") || c.Y != 7 {
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ Alpha Two")
+	if c := h.m.View().Cursor; c == nil || c.X != 2+len("Alpha Two") || c.Y != 6 {
 		t.Fatalf("caret = %+v", c)
 	}
 	// Nothing carries the typing out of the name: not Tab, not Enter.
@@ -616,19 +628,19 @@ func TestTheSidebarRenamesAProject(t *testing.T) {
 	if h.m.edit != nil || !h.m.sideFocus || h.m.tree.Row(h.m.sel.id).Text() != "Alpha Two" {
 		t.Fatalf("edit = %v, focus = %v, %q", h.m.edit, h.m.sideFocus, h.m.tree.Row(h.m.sel.id).Text())
 	}
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ Alpha Two @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ Alpha Two @")
 	if !strings.HasPrefix(h.header(), "Alpha Two") {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.press("u")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ Alpha @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ Alpha @")
 	h.press("ctrl+r")
 
 	// c with a motion changes the name from its start; cc retypes it all.
 	h.press("c", "w", `"Uno"`, "esc")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ Uno Two @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ Uno Two @")
 	h.press("I", `"The "`, "esc")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ The Uno Two @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ The Uno Two @")
 
 	// A word motion steps into the name, and the grammar there stays in it.
 	h.press("w")
@@ -636,20 +648,20 @@ func TestTheSidebarRenamesAProject(t *testing.T) {
 	h.press("w", "j", "k")
 	h.wantTyping("The Uno Two", 4)
 	h.press("d", "w", "esc")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ The Two @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ The Two @")
 
 	h.press("c", "i", "w", `"One"`, "esc")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "Beta ∅", "▌ One Two @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "Beta ∅", "▌ One Two @")
 	h.press("c", "i", "w", `"The"`, "esc")
 
 	// An empty project's name is typed as well, with nothing in the pane.
 	h.press("k", "c", "c", `"Gamma"`, "enter")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "▌ Gamma ∅", "The Two @")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "▌ Gamma ∅", "The Two @")
 
 	// A name typed out of the list gives the selection to the entry in its
 	// place, as dd does.
 	h.press("A", `" $p"`, "enter")
-	h.wantSide("Inbox", "Today", "Waiting 1", "Stale", "Projects", "▌ The Two @", "1 parked project")
+	h.wantSide("Inbox", "Today", "Waiting 1", "Projects", "▌ The Two @", "1 parked project")
 
 	// Anything else in the sidebar has no name to type.
 	h.press("k", "A")
@@ -665,10 +677,10 @@ func TestANarrowSidebarRenamesAProject(t *testing.T) {
 	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
 	h.press("tab", "j", "A", `" is a project with a long name"`)
 	got := h.lines()
-	if got[6] != "▌ Beta is a project with" || got[7] != "▌  a long name          " {
+	if got[5] != "▌ Beta is a project with" || got[6] != "▌  a long name          " {
 		t.Fatalf("sidebar:\n%s", strings.Join(got, "\n"))
 	}
-	if c := h.m.View().Cursor; c == nil || c.X != 2+len(" a long name") || c.Y != 7 {
+	if c := h.m.View().Cursor; c == nil || c.X != 2+len(" a long name") || c.Y != 6 {
 		t.Fatalf("caret = %+v", c)
 	}
 	h.press("enter")
@@ -716,7 +728,7 @@ func TestAScrolledSidebarKeepsTheSyncLine(t *testing.T) {
 	h.m.syncNote, h.m.syncFailed = "sync failed", true
 	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 11})
 	side := func() []string { return strings.Split(h.side(), "\n") }
-	if got := side(); got[0] != "Inbox" || got[len(got)-2] != "↓ 7" || got[len(got)-1] != "sync failed" {
+	if got := side(); got[0] != "Inbox" || got[len(got)-2] != "↓ 5" || got[len(got)-1] != "sync failed" {
 		t.Fatalf("at the top:\n%s", h.side())
 	}
 	if !strings.Contains(h.m.View().Content, darkPalette.alert+"sync failed") {
@@ -752,6 +764,8 @@ func TestTheSidebarSaysWhatItsMarksMean(t *testing.T) {
 	if got := h.status(); got != "j k choose · Enter work in it · o in it adds a project" {
 		t.Fatalf("Projects = %q", got)
 	}
+	h.clock = h.clock.AddDate(0, 0, 15)
+	h.tick()
 	h.press("k")
 	if got := h.status(); got != "open and doing rows untouched for 14 days · j k choose · Enter work in it" {
 		t.Fatalf("Stale = %q", got)

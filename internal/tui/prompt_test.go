@@ -158,17 +158,17 @@ func TestAPromptsListLeavesTheSidebarWhole(t *testing.T) {
 func TestPickerArrowsWalkTheMatches(t *testing.T) {
 	h := work(t)
 	h.press("f")
-	items := []string{"Inbox", "Today", "Waiting", "Stale", "Projects", "Beta", "Alpha"}
+	items := []string{"Inbox", "Today", "Projects", "Beta", "Alpha"}
 	h.wantList(items, "Inbox")
 	h.wantStatus("Go to ›")
 	h.press("up", "down", "down")
-	h.wantList(items, "Waiting")
+	h.wantList(items, "Projects")
 	h.press("enter")
-	if h.header() != "Waiting" {
+	if h.header() != "Projects  · 4 to do" {
 		t.Fatalf("header = %q", h.header())
 	}
 	// Typing starts over from the best match, and the walk stops at the end.
-	h.press("f", "down", `"a"`, "down", "down", "down", "down", "down", "enter")
+	h.press("f", "down", `"a"`, "down", "down", "down", "enter")
 	if h.header() != "Beta  · 1 to do" {
 		t.Fatalf("header = %q", h.header())
 	}
