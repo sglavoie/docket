@@ -841,7 +841,7 @@ func (m *Model) moment() []string {
 			c.text + "Everything is filed" + sgrReset,
 			date,
 			"",
-			c.dim + "a captures a thought" + sgrReset,
+			m.keyed("`a` captures a thought", c.dim),
 		}
 	case len(m.vis) > 0 && m.at.list == kindToday && m.paneTotal.todo == 0 && m.paneTotal.done > 0:
 		return []string{
@@ -856,18 +856,18 @@ func (m *Model) emptyText() string {
 	switch {
 	case m.at.query != "" && m.ask == nil:
 		// A held filter is the one thing between the pane and its rows.
-		return "Nothing matches. Esc drops the filter."
+		return "Nothing matches. `Esc` drops the filter."
 	case m.at.query != "":
 		return "Nothing matches."
 	case m.at.list == kindToday && m.savedFilter("next"):
 		// What could be done is where a day's picks come from.
-		return "Nothing picked for today. t picks a row; /next lists what can be done."
+		return "Nothing picked for today. `t` picks a row; `/next` lists what can be done."
 	case m.at.list == kindToday && m.savedFilter("suggest"):
-		return "Nothing picked for today. t picks a row; /suggest lists what could be."
+		return "Nothing picked for today. `t` picks a row; `/suggest` lists what could be."
 	case m.at.list == kindToday:
-		return "Nothing picked for today. Press t on a row to pick it."
+		return "Nothing picked for today. Press `t` on a row to pick it."
 	case m.at.list == kindWaiting:
-		return "Nothing is waiting. Stamp a row $waiting to list it here."
+		return "Nothing is waiting. Stamp a row `$waiting` to list it here."
 	case m.at.list == kindUnlocked:
 		return "No unlocked tasks to acknowledge."
 	case m.at.list == kindStale:
@@ -875,13 +875,13 @@ func (m *Model) emptyText() string {
 	case m.at.list == kindReview:
 		return "No active projects to review."
 	case m.hideClosed && len(m.tree.Children(m.at.root)) > 0 && m.at.root != "":
-		return "Nothing open here. :closed shows the closed rows."
+		return "Nothing open here. `:closed` shows the closed rows."
 	case m.at.root == inboxID:
-		return "The Inbox is empty. Press a to capture a thought."
+		return "The Inbox is empty. Press `a` to capture a thought."
 	case m.at.root == "":
-		return "No projects yet. Press o to add one."
+		return "No projects yet. Press `o` to add one."
 	}
-	return "Nothing here yet. Press o to add a row."
+	return "Nothing here yet. Press `o` to add a row."
 }
 
 // listAge is how long a row has waited, in Waiting, or sat untouched, in
@@ -1557,10 +1557,10 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			moment = nil
 		}
 		if len(m.vis) == 0 && moment != nil && 1+len(body) < h {
-			lines[1+len(body)] = m.colors().dim + "  " + ansi.Truncate(m.emptyText(), max(w-2, 1), "…") + sgrReset
+			lines[1+len(body)] = "  " + ansi.Truncate(m.keyed(m.emptyText(), m.colors().dim), max(w-2, 1), "…")
 		}
 	} else if len(m.vis) == 0 && 1+len(body) < h && !bodyEdit {
-		lines[1+len(body)] = m.colors().dim + "  " + ansi.Truncate(m.emptyText(), max(w-2, 1), "…") + sgrReset
+		lines[1+len(body)] = "  " + ansi.Truncate(m.keyed(m.emptyText(), m.colors().dim), max(w-2, 1), "…")
 	}
 	return lines, caret, inlineResume
 }

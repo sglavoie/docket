@@ -334,3 +334,20 @@ func (m *Model) quitCmd() tea.Cmd {
 	}
 	return tea.Quit
 }
+
+// keyed draws text in base with each key or typed word written between
+// backticks in the accent, bold, as :help draws keys, so a key that starts
+// a sentence is not read as one of its words.
+func (m *Model) keyed(text, base string) string {
+	parts := strings.Split(text, "`")
+	var b strings.Builder
+	b.WriteString(base)
+	for i, part := range parts {
+		if i%2 == 1 && part != "" {
+			b.WriteString(m.colors().accent + sgrBold + part + sgrReset + base)
+			continue
+		}
+		b.WriteString(part)
+	}
+	return b.String() + sgrReset
+}
