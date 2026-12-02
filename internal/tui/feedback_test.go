@@ -280,8 +280,6 @@ func TestARefusalNamesTheWayThatWorks(t *testing.T) {
 	h.wantStatus("already the last of its siblings: >> or m moves it elsewhere")
 	h.press("k", "K")
 	h.wantStatus("already the first of its siblings: << or m moves it elsewhere")
-	h.press(":", `"fold x"`, "enter")
-	h.wantStatus("invalid fold level: x: fold 2 shows two levels")
 	h.press(":", `"sort ?"`, "enter")
 	h.wantStatus("unknown sort key: ?: the keys are @ ! $ ~ ~~ #tag, or none for text")
 	h.press("y", "y")

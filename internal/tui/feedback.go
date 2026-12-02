@@ -356,7 +356,6 @@ var commandUses = []struct{ use, does string }{
 	{"all", "select every row shown"},
 	{"s/old/new", "change text in the row or the selection"},
 	{"sort [keys]", "order siblings once: @ deadline, ! flag, $ state, ~ changed, ~~ edited, #tag value, else text"},
-	{"fold level", "keep that many levels open; zM zR fold, open all"},
 	{"archive", "move closed rows under Archive:"},
 	{"ack", "acknowledge unlocked work on the row or selection"},
 	{"review", "active projects, longest untouched first"},
@@ -530,13 +529,14 @@ var strayKeys = map[string]string{
 }
 
 const (
-	saved   = "every change is saved as it is made; :q quits"
-	noMarks = "Ctrl+O goes back along jumps and g; to the last change, so there are no marks"
+	saved    = "every change is saved as it is made; :q quits"
+	foldKeys = "zR opens every fold here, zM folds them all"
+	noMarks  = "Ctrl+O goes back along jumps and g; to the last change, so there are no marks"
 )
 
 // strayCommands are the commands the same hand types to save. Nothing is
 // ever unsaved, so each says so and none acts.
-var strayCommands = map[string]string{"w": saved, "write": saved, "wq": saved, "x": saved, "unfold": "zR opens every fold here, zM folds them all"}
+var strayCommands = map[string]string{"w": saved, "write": saved, "wq": saved, "x": saved, "fold": foldKeys, "unfold": foldKeys}
 
 // sideSays spells out the marks on the sidebar's selected entry, which are
 // too short to explain themselves: it is said where the eye already is,

@@ -1067,48 +1067,28 @@ func (m *Model) setFold(id string, folded bool) {
 	}
 }
 
-// foldOutline changes only this pane's subtree, saving all local view state
-// together. Levels start at one for the rows immediately below the root.
-// foldLevels reads :fold N. Folding or opening everything is zM and zR,
-// so the command always takes a level.
-func (m *Model) foldLevels(args []string) {
-	if len(args) == 0 {
-		m.msg = "fold takes a level: fold 2 shows two levels · zM folds all, zR opens all"
-		return
-	}
-	n, err := strconv.Atoi(args[0])
-	if err != nil || n <= 0 || len(args) > 1 {
-		m.msg = "invalid fold level: " + strings.Join(args, " ") + ": fold 2 shows two levels"
-		return
-	}
-	m.foldOutline(true, n)
-}
-
-// foldOutline folds or opens the rows under the pane's root: level 0 takes
-// every row with children, as zM and zR do; level N shows N levels.
-func (m *Model) foldOutline(fold bool, level int) {
+// foldOutline folds or opens every row with children under the pane's root,
+// as zM and zR do, saving all local view state together.
+func (m *Model) foldOutline(fold bool) {
 	if m.noFolds() {
 		return
 	}
 	changes := map[string]bool{}
-	var walk func(string, int)
-	walk = func(parent string, depth int) {
+	var walk func(string)
+	walk = func(parent string) {
 		for _, id := range m.tree.Children(parent) {
 			if hiddenTop(id) {
 				continue
 			}
 			if len(m.tree.Children(id)) > 0 {
-				if level == 0 || depth <= level {
-					want := fold && (level == 0 || depth == level)
-					if m.isFolded(id) != want {
-						changes[id] = want
-					}
+				if m.isFolded(id) != fold {
+					changes[id] = fold
 				}
-				walk(id, depth+1)
+				walk(id)
 			}
 		}
 	}
-	walk(m.at.root, 1)
+	walk(m.at.root)
 	m.applyFolds(changes)
 }
 
@@ -2581,8 +2561,6 @@ func (m *Model) command(line string) {
 		m.tutor()
 	case "q", "quit":
 		m.quit = true
-	case "fold":
-		m.foldLevels(words[1:])
 	case "sort":
 		m.sortRows(words[1:])
 	case "export":
@@ -3626,7 +3604,7 @@ func (m *Model) normalAct(k string, count int) {
 	case "zM", "zR":
 		// Every fold under the pane's root, as Vim's zM and zR; the count
 		// and the selection play no part.
-		m.foldOutline(k == "zM", 0)
+		m.foldOutline(k == "zM")
 	case "J", "K":
 		if m.at.list == kindToday {
 			if m.single() {

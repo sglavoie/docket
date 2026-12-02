@@ -179,7 +179,6 @@ Welcome
 		Type / then Up to bring back the filters used before; stamp lines recall the same way. On : Tab completes a command name, and :sort and a space, then Up, recalls earlier sorts.
 		Type :help, then / and a word: the page finds it as you type, and n and N step through the matches.
 		Type :closed and Enter to hide done and canceled rows; :closed again shows them.
-		Type :fold 1 and Enter to show only these headings; :fold 2 opens them again.
 		Press j into the rows under this one and type :sort then Enter: they sort by text, and u restores them; :sort @ \! $ sorts by deadline, flag and state, ~ by the newest change and a doubled ~ by the newest edit, and \#name by a tag's value.
 			cherry
 			Apple
@@ -190,7 +189,7 @@ Welcome
 		Press ?, i or Space here: keys from other programs name the Docket key that does the job.
 	Outside the app:
 		// :export writes the whole outline to a text file, docket-YYYY-MM-DD.txt in your home folder unless you name one.
-		// :import and a file reads indented rows after the cursor; .taskpaper, .opml and .bike files are read as what they are.
+		// :import and a file reads indented rows after the cursor.
 		// :sync and a folder shares the outline through a synced folder; :sync off stops.
 		// :backup copies the database off this machine now, and hourly by itself, to Docket Backups in iCloud Drive; :backup off stops.
 		// Run with DOCKET_BELL=1 to ring the terminal bell when rows are finished; Docket.app runs this outline in a window of its own on macOS.

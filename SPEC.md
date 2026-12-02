@@ -1044,7 +1044,7 @@ completion cue choose from its open tasks.
   rows it found until the query changes, and refuses the keys that
   restructure the tree. Changing the filter clears the selection. A filter
   shows every match: the outline's folds never hide one. In context it
-  folds on its own instead: `h`, `l`, `zc`, `zo`, `zM`, `zR` and `:fold`
+  folds on its own instead: `h`, `l`, `zc`, `zo`, `zM` and `zR`
   fold and unfold as in the outline, a folded row counts the rows the
   filter found under it (`+1`), and `h` on a folded row or one with nothing
   under it steps to the parent shown. These folds are held with the filter,
@@ -1097,19 +1097,14 @@ Shift or Caps Lock was held. `Enter` on a name that only one command starts, as
   row the pane shows, as described under Selection; `s/old/new` changes
   text across rows, as described below; `archive` moves
   closed rows under an `Archive:` heading, as described below; `review`
-  opens the review list; `fold level` shows that many levels, as described below;
-  `sort [keys]` orders siblings once, as described below;
+  opens the review list; `sort [keys]` orders siblings once, as described below;
   `save name` and `forget name` keep and drop a filter; `sync
   folder` and `sync off` are described under Sync, and `backup [folder|off]`
   under Copies off this machine.
 
 `zM` folds every row with children under the pane's root and `zR` unfolds
-them all, as in Vim; a count and the selection play no part. `:fold N`
-shows N levels: rows above level N are unfolded and rows at level N are
-folded, with the root's children at level 1. Deeper folds stay as they were.
-`:fold` takes a level, since folding all is `zM`; without one, or with an
-invalid one, it says so on the status line and changes nothing, and
-`:unfold` names `zR`. A filter in context folds
+them all, as in Vim; a count and the selection play no part. `:fold` and
+`:unfold` name them. A filter in context folds
 its own rows, as described under Filter; lists and flat filters say there is
 nothing to fold. The cursor stays
 on its row, or moves to its nearest visible ancestor. Folds are saved together
@@ -1125,10 +1120,8 @@ is folded and `zr` that nothing is. The selection plays no part.
 own, and `zo` unfolds them all, so a branch is shut or laid open whole
 where `h` and `l` take one level. They act on the selection, or with a
 count on that many shown rows, and a row with nothing under it says so.
-`zM`, `zR` and `:fold N` work from the pane's root, `zm` and `zr` from
-the folds it already shows, and `zc`, `zo` from a row, so none repeats
-another (rule 3): `:fold N` names a level outright, `zm` and `zr` move from
-wherever the pane stands.
+`zM` and `zR` work from the pane's root, `zm` and `zr` from the folds it
+already shows, and `zc`, `zo` from a row, so none repeats another (rule 3).
 
 `:s/old/new` puts `new` wherever `old` stands in the text of the cursor's
 row, or of every selected row, as one undo step: `/old`, `:all`,
@@ -1170,20 +1163,6 @@ under its `Inbox` line go back to the Inbox; anywhere else every line is a
 row. The rows are new: importing twice adds them twice, and links are not
 carried, as with copy. Lists, filters and selections refuse it; a file that
 cannot be read is said and nothing changes.
-
-A file from another outliner is read as what its name says it is, and then
-as above. A `.taskpaper` file: a line starting with a dash is a task, one
-ending in a colon a heading, any other a note, at the depth of its tabs;
-`@done` and `@cancelled` close the row, `@flagged` flags it, `@due(day)`
-and `@start(day)` or `@defer(day)` set its days, and every other `@name` or
-`@name(value)` becomes `#name` or `#name=value`, blanks in a value written
-as dashes. A name that cannot be a tag stays in the text. An `.opml` file:
-each row is a note, or a task where the file says checked or not, and a
-row's note becomes rows under it. A `.bike` file: a task is a task, done
-when it says so, a heading gains the colon a heading is read by, and every
-other kind of row is a note, its inline formatting dropped. Every state is
-spelled, so the rows read the same wherever they land. Nothing is written
-in these formats: `:export` stays the row grammar.
 
 `Ctrl+D` and `Ctrl+U` move down and up by half the pane's usable row height
 (excluding header and status), at least one row, stopping at either end;
@@ -2632,6 +2611,10 @@ a row unseen.
    reads what was done in days. The title names the row in hand, which
    Docket.app shows in the menu bar, and its title bar takes the project's
    colour. Nothing is stored in the outline and no key is added. *Built.*
+
+42. **Less.** Some surfaces are taken away: `:fold N`, since
+   `zM` `zR` `zm` `zr` `zc` `zo` do the folding; and `:import` of TaskPaper,
+   OPML and Bike files. *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any

@@ -252,7 +252,6 @@ Tab	on `:`, complete the command name; again for the next, `Shift+Tab` back
 
 == Rows
 :closed	hide or show done and canceled rows
-:fold level	show N levels: rows at level N fold, those above open
 :sort [keys]	siblings once: `@` deadline, `!` flag, `$` state
 	`~` newest change, `~~` newest edit, `#p` by the tag's value
 	later keys break ties; ties stay ordered; no keys sorts by text
@@ -265,7 +264,6 @@ Tab	on `:`, complete the command name; again for the next, `Shift+Tab` back
 :export [file]	write the whole outline; default `~/docket-YYYY-MM-DD.txt`
 :import file	read indented rows after the cursor; one undo step
 	in Projects, an Inbox line routes its children to Inbox
-	`.taskpaper`, `.opml` and `.bike` files are read as what they are
 :sync folder	share through a synced folder; `:sync off` stops
 :backup	copy the database off this machine now; hourly by itself
 	to `Docket Backups` in iCloud Drive, or `:backup folder`; `:backup off` stops

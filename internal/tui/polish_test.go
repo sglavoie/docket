@@ -315,13 +315,11 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 		h.pasteText("Alpha:\n\tBranch:\n\t\tLeaf #match\n\tOther\nBeta:\n\tOutside\n")
 		return h
 	}
-	t.Run("levels and restart", func(t *testing.T) {
+	t.Run("whole pane and restart", func(t *testing.T) {
 		h := fixture(t)
 		h.press("g", "g", "j", "j")
 		steps, generation := len(h.m.undo), h.m.tree.Gen()
-		command(h, "fold 2")
-		h.want("  ▾ Alpha: ───── 0/2", "▌   ▸ Branch: ───── 0/1", "    ○ Other", "  ▾ Beta: ───── 0/1", "    ○ Outside")
-		command(h, "fold 1")
+		h.press("z", "M")
 		h.want("▌ ▸ Alpha: ───── 0/2", "  ▸ Beta: ───── 0/1")
 		h.press("z", "R")
 		h.want("▌ ▾ Alpha: ───── 0/2", "    ▾ Branch: ───── 0/1", "      ○ Leaf #match", "    ○ Other", "  ▾ Beta: ───── 0/1", "    ○ Outside")
@@ -332,8 +330,6 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 		}
 		again := reopen(t, h)
 		again.want("▌ ▸ Alpha: ───── 0/2", "  ▸ Beta: ───── 0/1")
-		command(again, "fold 2")
-		again.want("▌ ▾ Alpha: ───── 0/2", "    ▸ Branch: ───── 0/1", "    ○ Other", "  ▾ Beta: ───── 0/1", "    ○ Outside")
 		again.press("z", "R")
 		if len(again.m.folded) != 0 || len(again.m.vis) != 6 {
 			t.Fatal("zR did not restore every level")
@@ -343,22 +339,14 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 			t.Fatal("zR did not survive restart")
 		}
 	})
-	t.Run("invalid and failed saves", func(t *testing.T) {
+	t.Run("failed saves", func(t *testing.T) {
 		h := fixture(t)
 		before := h.rows()
-		for _, bad := range []string{"nope", "0", "-1", "1.5", "2 3", "999999999999999999999999999"} {
-			command(h, "fold "+bad)
-			if !strings.Contains(h.bottom(), bad) || h.rows() != before || len(h.m.folded) != 0 {
-				t.Fatalf("invalid level %q changed state or was not named: %s", bad, h.bottom())
+		for _, stray := range []string{"fold", "unfold"} {
+			command(h, stray)
+			if !strings.Contains(h.bottom(), "zR opens every fold") || len(h.m.folded) != 0 {
+				t.Fatalf("%s: %s", stray, h.bottom())
 			}
-		}
-		command(h, "fold")
-		if !strings.Contains(h.bottom(), "zM folds all") || len(h.m.folded) != 0 {
-			t.Fatalf("bare fold: %s", h.bottom())
-		}
-		command(h, "unfold")
-		if !strings.Contains(h.bottom(), "zR opens every fold") || len(h.m.folded) != 0 {
-			t.Fatalf("unfold: %s", h.bottom())
 		}
 		h.m.backend = &flaky{Backend: h.m.backend, fail: true}
 		h.press("z", "M")
@@ -393,7 +381,7 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 		}
 		h.press("/", "ctrl+t", "enter")
 		before := h.rows()
-		for _, keys := range [][]string{{"z", "M"}, {":", `"fold 2"`, "enter"}, {"z", "R"}} {
+		for _, keys := range [][]string{{"z", "M"}, {"z", "R"}} {
 			h.press(keys...)
 			if !strings.Contains(h.bottom(), "nothing to fold") || h.rows() != before || len(h.m.folded) != 0 {
 				t.Fatal("flat filter accepted folds")
@@ -431,7 +419,7 @@ func TestFoldCommandsAndHalfPages(t *testing.T) {
 			before := append([]visRow(nil), h.m.vis...)
 			list := append([]string(nil), h.m.at.rows...)
 			if place == "list" {
-				for _, keys := range [][]string{{"z", "M"}, {":", `"fold 1"`, "enter"}, {"z", "R"}} {
+				for _, keys := range [][]string{{"z", "M"}, {"z", "R"}} {
 					h.press(keys...)
 					if !strings.Contains(h.bottom(), "nothing to fold") || len(h.m.folded) != 0 {
 						t.Fatal("list accepted folds")
@@ -553,7 +541,7 @@ func TestTheCommandLineNamesItsCommands(t *testing.T) {
 	if got := last(); got != ":    Tab next · Shift+Tab back" {
 		t.Fatalf("blank line = %q", got)
 	}
-	h.wantList([]string{"q", "help", "tutor", "closed", "numbers", "all", "s/old/new", "sort [keys]", "fold level", "archive"}, "")
+	h.wantList([]string{"q", "help", "tutor", "closed", "numbers", "all", "s/old/new", "sort [keys]", "archive", "ack"}, "")
 	h.press(`"s"`)
 	h.wantList([]string{"s/old/new", "sort [keys]", "save name", "sync [folder|off]"}, "")
 	for typed, want := range map[string]string{
@@ -563,7 +551,6 @@ func TestTheCommandLineNamesItsCommands(t *testing.T) {
 		"qui":    "quit",
 		"h":      "the keys",
 		"sorted": "no such command",
-		"fold 2": "fold level: keep that many levels open",
 	} {
 		h.press("ctrl+u", `"`+typed+`"`)
 		if got := last(); !strings.Contains(got, want) {

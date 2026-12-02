@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -149,84 +147,6 @@ func TestSavedFiltersFollowTheListsInTheSidebar(t *testing.T) {
 	h.press("u")
 	if !strings.Contains(h.side(), "/bugs") {
 		t.Fatalf("undo did not bring the filter back:\n%s", h.side())
-	}
-}
-
-func TestImportReadsOtherOutliners(t *testing.T) {
-	today := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
-	files := map[string][2]string{
-		"list.taskpaper": {
-			"Home:\n" +
-				"\t- Call Bob @due(2026-12-01) @flagged @phone\n" +
-				"\t- Paid rent @done(2026-11-01)\n" +
-				"\t\ta note about it\n" +
-				"\t- Ask about #5 and a@b @priority(1) @waiting on(x)\n",
-			"Home:\n" +
-				"\tCall Bob ! @2026-12-01 #phone $open\n" +
-				"\tPaid rent $done\n" +
-				"\t\t// a note about it\n" +
-				"\tAsk about #5 and a@b on(x) #priority=1 #waiting $open\n",
-		},
-		"trip.opml": {
-			`<?xml version="1.0"?><opml version="2.0"><head><title>x</title></head><body>` +
-				`<outline text="Trip &amp; plans" _note="first line&#10;second line">` +
-				`<outline text="Book flights" _status="checked"/><outline text="Pack #bag"/></outline></body></opml>`,
-			"// Trip & plans\n" +
-				"\t// first line\n" +
-				"\t// second line\n" +
-				"\tBook flights $done\n" +
-				"\t// Pack \\#bag\n",
-		},
-		"plan.bike": {
-			`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"/></head>` +
-				`<body><ul id="r"><li id="a" data-type="heading"><p>Plan</p><ul>` +
-				`<li id="b" data-type="task"><p>Write <strong>draft</strong> now</p></li>` +
-				`<li id="c" data-type="task" data-done="2026-11-01T10:00:00Z"><p>Outline</p></li>` +
-				`<li id="d"><p>Just a thought</p></li></ul></li></ul></body></html>`,
-			"Plan:\n" +
-				"\tWrite draft now $open\n" +
-				"\tOutline $done\n" +
-				"\t// Just a thought\n",
-		},
-	}
-	dir := t.TempDir()
-	for name, f := range files {
-		got, err := readForeign(name, []byte(f[0]), today)
-		if err != nil || got != f[1] {
-			t.Errorf("%s reads (%v):\n%s\nwant:\n%s", name, err, got, f[1])
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(f[0]), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := readForeign("bad.opml", []byte("<opml><body><outline"), today); err == nil {
-		t.Error("a broken file was read")
-	}
-
-	h := start(t).wide()
-	h.press("o", `"Here"`, "esc")
-	h.command("import " + filepath.Join(dir, "list.taskpaper"))
-	if want := "imported 5 rows from " + filepath.Join(dir, "list.taskpaper"); h.m.msg != want {
-		t.Fatalf("msg = %q, want %q", h.m.msg, want)
-	}
-	h.press("g", "g")
-	h.command("import " + filepath.Join(dir, "plan.bike"))
-	h.want(
-		"  · Here",
-		"  ▾ Plan: ━━━── 1/2",
-		"    ○ Write draft now",
-		"    ✓ Outline",
-		"▌   · Just a thought",
-		"  ▾ Home: ━━─── 1/3",
-		"    ○ Call Bob ! @Dec 1 #phone",
-		"    ✓ Paid rent",
-		"      · a note about it",
-		"    ○ Ask about #5 and a@b on(x) #priority=1 #waiting",
-	)
-	// One undo takes a whole file back.
-	h.press("u")
-	if strings.Contains(h.rows(), "Plan:") || !strings.Contains(h.rows(), "Home:") {
-		t.Fatalf("undo left:\n%s", h.rows())
 	}
 }
 
