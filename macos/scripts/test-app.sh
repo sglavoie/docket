@@ -35,14 +35,20 @@ xcodebuild test \
 	-derivedDataPath "$macos_dir/DerivedData" \
 	-quiet || status=$?
 
-# -quiet drops xcodebuild's own count, so print it from the bundle. A run that
-# did not get as far as a summary has no count to print.
+# -quiet drops xcodebuild's own count, so print it from the bundle. xcodebuild
+# also exits 0 when no test ran, so a passing run must show a test that did.
+count() { printf '%s' "$summary" | plutil -extract "$1" raw -o - -; }
 if summary=$(xcrun xcresulttool get test-results summary --path "$bundle" --compact); then
-	count() { printf '%s' "$summary" | plutil -extract "$1" raw -o - -; }
+	total=$(count totalTestCount)
+	passed=$(count passedTests)
 	printf 'Tests: %s run, %s passed, %s failed, %s skipped\n' \
-		"$(count totalTestCount)" "$(count passedTests)" \
-		"$(count failedTests)" "$(count skippedTests)"
+		"$total" "$passed" "$(count failedTests)" "$(count skippedTests)"
 else
+	passed=0
 	echo "Tests: no count in the result bundle" >&2
+fi
+if [ "$status" -eq 0 ] && [ "$passed" -eq 0 ]; then
+	echo "Tests: xcodebuild exited 0 but no test passed" >&2
+	status=1
 fi
 exit "$status"
