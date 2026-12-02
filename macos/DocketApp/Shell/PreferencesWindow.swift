@@ -31,13 +31,6 @@ struct GhosttyConfigReport: Equatable {
 final class PreferencesModel: ObservableObject {
     let defaults: UserDefaults
 
-    @Published var exitBehavior: DocketExitBehavior {
-        didSet {
-            guard exitBehavior != oldValue else { return }
-            exitBehavior.save(to: defaults)
-        }
-    }
-
     @Published var activationPolicy: DocketActivationPolicy {
         didSet {
             guard activationPolicy != oldValue else { return }
@@ -301,7 +294,6 @@ final class PreferencesModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        exitBehavior = .load(from: defaults)
         activationPolicy = .load(from: defaults)
         hotKey = DocketHotKeyPreference.load(from: defaults)
         captureHotKey = DocketCaptureHotKeyPreference.load(from: defaults)
@@ -324,7 +316,6 @@ final class PreferencesModel: ObservableObject {
     /// Re-reads what may have changed elsewhere, e.g. the login item in System
     /// Settings or a `defaults write`.
     func refresh() {
-        exitBehavior = .load(from: defaults)
         terminalTheme = DocketTerminalThemePreference.load(from: defaults)
         availableThemes = TerminalTheme.available()
         terminalFont = DocketTerminalFontPreference.load(from: defaults)
@@ -545,13 +536,6 @@ struct PreferencesView: View {
                 if let loginNote = model.launchAtLoginNote {
                     note(loginNote, warning: true)
                 }
-            }
-
-            Section {
-                Picker("When Docket exits", selection: $model.exitBehavior) {
-                    ForEach(DocketExitBehavior.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                note("A crash or a non-zero exit always keeps Docket's last output on screen with a Relaunch button.")
             }
 
             Section {

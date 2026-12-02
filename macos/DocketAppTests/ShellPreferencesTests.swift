@@ -318,7 +318,6 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
 
     func testTheModelStartsFromTheDefaultsAndSavesEachChange() {
         let model = PreferencesModel(defaults: defaults)
-        XCTAssertEqual(model.exitBehavior, .relaunchOnShow)
         XCTAssertEqual(model.activationPolicy, .dockAndMenuBar)
         XCTAssertEqual(model.hotKey, DocketHotKeyPreference.default)
         XCTAssertEqual(model.binaryOverride, "")
@@ -343,14 +342,12 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
         model.activationPolicy = .menuBarOnly
         model.activationPolicy = .menuBarOnly
         model.hotKey = nil
-        model.exitBehavior = .quitApp
         model.binaryOverride = " /no/such/docket "
 
         XCTAssertEqual(policies, [.menuBarOnly], "an unchanged value applies nothing")
         XCTAssertEqual(hotKeys, [nil])
         XCTAssertEqual(DocketActivationPolicy.load(from: defaults), .menuBarOnly)
         XCTAssertNil(DocketHotKeyPreference.load(from: defaults))
-        XCTAssertEqual(DocketExitBehavior.load(from: defaults), .quitApp)
         XCTAssertEqual(defaults.string(forKey: DocketBinaryResolver.overrideDefaultsKey), "/no/such/docket")
         XCTAssertNotNil(model.binaryOverrideProblem)
 
@@ -387,10 +384,6 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
         model.ghosttyConfigReport = problems
         model.refresh()
         XCTAssertNil(model.ghosttyConfigReport)
-    }
-
-    func testTheExitChoicesAreWorded() {
-        XCTAssertEqual(DocketExitBehavior.allCases.map(\.label), ["Hide, and start a fresh Docket next time", "Quit Docket"])
     }
 
     func testFollowingTheAppearanceDefaultsOnAndSavesEachChange() {

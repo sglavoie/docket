@@ -25,30 +25,14 @@ final class ExitPolicyTests: XCTestCase {
         XCTAssertEqual(DocketExitStatus(contentsOf: url), .unknown)
     }
 
-    func testCleanExitFollowsTheBehaviorAndEveryFailureStaysOnScreen() {
-        XCTAssertEqual(DocketExitAction.action(for: .exited(0), behavior: .relaunchOnShow), .hideAndRelaunchOnShow)
-        XCTAssertEqual(DocketExitAction.action(for: .exited(0), behavior: .quitApp), .quitApp)
-        for behavior in DocketExitBehavior.allCases {
-            XCTAssertEqual(DocketExitAction.action(for: .exited(1), behavior: behavior),
-                           .showFailure("Docket exited with status 1."))
-            XCTAssertEqual(DocketExitAction.action(for: .unknown, behavior: behavior),
-                           .showFailure(DocketExitStatus.unknown.summary))
-        }
-        guard case .showFailure(let summary) = DocketExitAction.action(for: .signaled(9), behavior: .quitApp) else {
+    func testCleanExitHidesAndEveryFailureStaysOnScreen() {
+        XCTAssertEqual(DocketExitAction.action(for: .exited(0)), .hideAndRelaunchOnShow)
+        XCTAssertEqual(DocketExitAction.action(for: .exited(1)), .showFailure("Docket exited with status 1."))
+        XCTAssertEqual(DocketExitAction.action(for: .unknown), .showFailure(DocketExitStatus.unknown.summary))
+        guard case .showFailure(let summary) = DocketExitAction.action(for: .signaled(9)) else {
             return XCTFail("a signal is a failure")
         }
         XCTAssertTrue(summary.hasPrefix("Docket was terminated by signal 9 (Killed"), summary)
-    }
-
-    func testBehaviorDefaultsToRelaunchAndRoundTrips() throws {
-        let suite = "tt-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(DocketExitBehavior.load(from: defaults), .relaunchOnShow)
-        defaults.set("nonsense", forKey: DocketExitBehavior.defaultsKey)
-        XCTAssertEqual(DocketExitBehavior.load(from: defaults), .relaunchOnShow)
-        DocketExitBehavior.quitApp.save(to: defaults)
-        XCTAssertEqual(DocketExitBehavior.load(from: defaults), .quitApp)
     }
 }
 
@@ -308,7 +292,7 @@ final class TerminalWindowControllerTests: XCTestCase {
         ghostty.delegate = delegate
         self.delegate = delegate
         controller = TerminalWindowController(
-            ghostty: ghostty, statusFile: statusFile, exitBehavior: { .relaunchOnShow },
+            ghostty: ghostty, statusFile: statusFile,
             frameAutosaveName: nil, hidesApp: hidesApp
         )
         delegate.controller = controller
@@ -536,7 +520,7 @@ final class TerminalWindowControllerTests: XCTestCase {
         ghostty.delegate = delegate
         self.delegate = delegate
         controller = TerminalWindowController(
-            ghostty: ghostty, statusFile: statusFile, exitBehavior: { .relaunchOnShow },
+            ghostty: ghostty, statusFile: statusFile,
             frameAutosaveName: nil, hidesApp: false
         )
         delegate.controller = controller

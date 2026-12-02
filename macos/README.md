@@ -158,9 +158,7 @@ only, or Menu bar only (`docketActivationPolicy`: `regular`, `dock`, or
 `accessory`); it applies at once.
 
 Closing the window hides it; only Quit ends Docket.app. When Docket exits with
-`q`, Settings › General › When Docket exits picks between hiding the window and
-starting a fresh Docket the next time it is shown (the default), or quitting
-Docket.app (`docketExitBehavior`: `relaunch` or `quit`). A crash or a non-zero
+`q`, the window hides and the next show starts a fresh Docket. A crash or a non-zero
 exit always keeps Docket's last output on screen with a Relaunch button (Return
 presses it). Quitting Docket.app ends Docket with a hangup, as closing a
 terminal does; Docket has already saved every change as it was made.
@@ -440,7 +438,7 @@ Staying pinned is fine; upgrade deliberately:
    - Scrolling, the cursor shape, and a paste confirmation behave as in
      Ghostty.app.
    - The global shortcut toggles Docket from another app; closing and reopening
-     keeps the session; `q` follows the exit preference.
+     keeps the session; `q` hides the window, and the next show starts a fresh Docket.
    - Each global shortcut fires once with Docket in front, and once from the open
      status menu, whose items show them.
    - With Plan the day's time set a minute ahead and nothing picked, the notice

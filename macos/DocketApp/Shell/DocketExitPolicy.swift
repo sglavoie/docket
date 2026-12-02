@@ -1,33 +1,5 @@
 import Foundation
 
-/// What Docket.app does when Docket exits cleanly, e.g. after `q`. A failed exit
-/// always stays on screen instead, whatever this says.
-enum DocketExitBehavior: String, CaseIterable {
-    /// Hide the window; the next show starts a fresh Docket.
-    case relaunchOnShow = "relaunch"
-    /// Quit Docket.app.
-    case quitApp = "quit"
-
-    static let defaultsKey = "docketExitBehavior"
-    static let `default`: DocketExitBehavior = .relaunchOnShow
-
-    /// An absent or unknown stored value reads as the default.
-    static func load(from defaults: UserDefaults = .standard) -> DocketExitBehavior {
-        defaults.string(forKey: defaultsKey).flatMap(DocketExitBehavior.init(rawValue:)) ?? .default
-    }
-
-    func save(to defaults: UserDefaults = .standard) {
-        defaults.set(rawValue, forKey: Self.defaultsKey)
-    }
-
-    var label: String {
-        switch self {
-        case .relaunchOnShow: return "Hide, and start a fresh Docket next time"
-        case .quitApp: return "Quit Docket"
-        }
-    }
-}
-
 /// The bundled `docket-launch` script, run as an argument to `/bin/sh` rather
 /// than executed itself. A downloaded app's every file carries the quarantine
 /// attribute, and a script holds no code signature, so executing it directly
@@ -93,16 +65,13 @@ enum DocketExitStatus: Equatable {
 
 /// What the window does when Docket exits.
 enum DocketExitAction: Equatable {
+    /// A clean exit, e.g. after `q`: hide the window; the next show starts a
+    /// fresh Docket.
     case hideAndRelaunchOnShow
-    case quitApp
     /// Keep the last output on screen with a Relaunch button.
     case showFailure(String)
 
-    static func action(for status: DocketExitStatus, behavior: DocketExitBehavior) -> DocketExitAction {
-        guard status.isClean else { return .showFailure(status.summary) }
-        switch behavior {
-        case .relaunchOnShow: return .hideAndRelaunchOnShow
-        case .quitApp: return .quitApp
-        }
+    static func action(for status: DocketExitStatus) -> DocketExitAction {
+        status.isClean ? .hideAndRelaunchOnShow : .showFailure(status.summary)
     }
 }

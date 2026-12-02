@@ -11,7 +11,6 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
     let window: NSWindow
     private let ghostty: Ghostty.App
     private let statusFile: URL
-    private let exitBehavior: () -> DocketExitBehavior
     private let hidesApp: Bool
     /// Hides the app; tests record the call instead.
     var hideApp: () -> Void = { NSApp.hide(nil) }
@@ -102,13 +101,11 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
     init(
         ghostty: Ghostty.App,
         statusFile: URL,
-        exitBehavior: @escaping () -> DocketExitBehavior = { .load() },
         frameAutosaveName: String? = TerminalWindowController.frameAutosaveName,
         hidesApp: Bool = true
     ) {
         self.ghostty = ghostty
         self.statusFile = statusFile
-        self.exitBehavior = exitBehavior
         self.hidesApp = hidesApp
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
@@ -429,7 +426,7 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
     /// with the surface mid-message, so nothing is freed until that returns.
     func childExited(surface: ghostty_surface_t?) {
         guard isCurrent(surface), exitAction == nil else { return }
-        let action = DocketExitAction.action(for: DocketExitStatus(contentsOf: statusFile), behavior: exitBehavior())
+        let action = DocketExitAction.action(for: DocketExitStatus(contentsOf: statusFile))
         exitAction = action
         NSLog("Docket: exited: %@", String(describing: action))
         DispatchQueue.main.async { [weak self] in self?.perform(action) }
@@ -442,8 +439,6 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
             endSession()
             if wasVisible { hide() }
             onIdle?()
-        case .quitApp:
-            NSApp.terminate(nil)
         case .showFailure(let summary):
             showFailureBanner(summary)
         }
