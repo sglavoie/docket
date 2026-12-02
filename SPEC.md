@@ -312,7 +312,12 @@ in the pickers and after a flat row.
 On the status line a message is in the text colour and a standing hint
 about keys is dim, so a message is seen to be one. A message that something
 was not written (a save, a backup, a sync pass) is in the alert colour, so
-it does not pass for a confirmation.
+it does not pass for a confirmation. A message rests: after 3 seconds it is
+drawn dim, as a hint is, so the line is quiet until there is something new
+to say; one that something was not written never rests. At launch the
+welcome (what was left doing, where to start) is read first, and a notice
+that is no alarm, such as a database copied from another place taking a
+sync name of its own, follows it; an alarm leads alone.
 
 The screen uses named text, dim, accent, warning and alert roles in two
 built-in true-colour palettes. It asks the terminal for its background at
@@ -368,6 +373,26 @@ reads as the work it has left, while what was finished lately still shows.
 The cursor's row and a selected row keep dim, so each reads where it
 stands.
 
+**The outline's shape moves as it changes.** After a key that changes
+the rows the pane shows, in the same place, what changed is drawn moving
+for about a tenth of a second, so the eye follows what the key did: a
+deleted row fades out where it stood, from dim toward the pane, and the
+rows below close up by the motion's middle; a row that appears, unfolded,
+pasted or brought back by an undo, eases in from the pane, each a frame
+after the one above it; a row indented or outdented is drawn a column
+back toward where it was for the first frames, so it slides; and a row
+moved settles from a copy's light into its background. The key's outcome
+is drawn from the first frame (rule 5); only the motion around it comes
+after. Typing, another place, a sync pass and folding away move nothing.
+
+**A finished pass is a moment.** An Inbox with everything filed draws,
+in the middle of the pane, a check in the accent, `Everything is filed`,
+the day in words and the key that captures, dim; a Today with every pick
+closed draws the check and the day centred in the room below its rows,
+since its header already counts what was done. Where the room is too small
+the Inbox says its one line, as an empty place does, and Today says
+nothing more. A held filter or a row being typed shows neither.
+
 **The row in hand breathes.** While exactly one row is doing and the
 window has focus, its `●` eases from the accent toward the pane and back
 over 2.4 seconds, drawn again every 150 ms, so the one thing in hand is the
@@ -386,6 +411,14 @@ the line runs unbroken into them. A flat view has no depth and draws none.
 `Docket · inbox 2 · today 3 · overdue 1`: the Inbox and Today as the
 sidebar counts them, and the tasks still to do past their deadline outside
 parked work; a count of none is left out, so a quiet day reads `Docket`.
+The row in hand comes first, with how long it has been in hand as its row
+says it, as `Docket · doing Draft report 25m · today 3`, its text cut at 32
+characters, or how many rows are doing, as `2 doing`; Docket.app shows it
+beside its menu-bar icon. With `DOCKET_TINT=1`, which Docket.app sets, the
+pane also sets palette entry 255 (OSC 4) to the colour of the project it is
+in, or to its own background outside one, each time that changes, and
+resets it on quitting, so Docket.app tints its title bar; Docket draws in
+true colour, so the entry is never drawn.
 The terminal's progress bar (OSC 9;4) fills as Today's picks are closed, in
 the warning state while anything is overdue, and is cleared when nothing is
 picked. Both come from the sidebar's scan and are drawn outside the screen,
@@ -656,7 +689,11 @@ Today reads in two parts. The day's own rows, picked today or starting
 today, come first, as if pinned; the picks carried from an earlier day
 follow, below a dim rule across the pane. The rule is a line of the pane,
 not a row: the cursor, counts and motions pass over it, and it is drawn
-only when the day has rows of its own above carried ones. Each part keeps
+only when the day has rows of its own above carried ones. When every
+carried pick was made on the same day the rule names it once, as `──
+carried from Nov 20 ──`, and the rows below it say nothing of it; picks
+carried from different days each say `· picked Nov 20` and the rule names
+no day. Each part keeps
 its own order by the rule above. Which rows are carried is read when Today
 is opened, so a carried row unpicked there keeps its place, dimmed; `t`
 picking a row there for today moves it to the end of the day's own rows,
@@ -985,7 +1022,11 @@ completion cue choose from its open tasks.
   `~Nov 12`, after its fields; a flat list of such matches reads newest
   first, ties in outline order, unless a deadline term orders it. A `~~`
   term does the same with the day the row was last edited, as `~~Nov 12`;
-  a query with both reads the `~` one.
+  a query with both reads the `~` one. A flat list read newest first reads
+  in days instead: a dim rule stands above the first row of each day and
+  names it, as `── Yesterday ──` or `── Tue Nov 24 · 7 done ──`, the
+  count said when every row of the day is done, and no row repeats its
+  day. Like Today's rule it is a line of the pane, not a row.
   When the query has an un-negated deadline term
   (`@`, `@date`, `@overdue`, `@week`, `@<`, `@>`), the flat list reads
   soonest deadline first, ties in outline order; in context, and in Today,
@@ -1379,6 +1420,29 @@ The last cue leaving hides the sidebar entry and leaves an empty list
 when it was open. The acknowledgement is undoable, syncs with the
 outline, and applies only to that prerequisite completion.
 
+### A row's past
+
+The log keeps every change, so a row can say what it has been through.
+Opening a task, a row with a state below a project, reads its operations
+back from the log, away from the keys (rule 5), and says once on the status
+line, when nothing else is said, how often it was picked for Today and set
+doing, and how long it took when it is done: `added Oct 3 · picked 4 times
+· started twice · done after 12 days`. Picks are counted by the days they
+name, so a pick undone is not one. A task picked and started once, and
+still open, has nothing worth saying and says nothing.
+
+Closing a project as done, alone, says what it finished and over how long,
+before anything else the key says: `tax-2026 done · 81 tasks over 4 months
+· busiest in March`. The span is the time since the project was made, in
+days, weeks, months or years; the busiest month is said when it ran for two
+months or more, ties to the earlier, with its year when that is not this
+one.
+
+A project's header draws its own last seven days as Today's draws the
+outline's, `7d ▂▅ ▃▇▁`, when two of them finished something under it and
+the line has room, so whether it is moving is seen without reading a
+number. None of this is stored and no key is added.
+
 ### Saved filters and review
 
 `:save name` keeps the pane's filter, with the row it was made under and
@@ -1391,7 +1455,7 @@ not a second route to a key (rule 3). Each is a row
 under a hidden top-level row with the fixed identity `filters`, so saving
 and forgetting are undone, backed up and synced like any other change.
 
-**Built-in filters.** Every outline also has nine filters it never
+**Built-in filters.** Every outline also has ten filters it never
 stores, for the passes a day and a week ask for, each over Projects. The
 first is read in context: `/now` (`$doing | ^$doing $open`), the work in
 hand, each doing row where it lives with the steps still open under it, so
@@ -1405,7 +1469,9 @@ behind; `/stuck` (`$doing -~7d | $waiting -~2w`), what has stalled;
 (`$open|doing|waiting @<+3d`), the near deliveries, soonest first; and
 `/recent` (`$open|doing|waiting ~`), what is left to do, newest first; and
 `/small` (`$open ( #est<15m | #quick ) -@@later`), what is small enough to
-start on cold, since a start after time away goes best on a small step. The `F` picker offers
+start on cold, since a start after time away goes best on a small step; and
+`/logbook` (`$done ~`), what was done, newest first, in days, a journal
+nobody has to write. The `F` picker offers
 them after the saved filters; the sidebar does not list them, so it holds
 only the user's places. Each pass is then the ordinary keys: `n`, `t`, a
 stamp, `Ctrl+A`. `:save name` over one puts the user's own in its place,
@@ -2555,6 +2621,17 @@ a row unseen.
    breathes, a finished day raises its week, an undo lights what came
    back, and a jump glides. Nothing is stored in the outline and no key
    is added. *Built.*
+
+41. **Feel.** The screen says less and moves well. Today's rule names the
+   day its carried picks share, a message rests in dim once read, and the
+   welcome leads a launch's notices. A deleted row fades where it stood,
+   rows that appear ease in, an indented row slides and a moved one
+   settles. An Inbox filed and a finished day are moments. The log is read
+   back: a task opened says what it has been through, a project closed
+   what it finished, a project's header draws its week, and `/logbook`
+   reads what was done in days. The title names the row in hand, which
+   Docket.app shows in the menu bar, and its title bar takes the project's
+   colour. Nothing is stored in the outline and no key is added. *Built.*
 
 Not planned: a reminder for one row, or a time of day on one, attachments, a details panel (a body is read in the
 pane, not beside it), import from v1, any

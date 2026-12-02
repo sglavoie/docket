@@ -198,8 +198,9 @@ func TestFiltersHaveAPickerOfTheirOwn(t *testing.T) {
 	h := work(t)
 	h.press("f", `"/sugg"`)
 	h.wantStatus("Go to › /sugg   nothing matches")
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
 	h.press("esc", "F")
-	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/blocked", "/unlocked", "/deliveries", "/recent", "/small"}, "/now")
+	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/blocked", "/unlocked", "/deliveries", "/recent", "/small", "/logbook"}, "/now")
 	h.wantStatus("Filters ›")
 	h.press(`"now"`, "enter")
 	if !strings.HasPrefix(h.header(), "Projects") {
@@ -1114,7 +1115,7 @@ func TestACommandNameReadsInAnyCase(t *testing.T) {
 }
 
 func init() {
-	flashFor, recolorAfter, closeFlashFor, fadeFor, pulseEvery, riseEvery, glideEvery = 0, 0, 0, 0, 0, 0, 0
+	flashFor, recolorAfter, closeFlashFor, fadeFor, pulseEvery, riseEvery, glideEvery, msgRest, motionEvery = 0, 0, 0, 0, 0, 0, 0, 0, 0
 }
 
 // A copy lights what it took for a moment, rows beneath included, over the

@@ -67,6 +67,10 @@ func (h *harness) settle() {
 	for h.m.copyIO != nil {
 		h.m.Update(h.m.copyIO())
 	}
+	// So is a read of a row's history from the log.
+	for h.m.historyIO != nil {
+		h.m.Update(h.m.historyIO())
+	}
 }
 
 // tick is the minute passing.

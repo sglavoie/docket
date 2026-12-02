@@ -90,6 +90,7 @@ type place struct {
 	matched map[string]bool
 	marks   []cond // the text and tags the query looks for, drawn on its matches
 	since   byte   // the query asks when rows changed (~) or were edited (e), so each match says when
+	byDay   bool   // a flat list ordered by when its rows changed, drawn in days under a rule each
 
 	// In context a filter folds on its own: folds names the rows folded
 	// while foldsFor was the query. They are never saved, and changing the
@@ -326,7 +327,7 @@ func (m *Model) scan() {
 	tagUse := map[string]int{}
 	contextUse := map[string]int{}
 	picked := 0
-	m.parked, m.doneToday, m.overdue, m.doing = 0, 0, 0, 0
+	m.parked, m.doneToday, m.overdue, m.doing, m.doingRow = 0, 0, 0, 0, ""
 	m.near, m.bare, m.unsized = m.near[:0], m.bare[:0], 0
 	m.dueOn = map[string]int{}
 	m.waitPicks = 0
@@ -338,6 +339,13 @@ func (m *Model) scan() {
 		before[today.AddDate(0, 0, -i).Format("2006-01-02")] = 0
 	}
 	doneOn := make(map[string]int, usualDays)
+	// Each project's own last seven days, today last, for its header.
+	weekDay := make(map[string]int, 7)
+	for i := range 7 {
+		weekDay[today.AddDate(0, 0, i-6).Format("2006-01-02")] = i
+	}
+	m.projectWeek = map[string][7]int{}
+	project := ""
 	m.headings = m.headings[:0]
 	m.rowNames = m.rowNames[:0]
 	m.outlineOrder = map[string]int{}
@@ -369,6 +377,11 @@ func (m *Model) scan() {
 		}
 		*touch = max(*touch, r.Modified)
 		if l.State == sigil.Done {
+			if i, ok := weekDay[m.dayOf(m.changedAt(id))]; ok && project != "" && id != project {
+				w := m.projectWeek[project]
+				w[i]++
+				m.projectWeek[project] = w
+			}
 			if on := m.dayOf(m.changedAt(id)); on == day {
 				m.doneToday++
 			} else if _, ok := before[on]; ok {
@@ -377,6 +390,7 @@ func (m *Model) scan() {
 		}
 		if l.State == sigil.Doing {
 			m.doing++
+			m.doingRow = id
 			if r.Fields[fieldResume] == "" {
 				m.bare = append(m.bare, id)
 			}
@@ -482,6 +496,7 @@ func (m *Model) scan() {
 		l := sigil.FromFields(m.tree.Row(top).Fields)
 		stat := entry{kind: kindProject, id: top, label: l.Text, idle: true}
 		found = false
+		project = top
 		all.add(visit(top, &stat, &touch, l.Closed(), ""))
 		switch {
 		case l.State == sigil.Parked:

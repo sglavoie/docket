@@ -92,26 +92,62 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return image
     }
 
+    private var count: String?
+    private var doing: String?
+
     /// The overdue count beside the icon, for when there is no Dock icon to
     /// carry it; nil shows the icon alone. VoiceOver already reads the count
     /// as the button's value, so it adds no label of its own.
     func showCount(_ count: String?) {
+        self.count = (count?.isEmpty ?? true) ? nil : count
+        render()
+    }
+
+    /// The row in hand beside the icon, as Docket names it in the terminal's
+    /// title, so what is being done is seen from any app; nil when nothing is.
+    func showDoing(_ doing: String?) {
+        self.doing = (doing?.isEmpty ?? true) ? nil : doing
+        render()
+    }
+
+    private func render() {
         guard let button = statusItem.button else { return }
-        if let count, !count.isEmpty {
-            statusItem.length = NSStatusItem.variableLength
-            button.imagePosition = .imageLeading
-            button.title = count
-        } else {
+        let parts = [doing, count].compactMap { $0 }
+        if parts.isEmpty {
             button.title = ""
             button.imagePosition = .imageOnly
             statusItem.length = NSStatusItem.squareLength
+        } else {
+            statusItem.length = NSStatusItem.variableLength
+            button.imagePosition = .imageLeading
+            button.title = parts.joined(separator: " · ")
         }
     }
 
     /// The count shown beside the icon, or nil.
-    var shownCount: String? {
-        let title = statusItem.button?.title ?? ""
-        return title.isEmpty ? nil : title
+    var shownCount: String? { count }
+
+    /// The row in hand shown beside the icon, or nil.
+    var shownDoing: String? { doing }
+
+    /// The widest the row in hand is drawn in the menu bar, in characters.
+    static let doingWidth = 28
+
+    /// The row in hand as the terminal's title names it, `Docket · doing
+    /// Draft report 25m · today 3`, shortened for the menu bar; or how many
+    /// rows are doing, `2 doing`; nil when the title names none.
+    static func doing(inTitle title: String) -> String? {
+        for part in title.components(separatedBy: " · ") {
+            if part.hasPrefix("doing ") {
+                let text = String(part.dropFirst("doing ".count))
+                guard text.count > doingWidth else { return text }
+                return String(text.prefix(doingWidth - 1)) + "…"
+            }
+            if part.hasSuffix(" doing"), Int(part.dropLast(" doing".count)) != nil {
+                return part
+            }
+        }
+        return nil
     }
 
     /// Brings the menu's titles and states in line with the app.

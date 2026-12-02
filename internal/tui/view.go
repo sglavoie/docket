@@ -234,7 +234,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 			out = append(out, age)
 		}
 	}
-	if m.at.since != 0 && m.at.matched[r.ID] {
+	if m.at.since != 0 && m.at.matched[r.ID] && !m.at.byDay {
 		// A filter that asks when rows changed says when each one did.
 		day := time.UnixMilli(m.sinceAt(r.ID)).In(m.today().Location()).Format("2006-01-02")
 		mark := "~"
@@ -279,8 +279,9 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 		also := func(text string) { out = append(out, word{m.colors().dim, "· " + text}) }
 		switch m.at.list {
 		case kindToday:
-			// A pick an earlier day left undone says when it was made.
-			if pick := r.Fields[sigil.FieldToday]; picked && pick != day {
+			// A pick an earlier day left undone says when it was made,
+			// unless the rule above the carried picks already says it.
+			if pick := r.Fields[sigil.FieldToday]; picked && pick != day && (pick != m.carriedRule || !m.at.carried[r.ID]) {
 				also("picked " + dayWords(pick, m.today()))
 			}
 		}
@@ -670,6 +671,19 @@ func (m *Model) paneHeader(w int, ruler string) string {
 	} else if summary != "" {
 		tail = c.dim + "  · " + summary + sgrReset
 	}
+	if r := m.tree.Row(m.at.root); r != nil && r.Parent == "" && m.at.list == "" && m.at.query == "" && m.at.root != inboxID {
+		// A project's header draws its own week, as Today's does, when
+		// the line has room for it whole.
+		if week := m.projectBars(m.at.root); week != "" {
+			gap := c.dim + "  · " + sgrReset
+			if tail != "" {
+				gap = c.dim + " · " + sgrReset
+			}
+			if ansi.StringWidth(parts[0]+tail+suffix+gap+week)+len(ruler)+2 <= w {
+				tail += gap + week
+			}
+		}
+	}
 	tail += suffix
 	// The project, first of the parts, is named in its colour.
 	color := ""
@@ -809,6 +823,33 @@ func (m *Model) savedFilter(name string) bool {
 		}
 	}
 	return false
+}
+
+// moment is what the pane says, centred, when there is nothing left to do
+// in it: an Inbox with everything filed, and a Today with every pick
+// closed. Each is the end of a pass, and is seen as one; nil elsewhere.
+func (m *Model) moment() []string {
+	if m.at.query != "" || m.edit != nil {
+		return nil
+	}
+	c := m.colors()
+	date := c.dim + m.today().Format("Monday, January 2") + sgrReset
+	switch {
+	case len(m.vis) == 0 && m.at.list == "" && m.at.root == inboxID:
+		return []string{
+			c.accent + "✓" + sgrReset,
+			c.text + "Everything is filed" + sgrReset,
+			date,
+			"",
+			c.dim + "a captures a thought" + sgrReset,
+		}
+	case len(m.vis) > 0 && m.at.list == kindToday && m.paneTotal.todo == 0 && m.paneTotal.done > 0:
+		return []string{
+			c.accent + "✓" + sgrReset,
+			date,
+		}
+	}
+	return nil
 }
 
 func (m *Model) emptyText() string {
@@ -967,6 +1008,10 @@ func (m *Model) statusLine(w int, inlineResume string, listed bool) (string, int
 		// What did not reach the disk or the sync folder is the one message
 		// that must not pass for a confirmation.
 		left = m.colors().alert + left + sgrReset
+	case left != "" && m.msgResting():
+		// A message read once rests in dim, so the line is quiet until
+		// there is something new to say.
+		left = m.colors().dim + left + sgrReset
 	case left != "":
 	case m.nextKeys() != "":
 		left = m.colors().dim + m.nextKeys() + sgrReset
@@ -1206,10 +1251,18 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	// In Today a rule sets the day's own rows apart from the picks carried
 	// from an earlier day. It takes a line of its own above the first
 	// carried row, and only when the day has rows of its own above it.
-	ruled := func(i int) bool {
+	carriedRuled := func(i int) bool {
 		c := m.at.carried
 		return m.at.list == kindToday && m.at.query == "" && i > 0 && c[m.vis[i].id] && !c[m.vis[i-1].id]
 	}
+	m.carriedRule = m.carriedDay(carriedRuled)
+	// A flat list ordered by when its rows changed reads in days: a rule
+	// naming the day stands above the first row of each, so no row says it.
+	dayOf := func(i int) string { return m.dayOf(m.sinceAt(m.vis[i].id)) }
+	dayRuled := func(i int) bool {
+		return m.at.byDay && (i == 0 || dayOf(i) != dayOf(i-1))
+	}
+	ruled := func(i int) bool { return carriedRuled(i) || dayRuled(i) }
 	height := func(i int) int {
 		n := len(rowLines(i))
 		if ruled(i) {
@@ -1376,11 +1429,27 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			}
 		}
 
-		if ruled(i) && len(lines) < h {
-			lines = append(lines, m.colors().dim+"  "+strings.Repeat("─", max(w-4, 1))+sgrReset)
+		// A deleted row fades where it stood before the rows close up.
+		for _, g := range m.ghostsBefore(v.id, w) {
+			if len(lines) < h {
+				lines = append(lines, g)
+			}
+		}
+		if dayRuled(i) && len(lines) < h {
+			lines = append(lines, m.colors().dim+m.dayRule(w, i, dayOf)+sgrReset)
+		} else if ruled(i) && len(lines) < h {
+			lines = append(lines, m.colors().dim+m.todayRule(w)+sgrReset)
 		}
 		isEdit := edit != nil && edit.row == v.id
 		row := rowLines(i)
+		// A row indented or outdented slides a column on its way.
+		switch off := m.sliding(v.id); {
+		case off < 0 && strings.HasSuffix(indent, " "):
+			indent = indent[:len(indent)-1]
+		case off > 0:
+			indent += " "
+		}
+		rowFrom := len(lines)
 		for n, text := range row {
 			if isEdit && n < edit.top {
 				continue
@@ -1437,9 +1506,22 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 			} else if m.picked[v.id] {
 				background = m.colors().selection
 			} else if i == m.cursor && !m.sideFocus {
-				background = m.colors().cursor
+				background = m.settling(v.id, m.colors().cursor)
+			} else {
+				background = m.settling(v.id, "")
 			}
 			lines = append(lines, m.tint(line, w, background))
+		}
+		// A row that has just appeared eases in after the one above it.
+		if reveal := m.arriving(v.id); reveal < 1 {
+			m.fadeLines(lines[rowFrom:], reveal)
+		}
+	}
+	if !bodyEdit {
+		for _, g := range m.ghostsBefore("", w) {
+			if len(lines) < h {
+				lines = append(lines, g)
+			}
 		}
 	}
 	lines[0] = m.paneHeader(w, m.ruler(drawn, whole))
@@ -1451,10 +1533,123 @@ func (m *Model) paneLines(w, h int) ([]string, *tea.Cursor, string) {
 	for len(lines) < h {
 		lines = append(lines, "")
 	}
-	if len(m.vis) == 0 && 1+len(body) < h && !bodyEdit {
+	if moment := m.moment(); len(moment) > 0 && !bodyEdit && (len(m.vis) == 0 || drawn == len(m.vis) && whole) {
+		// A pane with nothing left to do here says so in the middle of the
+		// room the rows leave, as a moment and not a hint.
+		used := 1 + len(body)
+		for i := len(lines) - 1; i >= used; i-- {
+			if lines[i] != "" {
+				used = i + 1
+				break
+			}
+		}
+		room := h - used
+		if len(m.vis) > 0 {
+			used++ // a finished day keeps a line between its rows and the moment
+			room--
+		}
+		if room >= len(moment) {
+			at := used + (room-len(moment))/2
+			for i, text := range moment {
+				pad := max((w-ansi.StringWidth(text))/2, 0)
+				lines[at+i] = strings.Repeat(" ", pad) + ansi.Truncate(text, w, "…")
+			}
+			moment = nil
+		}
+		if len(m.vis) == 0 && moment != nil && 1+len(body) < h {
+			lines[1+len(body)] = m.colors().dim + "  " + ansi.Truncate(m.emptyText(), max(w-2, 1), "…") + sgrReset
+		}
+	} else if len(m.vis) == 0 && 1+len(body) < h && !bodyEdit {
 		lines[1+len(body)] = m.colors().dim + "  " + ansi.Truncate(m.emptyText(), max(w-2, 1), "…") + sgrReset
 	}
 	return lines, caret, inlineResume
+}
+
+// carriedDay is the day every carried pick in Today was made, when they
+// share one and the rule above them is drawn, so the rule says it once and
+// the rows below it need not; "" otherwise.
+func (m *Model) carriedDay(ruled func(int) bool) string {
+	if m.at.list != kindToday || m.at.query != "" {
+		return ""
+	}
+	day, shown := "", false
+	for i, v := range m.vis {
+		if !m.at.carried[v.id] {
+			continue
+		}
+		shown = shown || ruled(i)
+		pick := m.tree.Row(v.id).Fields[sigil.FieldToday]
+		switch {
+		case pick == "":
+		case day == "":
+			day = pick
+		case pick != day:
+			return ""
+		}
+	}
+	if !shown {
+		return ""
+	}
+	return day
+}
+
+// todayRule is the line between the day's own rows and the picks carried
+// from an earlier day, naming that day when they share one.
+func (m *Model) todayRule(w int) string {
+	rule := max(w-4, 1)
+	if m.carriedRule == "" {
+		return "  " + strings.Repeat("─", rule)
+	}
+	label := " carried from " + dayWords(m.carriedRule, m.today()) + " "
+	if ansi.StringWidth(label)+4 > rule {
+		return "  " + strings.Repeat("─", rule)
+	}
+	return "  ──" + label + strings.Repeat("─", rule-2-ansi.StringWidth(label))
+}
+
+// dayRule is the line above the first row of a day in a list read by when
+// its rows changed: the day, and how many of its rows are done when all of
+// them are, as `── Tue Nov 24 · 7 done ──`. It counts the day's rows that
+// follow, which in a list ordered newest first are the day's rows.
+func (m *Model) dayRule(w, i int, dayOf func(int) string) string {
+	day := dayOf(i)
+	n, done := 0, true
+	for j := i; j < len(m.vis) && dayOf(j) == day; j++ {
+		n++
+		done = done && m.tree.Row(m.vis[j].id).Fields[sigil.FieldState] == sigil.Done
+	}
+	label := " " + dayHeading(day, m.today())
+	if done {
+		label += " · " + strconv.Itoa(n) + " done"
+	}
+	label += " "
+	rule := max(w-4, 1)
+	if ansi.StringWidth(label)+4 > rule {
+		label = " " + dayHeading(day, m.today()) + " "
+	}
+	if ansi.StringWidth(label)+4 > rule {
+		return "  " + strings.Repeat("─", rule)
+	}
+	return "  ──" + label + strings.Repeat("─", rule-2-ansi.StringWidth(label))
+}
+
+// dayHeading names a day as a heading reads it: Today, Yesterday, else
+// its weekday and date, with the year when it is not this one.
+func dayHeading(day string, today time.Time) string {
+	t, err := time.ParseInLocation("2006-01-02", day, today.Location())
+	if err != nil {
+		return day
+	}
+	switch day {
+	case today.Format("2006-01-02"):
+		return "Today"
+	case today.AddDate(0, 0, -1).Format("2006-01-02"):
+		return "Yesterday"
+	}
+	if t.Year() != today.Year() {
+		return t.Format("Mon Jan 2 2006")
+	}
+	return t.Format("Mon Jan 2")
 }
 
 // guideMark is the indent guide, one under each ancestor's glyph.
@@ -1721,6 +1916,12 @@ func (m *Model) View() tea.View {
 // (rule 6): the counts are the sidebar's, from the same scan.
 func (m *Model) pulse() (string, *tea.ProgressBar) {
 	title := "Docket"
+	// The row in hand is named first, with how long it has been in hand,
+	// so it is seen from behind other windows; Docket.app shows it beside
+	// its menu-bar icon.
+	if doing := m.doingTitle(); doing != "" {
+		title += " · " + doing
+	}
 	inbox := 0
 	for _, e := range m.side {
 		if e.kind == kindInbox {
@@ -1745,4 +1946,26 @@ func (m *Model) pulse() (string, *tea.ProgressBar) {
 		state = tea.ProgressBarWarning
 	}
 	return title, tea.NewProgressBar(state, (picks-left)*100/picks)
+}
+
+// doingTitle names the row in hand for the terminal's title: `doing Draft
+// report 25m`, or `doing Draft report since Nov 20`, or how many rows are
+// doing when there are several; "" with none.
+func (m *Model) doingTitle() string {
+	switch {
+	case m.doing == 0:
+		return ""
+	case m.doing > 1:
+		return strconv.Itoa(m.doing) + " doing"
+	}
+	r := m.tree.Row(m.doingRow)
+	if r == nil {
+		return ""
+	}
+	l := sigil.FromFields(r.Fields)
+	title := "doing " + ansi.Truncate(l.Text, 32, "…")
+	if age, ok := m.doingAge(m.doingRow, l); ok {
+		title += " " + strings.TrimPrefix(strings.TrimPrefix(age.text, "· "), "doing ")
+	}
+	return title
 }

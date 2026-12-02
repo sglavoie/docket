@@ -88,11 +88,15 @@ func TestAChangedFilterSaysWhenAndReadsNewestFirst(t *testing.T) {
 	h.press("x")
 	h.clock = h.clock.Add(3 * 24 * time.Hour)
 	h.press("G", "x", "/", `"$done ~1w"`, "ctrl+t")
+	// Flat, the list reads in days under a rule naming each, so no row
+	// says its day.
 	h.want(
-		"▌ ✓ Refactor auth #bug ~today · Alpha",
-		"  ✓ Fix cache #bug ~Nov 15 · Beta",
+		ruleNamed(h, "Today · 1 done"),
+		"▌ ✓ Refactor auth #bug · Alpha",
+		ruleNamed(h, "Sun Nov 15 · 1 done"),
+		"  ✓ Fix cache #bug · Beta",
 	)
-	// In context the order is the outline's, and each match still says when.
+	// In context the order is the outline's, and each match says when.
 	h.press("ctrl+t")
 	h.want(
 		"  ▾ Beta",
@@ -114,10 +118,12 @@ func TestRecentListsWhatIsLeftNewestFirst(t *testing.T) {
 	h.wantStatus("Filter › ~   7 matches · in context · newest change first")
 	h.press("esc", "F", `"recent"`, "enter")
 	h.want(
-		"▌ ○ Newest ~today · Alpha",
-		"  ○ Fix login ! #bug ~Nov 15 · Alpha",
-		"  ○ Write docs @fri #docs ~Nov 15 · Alpha",
-		"  ○ Refactor auth #bug ~Nov 15 · Alpha",
+		ruleNamed(h, "Today"),
+		"▌ ○ Newest · Alpha",
+		ruleNamed(h, "Sun Nov 15"),
+		"  ○ Fix login ! #bug · Alpha",
+		"  ○ Write docs @fri #docs · Alpha",
+		"  ○ Refactor auth #bug · Alpha",
 	)
 }
 

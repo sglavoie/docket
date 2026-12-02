@@ -616,7 +616,7 @@ func (m *Model) refilter() {
 	q := m.query(m.at.query, m.at.here, today)
 	terms := q.terms
 	m.at.marks = q.marks()
-	m.at.since = 0
+	m.at.since, m.at.byDay = 0, false
 	if asks(terms, "~") {
 		m.at.since = '~'
 	} else if asks(terms, "e") {
@@ -704,6 +704,7 @@ func (m *Model) refilter() {
 	}
 	walk(m.at.root, 0, 2)
 	if m.at.flat && m.at.since != 0 && !byDeadline(terms) {
+		m.at.byDay = true
 		// Newest change first, ties in the order found.
 		slices.SortStableFunc(m.at.hits, func(a, b visRow) int {
 			return cmp.Compare(m.sinceAt(b.id), m.sinceAt(a.id))
@@ -1121,7 +1122,7 @@ type savedFilter struct {
 // week ask for: what is being done, with the steps still open under it,
 // what could be picked for Today, what is slipping, what has stalled, what
 // is held up by other work, what is due soon, what is still to do, newest
-// first, and what is small enough to start on cold. They are not rows, so
+// first, what is small enough to start on cold, and what was done, by day. They are not rows, so
 // they
 // cannot be forgotten; a filter saved under one of their names is used in
 // its place, and forgetting that brings the built-in one back.
@@ -1135,6 +1136,7 @@ var builtins = []savedFilter{
 	{Name: "deliveries", Query: "$open|doing|waiting @<+3d", Flat: true, Builtin: true},
 	{Name: "recent", Query: "$open|doing|waiting ~", Flat: true, Builtin: true},
 	{Name: "small", Query: "$open ( #est<15m | #quick ) -@@later", Flat: true, Builtin: true},
+	{Name: "logbook", Query: "$done ~", Flat: true, Builtin: true},
 }
 
 const (

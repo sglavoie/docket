@@ -36,32 +36,61 @@ var bars = []rune("▁▂▃▄▅▆▇█")
 // once there is enough history for that, dim, with today's bar in the text
 // colour.
 func (m *Model) weekBars() string {
+	if m.usualDay == 0 {
+		return ""
+	}
+	return m.drawWeek(m.week, m.riseFrame)
+}
+
+// projectBars draws a project's own last seven days as Today draws the
+// outline's, in its header, so whether the project is moving is seen
+// without reading a number.
+//
+// One day alone draws a single bar, which compares nothing, so it waits
+// until two of the seven days finished something.
+func (m *Model) projectBars(id string) string {
+	week, days := m.projectWeek[id], 0
+	for _, n := range week {
+		if n > 0 {
+			days++
+		}
+	}
+	if days < 2 {
+		return ""
+	}
+	return m.drawWeek(week, 0)
+}
+
+// drawWeek draws seven days of rows done, today last, each against the
+// busiest of them, from frame of a rise when one runs; nothing when the
+// seven days finished nothing.
+func (m *Model) drawWeek(week [7]int, rise int) string {
 	top := 0
-	for _, n := range m.week {
+	for _, n := range week {
 		top = max(top, n)
 	}
-	if m.usualDay == 0 || top == 0 {
+	if top == 0 {
 		return ""
 	}
 	c := m.colors()
 	var b strings.Builder
 	b.WriteString(c.dim + "7d ")
-	for i, n := range m.week {
+	for i, n := range week {
 		glyph := ' '
 		if n > 0 {
 			glyph = bars[(n*len(bars)+top-1)/top-1]
 		}
-		if m.riseFrame > 0 {
+		if rise > 0 {
 			// Rising, each day stands up in turn, today last, from the
 			// lowest bar.
 			switch {
-			case i == m.riseFrame-1 && n > 0:
+			case i == rise-1 && n > 0:
 				glyph = bars[0]
-			case i >= m.riseFrame-1:
+			case i >= rise-1:
 				glyph = ' '
 			}
 		}
-		if i == len(m.week)-1 {
+		if i == len(week)-1 {
 			b.WriteString(sgrReset)
 		}
 		b.WriteRune(glyph)

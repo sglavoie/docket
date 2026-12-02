@@ -182,6 +182,7 @@ F	open a saved or built-in filter by name; blank `Enter` the first
 /deliveries	built in: tasks due within 3 days or overdue, soonest first
 /recent	built in: tasks left to do, newest first
 /small	built in: open tasks of `#est=15m` or less, or `#quick`, to start cold
+/logbook	built in: what was done, newest first, a day under each rule
 Held rows	edits hold matches; Unlocked updates as work becomes ready or is handled
 Closed last	flat results and Today put done and canceled rows at the foot
 

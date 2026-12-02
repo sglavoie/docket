@@ -527,3 +527,35 @@ func (s *Store) DailyBackup(day string) error {
 }
 
 func (s *Store) Close() error { return s.db.Close() }
+
+// Event is one operation on a row as the log keeps it, with when it was
+// written, in unix milliseconds.
+type Event struct {
+	At    int64
+	Kind  outline.Kind
+	Field string
+	Value string
+}
+
+// History reads every operation the log keeps on one row, oldest first. It
+// reads the whole log, so it is called away from the keys.
+func (s *Store) History(row string) ([]Event, error) {
+	rs, err := s.db.Query(`SELECT stamp, kind, field, value FROM ops WHERE row = ? ORDER BY stamp`, row)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	var out []Event
+	for rs.Next() {
+		var stamp, kind string
+		var e Event
+		if err := rs.Scan(&stamp, &kind, &e.Field, &e.Value); err != nil {
+			return nil, err
+		}
+		ms, _, _ := strings.Cut(stamp, "-")
+		e.At, _ = strconv.ParseInt(ms, 10, 64)
+		e.Kind = outline.Kind(kind)
+		out = append(out, e)
+	}
+	return out, rs.Err()
+}

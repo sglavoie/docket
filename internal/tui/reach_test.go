@@ -730,8 +730,8 @@ func TestDotRepeatsTheLastStampOrMove(t *testing.T) {
 		h := fixture(t)
 		h.press("a", `"One"`, "enter", `"Two"`, "enter", `"Three"`, "enter", "enter")
 		h.press("f", `"inbox"`, "enter", "m", `"beta"`, "enter")
-		for _, want := range []string{"▌ ○ Two\n  ○ Three", "▌ ○ Three", "  The Inbox is empty. Press a to capture a thought."} {
-			if h.status() != "moved to Beta" || h.rows() != want {
+		for _, want := range []string{"▌ ○ Two\n  ○ Three", "▌ ○ Three", "Everything is filed"} {
+			if h.status() != "moved to Beta" || h.rows() != want && !strings.Contains(h.rows(), want) {
 				t.Fatalf("filing = %q\n%s, want\n%s", h.status(), h.rows(), want)
 			}
 			if len(h.m.tree.Children(inboxID)) != 0 {

@@ -137,3 +137,30 @@ func (m *Model) glideTop(top int) int {
 	eased := 1 - math.Pow(1-t, 3)
 	return m.glideFrom + int(math.Round(float64(top-m.glideFrom)*eased))
 }
+
+// msgRest is how long a message keeps the text colour before it rests in
+// dim. Tests set it to nothing, as they do a copy's flash, and turn it on
+// where they look for it.
+var msgRest = 3 * time.Second
+
+// restMsg draws the status line again once a message has been read.
+type restMsg struct{}
+
+// noteMessage notes when the status line's message changed, and asks to be
+// drawn again when it is due to rest.
+func (m *Model) noteMessage() tea.Cmd {
+	if m.msg == m.msgSeen {
+		return nil
+	}
+	m.msgSeen, m.msgSince = m.msg, m.now()
+	if m.msg == "" || msgRest == 0 {
+		return nil
+	}
+	return tea.Tick(msgRest, func(time.Time) tea.Msg { return restMsg{} })
+}
+
+// msgResting reports a message that has stood long enough to be read. One
+// saying something was not written never rests: it is drawn as an alarm.
+func (m *Model) msgResting() bool {
+	return msgRest > 0 && m.msg != "" && m.msg == m.msgSeen && m.now()-m.msgSince >= msgRest.Milliseconds()
+}

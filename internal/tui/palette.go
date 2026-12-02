@@ -1,12 +1,14 @@
 package tui
 
 import (
+	"fmt"
 	"hash/fnv"
 	"image/color"
 	"math"
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sglavoie/docket/internal/outline"
@@ -283,4 +285,52 @@ func (m *Model) tagColor(tag string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(sigil.TagName(tag)))
 	return ramp[h.Sum32()%uint32(len(ramp))]
+}
+
+// tintIndex is the palette entry Docket.app reads its title bar's tint from.
+// Docket draws in true colour and never in the palette, so the entry is
+// free; it is set only when Docket.app asks for it with DOCKET_TINT=1.
+const tintIndex = 255
+
+// tint is the colour Docket.app's title bar is tinted toward: the colour of
+// the project the pane is in, else the pane's own background, which tints
+// nothing.
+func (m *Model) tintColor() [3]float64 {
+	if m.at.list == "" {
+		if color := m.projectColor(m.projectOf(m.at.root)); color != "" {
+			return rgbOfSGR(color)
+		}
+	}
+	return m.colors().ground
+}
+
+// noteTint tells Docket.app the tint its title bar takes, when it has
+// changed: an OSC 4 setting the palette entry it reads.
+func (m *Model) noteTint() tea.Cmd {
+	if !m.Tint {
+		return nil
+	}
+	c := m.tintColor()
+	seq := fmt.Sprintf("\x1b]4;%d;rgb:%02x/%02x/%02x\x1b\\", tintIndex, int(c[0]), int(c[1]), int(c[2]))
+	if seq == m.tinted {
+		return nil
+	}
+	m.tinted = seq
+	return tea.Raw(seq)
+}
+
+// untint gives the palette entry back to the terminal on quitting.
+func (m *Model) untint() tea.Cmd {
+	if !m.Tint || m.tinted == "" {
+		return nil
+	}
+	return tea.Raw(fmt.Sprintf("\x1b]104;%d\x1b\\", tintIndex))
+}
+
+// quitCmd ends the program, giving the tint's palette entry back first.
+func (m *Model) quitCmd() tea.Cmd {
+	if untint := m.untint(); untint != nil {
+		return tea.Sequence(untint, tea.Quit)
+	}
+	return tea.Quit
 }

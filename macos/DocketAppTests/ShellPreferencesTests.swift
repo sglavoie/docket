@@ -119,7 +119,7 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
         let shell = LaunchEnvironment(home: "/Users/me", path: "/bin", forwarded: ["DOCKET_DB": "/shell.db"])
         let applied = shell.applying(["PATH": "/opt/bin:/bin", "HOME": "/x", "EDITOR": "hx"])
         XCTAssertEqual(applied.commandEnvironment, [
-            "HOME": "/Users/me", "PATH": "/opt/bin:/bin", "DOCKET_DB": "/shell.db", "DOCKET_BELL": "1",
+            "HOME": "/Users/me", "PATH": "/opt/bin:/bin", "DOCKET_DB": "/shell.db", "DOCKET_BELL": "1", "DOCKET_TINT": "1",
         ])
         XCTAssertEqual(applied.value(of: "PATH"), "/opt/bin:/bin")
         XCTAssertEqual(shell.applying(["DOCKET_DB": "/mine.db"]).value(of: "DOCKET_DB"), "/mine.db")
@@ -132,7 +132,7 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
     func testTheDatabaseOverrideIsForwardedAndNothingIsDefaulted() {
         XCTAssertEqual(LaunchEnvironment.forwardedNames, ["DOCKET_DB"])
         XCTAssertEqual(LaunchEnvironment(home: "/h", path: "/bin").commandEnvironment,
-                       ["HOME": "/h", "PATH": "/bin", "DOCKET_BELL": "1"])
+                       ["HOME": "/h", "PATH": "/bin", "DOCKET_BELL": "1", "DOCKET_TINT": "1"])
         XCTAssertEqual(
             LaunchEnvironment.current(processEnvironment: ["HOME": "/h", "SHELL": "/usr/bin/false", "DOCKET_DB": "/x.db"])
                 .commandEnvironment["DOCKET_DB"],
@@ -721,6 +721,39 @@ final class StatusItemTests: XCTestCase {
         controller.showCount(nil)
         XCTAssertNil(controller.shownCount)
         XCTAssertEqual(controller.statusItem.length, NSStatusItem.squareLength)
+    }
+
+    /// The row in hand, as Docket names it in the terminal's title, sits
+    /// beside the menu-bar icon, before any count.
+    func testTheRowInHandShowsBesideTheIcon() throws {
+        XCTAssertEqual(StatusItemController.doing(inTitle: "Docket · doing Draft report 25m · today 3"), "Draft report 25m")
+        XCTAssertEqual(StatusItemController.doing(inTitle: "Docket · 2 doing · inbox 1"), "2 doing")
+        XCTAssertNil(StatusItemController.doing(inTitle: "Docket · today 3"))
+        XCTAssertNil(StatusItemController.doing(inTitle: "Docket"))
+        let long = StatusItemController.doing(inTitle: "Docket · doing " + String(repeating: "a", count: 40))
+        XCTAssertEqual(long?.count, StatusItemController.doingWidth)
+        XCTAssertEqual(long?.last, "…")
+
+        let controller = StatusItemController(delegate: FakeStatusDelegate())
+        controller.showDoing("Draft report 25m")
+        controller.showCount("3")
+        XCTAssertEqual(controller.statusItem.button?.title, "Draft report 25m · 3")
+        XCTAssertEqual(controller.shownCount, "3")
+        controller.showDoing(nil)
+        XCTAssertEqual(controller.statusItem.button?.title, "3")
+        controller.showCount(nil)
+        XCTAssertEqual(controller.statusItem.length, NSStatusItem.squareLength)
+    }
+
+    /// The title bar takes a share of the project's colour, and none
+    /// without one.
+    func testTheTitleBarTakesTheProjectsTint() throws {
+        let ground = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+        XCTAssertEqual(TerminalWindowController.tinted(ground, toward: nil), ground)
+        let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+        let tinted = try XCTUnwrap(TerminalWindowController.tinted(ground, toward: red).usingColorSpace(.sRGB))
+        XCTAssertEqual(tinted.redComponent, TerminalWindowController.tintShare, accuracy: 0.01)
+        XCTAssertEqual(tinted.greenComponent, 0, accuracy: 0.01)
     }
 
     func testTheBadgeGoesWhereThereIsAnIconForIt() {

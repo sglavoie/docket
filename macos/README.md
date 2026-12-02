@@ -244,6 +244,15 @@ and nothing shows while none are overdue. Settings › General turns it off
 (`docketDockBadge`, on by default); off, nothing is run. A run that fails leaves
 the count blank rather than stale, and logs why.
 
+### The row in hand
+
+Docket names the row being done in the terminal's title, as `Docket · doing
+Draft report 25m · today 3`, or `2 doing` when there are several (SPEC.md's
+Behind other windows). The menu-bar icon shows that row beside it, up to 28
+characters, before any overdue count, and nothing when no row is doing, so what
+is in hand is seen from any app. It follows each title Docket sets, so it
+changes the minute the time does.
+
 ### Widget
 
 The Docket Today widget (desktop and Notification Center, small, medium or
@@ -347,7 +356,12 @@ Ghostty config's colours stand.
 
 The title bar takes the terminal's background, with light or dark title text to
 match, so the window reads as one surface. It follows the background through
-an appearance change, a theme change and a config reload.
+an appearance change, a theme change and a config reload. Docket runs with
+`DOCKET_TINT=1`, so it sets palette entry 255 (OSC 4) to the colour of the
+project its pane is in, or to its own background outside one, and gives the
+entry back on quitting; the title bar takes 18% of that colour, so a coloured
+project is felt in the window's frame and the title still reads. A relaunch
+clears the tint until the new Docket sets its own.
 
 ### Terminal config
 

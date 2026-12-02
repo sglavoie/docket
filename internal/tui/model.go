@@ -204,36 +204,42 @@ type Model struct {
 	backupHome string // the folder copies go to unless one is named
 	copyIO     func() tea.Msg
 	copySent   bool
-	copyLoud   bool  // the copy was asked for, so its outcome is said
-	copyWant   bool  // another copy was asked for while one was under way
-	copiedAt   int64 // when the last copy began, in ms
-	scanned    scanKey
-	tags       []string       // tags in use, most used first
-	tagUse     map[string]int // how many live rows carry each tag
-	contexts   []string       // contexts in use, most used first
-	contextUse map[string]int // how many live rows carry each context
-	headings   []entry        // live heading destinations, in tree order
-	rowNames   []entry        // every other live row with text, for the pickers
-	parked     int
-	doneToday  int                 // rows closed as done today, derived in scan
-	usualDay   int                 // the median done on the days before today that did any, 0 with too few, derived in scan
-	week       [7]int              // rows done on each of the last seven days, today last, derived in scan
-	doing      int                 // rows doing, derived in scan
-	bare       []string            // rows doing with no left-off note, in outline order, derived in scan
-	near       []string            // deliveries due within nearDays or overdue, soonest first, derived in scan
-	dueOn      map[string]int      // deliveries outside parked work by the day they are due, derived in scan
-	unsized    int                 // Today picks to do with no #est and no task under them, derived in scan
-	closing    closing             // what this key closed as done, said once the key is done
-	resumed    string              // the left-off and check notes of a row this key set doing, said once the key is done
-	overdue    int                 // tasks still to do past their deadline, out of parked work, derived in scan
-	next       map[string]bool     // each active project's next action, derived in scan
-	first      map[string]bool     // each parent's first workable child, derived in scan
-	ready      map[string]bool     // tasks that can be worked on today, derived in scan
-	unlocked   map[string]string   // open, ready tasks and their unacknowledged prerequisite completion
-	inToday    map[string]bool     // the rows in Today, derived in scan
-	waitPicks  int                 // Today's picks still waiting, derived in scan
-	missed     map[string]bool     // picks from an earlier day still open, derived in scan
-	pointers   map[string][]string // the rows linking to each row, in outline order, derived in scan
+	// historyIO reads the log for the task the pane opened, away from the
+	// keys; historySent says the program has it.
+	historyIO   func() tea.Msg
+	historySent bool
+	copyLoud    bool  // the copy was asked for, so its outcome is said
+	copyWant    bool  // another copy was asked for while one was under way
+	copiedAt    int64 // when the last copy began, in ms
+	scanned     scanKey
+	tags        []string       // tags in use, most used first
+	tagUse      map[string]int // how many live rows carry each tag
+	contexts    []string       // contexts in use, most used first
+	contextUse  map[string]int // how many live rows carry each context
+	headings    []entry        // live heading destinations, in tree order
+	rowNames    []entry        // every other live row with text, for the pickers
+	parked      int
+	doneToday   int                 // rows closed as done today, derived in scan
+	usualDay    int                 // the median done on the days before today that did any, 0 with too few, derived in scan
+	week        [7]int              // rows done on each of the last seven days, today last, derived in scan
+	projectWeek map[string][7]int   // the same for the rows under each project, derived in scan
+	doing       int                 // rows doing, derived in scan
+	doingRow    string              // the last row doing the scan found, the one when doing is 1
+	bare        []string            // rows doing with no left-off note, in outline order, derived in scan
+	near        []string            // deliveries due within nearDays or overdue, soonest first, derived in scan
+	dueOn       map[string]int      // deliveries outside parked work by the day they are due, derived in scan
+	unsized     int                 // Today picks to do with no #est and no task under them, derived in scan
+	closing     closing             // what this key closed as done, said once the key is done
+	resumed     string              // the left-off and check notes of a row this key set doing, said once the key is done
+	overdue     int                 // tasks still to do past their deadline, out of parked work, derived in scan
+	next        map[string]bool     // each active project's next action, derived in scan
+	first       map[string]bool     // each parent's first workable child, derived in scan
+	ready       map[string]bool     // tasks that can be worked on today, derived in scan
+	unlocked    map[string]string   // open, ready tasks and their unacknowledged prerequisite completion
+	inToday     map[string]bool     // the rows in Today, derived in scan
+	waitPicks   int                 // Today's picks still waiting, derived in scan
+	missed      map[string]bool     // picks from an earlier day still open, derived in scan
+	pointers    map[string][]string // the rows linking to each row, in outline order, derived in scan
 
 	totals    map[string]rowTotals // own and descendant counts, derived in scan
 	paneTotal taskTotals           // held rows, refreshed in rebuild
@@ -259,6 +265,8 @@ type Model struct {
 	flashGen     int                 // which copy is flashing
 	closeFrame   int                 // the frame of closeSweep a finished row's glyph is drawn in, from 1; 0 when none
 	Bell         bool                // ring the terminal's bell when a change finishes rows as done (DOCKET_BELL)
+	Tint         bool                // tell Docket.app the project colour its title bar takes (DOCKET_TINT)
+	tinted       string              // the tint last told, so each is told once
 	blurred      int64               // when the window last lost focus, 0 while it has it
 	pulsing      bool                // a frame of the doing row's pulse is due
 	riseFrame    int                 // how far the week's bars have risen once the day is done, from 1; 0 when still
@@ -300,6 +308,10 @@ type Model struct {
 	fadeAt       time.Time // when the place on screen began to ease in; zero when none
 	fadeGen      int       // which fade the frames on their way belong to
 	recorded     bool      // a key made an undo step, so its outcome is the user's
+	msgSeen      string    // the message last drawn, and when it was first drawn
+	msgSince     int64
+	motion       motion // what moves while the pane settles after a key
+	carriedRule  string // in Today, the day every carried pick shares when the rule names it; "" when it does not
 }
 
 func newModel(tree *outline.Tree, backend Backend, folds map[string]bool, now func() int64) *Model {
@@ -853,7 +865,19 @@ func (c *closing) note(m *Model, ops, inv []outline.Op) {
 }
 
 // Notice shows a message on the status line until the next key.
-func (m *Model) Notice(msg string) { m.msg = msg }
+//
+// The opening's welcome is the first thing read, so a notice that is no
+// alarm follows it; one saying something was not written leads, and alone,
+// so it is drawn as the alarm it is.
+func (m *Model) Notice(msg string) {
+	if m.msg == "" || failing(msg) || failing(m.msg) {
+		if !failing(m.msg) || failing(msg) {
+			m.msg = msg
+		}
+		return
+	}
+	m.msg += " · " + msg
+}
 
 // rebuild recomputes the visible rows and the sidebar, and keeps the cursor
 // inside the rows.
@@ -2148,13 +2172,21 @@ func (m *Model) retype(act repeatAct, rows []string) {
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	model, cmd := m.update(msg)
-	return model, tea.Batch(cmd, m.keepPulse())
+	return model, tea.Batch(cmd, m.keepPulse(), m.noteMessage(), m.noteTint())
 }
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case pulseMsg:
 		m.pulsing = false
+		return m, nil
+	case restMsg:
+		return m, nil
+	case motionMsg:
+		m.stepMotion(msg)
+		return m, nil
+	case historyMsg:
+		m.historyDone(msg)
 		return m, nil
 	case glideMsg:
 		if msg.gen == m.glideGen {
@@ -2230,7 +2262,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ask = nil
 			m.syncQuit()
 			m.copyQuit()
-			return m, tea.Quit
+			return m, m.quitCmd()
 		}
 		outlineKey := !m.help && m.edit == nil && m.ask == nil && !m.sideFocus
 		tree, gen := m.tree, m.tree.Gen()
@@ -2238,6 +2270,11 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		picksBefore, readyBefore := m.inToday, m.ready
 		shown, help, typing := m.shownKey(), m.help, m.typingFilter()
 		m.recorded, m.closing = false, closing{}
+		var before []visRow // the rows drawn before the key, for what moves after it
+		undone := len(m.undo)
+		if outlineKey && motionEvery > 0 {
+			before = slices.Clone(m.vis)
+		}
 		switch {
 		case m.help && m.helpFind != nil:
 			m.helpFindKey(msg)
@@ -2270,19 +2307,29 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sayPutDown()
 		m.sayDue()
 		m.sayDayDone(left, done, picksBefore, readyBefore)
+		m.sayProjectDone()
 		m.lightClosed()
+		if before != nil && m.tree == tree && !m.help && m.edit == nil && m.ask == nil && m.shownKey() == shown &&
+			(m.tree.Gen() != gen || len(m.vis) != len(before)) {
+			var moved map[string]bool
+			if len(m.undo) > undone {
+				moved = movedRows(m.undo[len(m.undo)-1])
+			}
+			m.startMotion(before, moved)
+		}
 		// Another place, or help opening, eases in; closing help returns at once.
 		if m.help && !help || !m.help && !typing && !m.typingFilter() && m.shownKey() != shown {
 			m.startFade()
+			m.askHistory()
 		}
 		if m.quit {
 			m.syncQuit()
 			m.copyQuit()
-			return m, tea.Quit
+			return m, m.quitCmd()
 		}
 		m.syncSettle()
 	}
-	cmd := tea.Batch(m.pendingCmd, m.syncCmd(), m.copyCmd())
+	cmd := tea.Batch(m.pendingCmd, m.syncCmd(), m.copyCmd(), m.historyCmd())
 	m.pendingCmd = nil
 	return m, cmd
 }

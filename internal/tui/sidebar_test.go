@@ -283,7 +283,7 @@ func TestTodayIsReordered(t *testing.T) {
 		// the day's own picks.
 		h.clock = h.clock.Add(24 * time.Hour)
 		h.press("f", `"alpha"`, "enter", "g", "g", "j", "j", "t", "f", `"today"`, "enter")
-		h.want("  ○ Three · Alpha", todayRule(h), "  ○ One · Alpha · picked Nov 15", "▌ ○ Two · Alpha · picked Nov 15")
+		h.want("  ○ Three · Alpha", todayRule(h, "Nov 15"), "  ○ One · Alpha", "▌ ○ Two · Alpha")
 		if h.m.tree.Row(threeID).Fields[fieldTodayPos] == old {
 			t.Fatal("new day retained the old position")
 		}
@@ -413,7 +413,9 @@ func TestMoveARowToAProject(t *testing.T) {
 	if h.m.msg != "moved to Beta" {
 		t.Fatalf("msg = %q", h.m.msg)
 	}
-	h.want("  The Inbox is empty. Press a to capture a thought.")
+	if !strings.Contains(h.rows(), "Everything is filed") {
+		t.Fatalf("an emptied Inbox is no moment:\n%s", h.rows())
+	}
 	h.press("f", `"beta"`, "enter")
 	h.want("▌ ○ Stray thought")
 	h.press("u", "f", `"inbox"`, "enter")
@@ -824,13 +826,27 @@ func TestSavedFiltersAreAGroupOfTheirOwn(t *testing.T) {
 }
 
 // todayRule is the line Today draws between the day's own rows and the
-// picks carried from an earlier day, as wide as the pane allows.
-func todayRule(h *harness) string {
+// picks carried from an earlier day, as wide as the pane allows, naming
+// the day they were picked on when they share one.
+func todayRule(h *harness, day ...string) string {
 	w := h.m.width
 	if w >= sidebarFrom {
 		w -= h.m.sideWidth() + 3
 	}
-	return "  " + strings.Repeat("─", w-4)
+	if len(day) == 0 {
+		return "  " + strings.Repeat("─", w-4)
+	}
+	return ruleNamed(h, "carried from "+day[0])
+}
+
+// ruleNamed is a rule across the pane with a label near its left end.
+func ruleNamed(h *harness, label string) string {
+	w := h.m.width
+	if w >= sidebarFrom {
+		w -= h.m.sideWidth() + 3
+	}
+	label = " " + label + " "
+	return "  ──" + label + strings.Repeat("─", w-6-len([]rune(label)))
 }
 
 func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
@@ -844,9 +860,9 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	h.want(
 		"▌ ○ Three · Alpha",
 		"  ○ Four · Alpha",
-		todayRule(h),
-		"  ○ One · Alpha · picked Nov 15",
-		"  ○ Two · Alpha · picked Nov 15",
+		todayRule(h, "Nov 15"),
+		"  ○ One · Alpha",
+		"  ○ Two · Alpha",
 	)
 	// J and K keep each row on its side of the line, and say why.
 	h.press("j", "J")
@@ -861,9 +877,9 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	h.want(
 		"  ○ Three · Alpha",
 		"  ○ Four · Alpha",
-		todayRule(h),
-		"▌ ○ Two · Alpha · picked Nov 15",
-		"  ○ One · Alpha · picked Nov 15",
+		todayRule(h, "Nov 15"),
+		"▌ ○ Two · Alpha",
+		"  ○ One · Alpha",
 	)
 	// Unpicked, a carried row keeps its place, dimmed; picked again for
 	// today it joins the day's own rows, after them.
@@ -871,17 +887,17 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	h.want(
 		"  ○ Three · Alpha",
 		"  ○ Four · Alpha",
-		todayRule(h),
+		todayRule(h, "Nov 15"),
 		"▌ ○ Two · Alpha",
-		"  ○ One · Alpha · picked Nov 15",
+		"  ○ One · Alpha",
 	)
 	h.press("t")
 	h.want(
 		"  ○ Three · Alpha",
 		"  ○ Four · Alpha",
 		"▌ ○ Two · Alpha",
-		todayRule(h),
-		"  ○ One · Alpha · picked Nov 15",
+		todayRule(h, "Nov 15"),
+		"  ○ One · Alpha",
 	)
 	// With nothing of the day's own, there is no line to draw.
 	h = start(t).wide()
@@ -889,6 +905,20 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	h.clock = h.clock.Add(24 * time.Hour)
 	h.press("f", `"today"`, "enter")
 	h.want("▌ ○ One · Alpha · picked Nov 15")
+	// Picks carried from different days keep their own days, and the rule
+	// names none.
+	h = start(t).wide()
+	h.press("o", `"Alpha"`, "enter", "tab", `"One"`, "enter", `"Two"`, "enter", `"Three"`, "esc", "g", "g", "j", "t")
+	h.clock = h.clock.Add(24 * time.Hour)
+	h.press("j", "t")
+	h.clock = h.clock.Add(24 * time.Hour)
+	h.press("j", "t", "f", `"today"`, "enter")
+	h.want(
+		"▌ ○ Three · Alpha",
+		todayRule(h),
+		"  ○ One · Alpha · picked Nov 15",
+		"  ○ Two · Alpha · picked Nov 16",
+	)
 }
 
 // A project's sidebar entry is its top-level row, so its name is typed in

@@ -166,7 +166,7 @@ Welcome
 	More filters:
 		Press F, then suggest and Enter for what could be picked for Today; slipping lists carried picks and overdue rows.
 		Press F for stuck, rows doing a week or waiting two, and for blocked; Ctrl+O returns from each.
-		Press F for deliveries, tasks due within 3 days or overdue, and for recent, tasks left to do, newest first.
+		Press F for deliveries, tasks due within 3 days or overdue, and for recent, tasks left to do, newest first, and for logbook, what was done, a day under each rule.
 		Press # then est=10m and Enter here, then F and small: open tasks of 15 minutes or less, or tagged quick. u removes the estimate.
 		Type /#est and Enter for rows with an estimate; /#est=30m holds that value, /#est<15m at most and /#est>1h at least.
 		Type /@overdue and Enter for past deadlines; /@week, /@<fri and /@>+1w read deadlines the same way, and /@@later finds later starts.
