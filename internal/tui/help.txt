@@ -184,7 +184,7 @@ F	open a saved or built-in filter by name; blank `Enter` the first
 /blocked	built in: tasks whose link points at a task still to do
 /keystone	built in: ready tasks 3 tasks or more wait behind, through links
 /unlocked	built in: opens Unlocked, also in the sidebar while it has items
-/deliveries	built in: tasks due within 3 days or overdue, soonest first
+/deliveries	built in: tasks due within 3 days or overdue, borrowed too, soonest first
 /recent	built in: tasks left to do, newest first
 /small	built in: open tasks of `#est=15m` or less, or `#quick`, to start cold
 /logbook	built in: what was done, newest first, a day under each rule
@@ -213,6 +213,8 @@ $today	picked or starting today
 $missed	carried into Today from an earlier day, still open
 $blocked	a task still to do whose link points at a task still to do
 $keystone	a ready task that 3 tasks or more still to do wait behind, most first
+$borrowed	a task due before its own deadline, by the work linked to it
+$near	a near delivery: due within 3 days or overdue, own or borrowed
 $unlocked	an open, ready task with an unacknowledged prerequisite completion
 $ready	an open or doing task that can be worked on today
 $unchecked	a task still to do with a deadline and no check written

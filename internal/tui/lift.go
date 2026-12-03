@@ -264,7 +264,7 @@ func (m *Model) startHere(away bool) string {
 	}
 	for _, id := range m.near {
 		if open(id) {
-			return "start here: " + m.named(id) + ", due " + byDay(m.tree.Row(id).Fields[sigil.FieldDue], m.today())
+			return "start here: " + m.named(id) + ", " + m.dueSays(id)
 		}
 	}
 	if away {

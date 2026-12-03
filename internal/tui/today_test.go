@@ -235,7 +235,9 @@ func TestReadinessFollowsACompletedPrerequisiteAndUndo(t *testing.T) {
 	wantList("$today $waiting", "Chase sign-off")
 	wantList(planFilter)
 	wantList("@today", "Install the build")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Build the release · /suggest lists more" {
+	// The build waits on nothing, but the install due today waits on it, so
+	// it borrows that deadline and leads.
+	if got := plainKeys(h.m.startHere(false)); got != "start here: Build the release, due today via Install the build" {
 		t.Fatalf("start before completion = %q", got)
 	}
 

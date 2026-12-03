@@ -65,7 +65,7 @@ func (g *group) holds(leaf func(int) bool) bool {
 
 // cond is one reading of a term.
 type cond struct {
-	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
+	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, O borrowed deadline, N near delivery, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
 	value string
 	arg   string          // the value a tag range compares with
 	rows  map[string]bool // the rows a link term asks for, read by terms
@@ -313,6 +313,10 @@ func parseCond(w string, today time.Time) cond {
 			c.kind = 'D'
 		} else if strings.ToLower(w) == "$keystone" {
 			c.kind = 'K'
+		} else if strings.ToLower(w) == "$borrowed" {
+			c.kind = 'O'
+		} else if strings.ToLower(w) == "$near" {
+			c.kind = 'N'
 		} else if state, ok := sigil.ParseState(w[1:]); ok {
 			c.kind, c.value = '$', state
 		}
@@ -489,6 +493,13 @@ func (m *Model) holds(r *outline.Row, l sigil.Line, c cond, today time.Time) boo
 		return m.blocked(r, l)
 	case 'K':
 		return m.behind(r.ID) > 0
+	case 'O':
+		_, ok := m.borrowed[r.ID]
+		return ok
+	case 'N':
+		// A near delivery, by its own deadline or a borrowed one, out of
+		// parked work: the scan's own list.
+		return slices.Contains(m.near, r.ID)
 	case 'A':
 		return m.unlocked[r.ID] != ""
 	case 'U':
@@ -719,9 +730,10 @@ func (m *Model) refilter() {
 		})
 	}
 	if m.at.flat && byDeadline(terms) {
-		// Soonest first, ties and rows with no deadline in outline order.
+		// Soonest first, by the deadline a row borrows when that is
+		// earlier, ties and rows with no deadline in outline order.
 		slices.SortStableFunc(m.at.hits, func(a, b visRow) int {
-			da, db := m.tree.Row(a.id).Fields[sigil.FieldDue], m.tree.Row(b.id).Fields[sigil.FieldDue]
+			da, db := m.dueOf(a.id), m.dueOf(b.id)
 			switch {
 			case da == db:
 				return 0
@@ -767,7 +779,7 @@ func (m *Model) closed(id string) int {
 
 // byDeadline reports whether a query asks about deadlines, so a flat list of
 // its matches reads soonest first.
-func byDeadline(terms []term) bool { return asks(terms, "@<>") }
+func byDeadline(terms []term) bool { return asks(terms, "@<>ON") }
 
 // asks reports whether a query has a term of one of these kinds that the
 // row itself must hold.
@@ -1153,7 +1165,7 @@ var builtins = []savedFilter{
 	{Name: "blocked", Query: "$blocked", Flat: true, Builtin: true},
 	{Name: "keystone", Query: "$keystone", Flat: true, Builtin: true},
 	{Name: kindUnlocked, Query: "$unlocked", Flat: true, Builtin: true},
-	{Name: "deliveries", Query: "$open|doing|waiting @<+3d", Flat: true, Builtin: true},
+	{Name: "deliveries", Query: "$near", Flat: true, Builtin: true},
 	{Name: "recent", Query: "$open|doing|waiting ~", Flat: true, Builtin: true},
 	{Name: "small", Query: "$open ( #est<15m | #quick ) -@@later", Flat: true, Builtin: true},
 	{Name: "logbook", Query: "$done ~", Flat: true, Builtin: true},

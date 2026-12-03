@@ -363,9 +363,9 @@ func TestClosingTheNextActionKeepsItUntilTheQueryIsRead(t *testing.T) {
 
 func TestNextIsOfferedOnTheFilterLineOnly(t *testing.T) {
 	h := projectsWithNext(t)
-	h.press("/", `"$ne"`)
+	h.press("/", `"$nex"`)
 	h.wantList([]string{"next"}, "")
-	h.press("esc", "o", `"$ne"`)
+	h.press("esc", "o", `"$nex"`)
 	if names, _, _ := h.m.valueList(h.m.edit, surfaceRow); len(names) != 0 {
 		t.Fatalf("row offers %v", names)
 	}

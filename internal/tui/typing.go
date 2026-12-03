@@ -227,7 +227,7 @@ func (m *Model) sigilValues(e *editor, surface string) (mark string, from int, v
 	case "$":
 		offers = sigil.StateNames
 		if surface == askFilter {
-			offers = append(slices.Clone(offers), "next", "today", "first", "ready", "project", "missed", "pinned", "blocked", "keystone", "unlocked", "unchecked", "dodged")
+			offers = append(slices.Clone(offers), "next", "today", "first", "ready", "project", "missed", "pinned", "blocked", "keystone", "borrowed", "near", "unlocked", "unchecked", "dodged")
 		}
 	case "@":
 		offers = dateWords

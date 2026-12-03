@@ -1123,6 +1123,12 @@ like `$next`.
 tasks or more still to do wait behind, through links. A flat list that asks
 for it reads most work behind first. It is read like `$next`.
 
+`$borrowed` holds for a task with a borrowed deadline (see Borrowed
+deadlines), and `$near` for a near delivery (see Deliveries), by its own
+deadline or one borrowed. A flat list that asks for either reads soonest
+first, by the borrowed day where it is earlier, as one that asks about a
+deadline does. Each is read like `$next`.
+
 `$unlocked` holds for the tasks in Unlocked, so it combines with other
 terms, as `$unlocked #work`.
 
@@ -1477,7 +1483,8 @@ hand it names one row to start on. Each is said on the status line until
 the next key; nothing is stored in the outline and no key is added.
 
 - **Start here.** With no row doing, one row is named: the soonest near
-  delivery that is open and ready, as `start here: Tax report, due Wed`, else,
+  delivery that is open and ready, as `start here: Tax report, due Wed`, or
+  `due Wed via Book movers` for a borrowed deadline, else,
   after time away (a launch after two days or more, or coming back to the window
   after a day or more), the first open, ready row `/small` finds, as `start here: Email
   Ana, a small one · /small lists more`, since a cold start stalls least
@@ -1526,7 +1533,9 @@ the next key; nothing is stored in the outline and no key is added.
 
 A delivery is a task still to do, open, doing or waiting, with a deadline.
 It is near when it is due within 3 days, or overdue, and not parked or
-under a parked row. Near deliveries are what the day has to put in order,
+under a parked row. A task whose borrowed deadline falls within 3 days is
+near too, by that day (see Borrowed deadlines); a near delivery is always
+read by its own deadline or the one it borrows, whichever is earlier. Near deliveries are what the day has to put in order,
 so the outline says three things of them, each derived in the scan and
 none stored.
 
@@ -1604,6 +1613,43 @@ adds no key and asks nothing (rule 1).
   `/keystone` lists them, most work behind first. `/suggest` holds them too
   and reads them first, so the pick that frees most of the week leads what
   could be picked. Finishing one is how the work behind it reaches Unlocked.
+
+### Borrowed deadlines
+
+A deadline is written on one task, but every task it waits on shares it.
+Booking movers due Friday, after a day of packing, after signing the lease,
+makes the lease due Thursday, though nothing on it says so, and nothing
+lists it until Friday is too close. A borrowed deadline is that day. It is
+derived in the scan and nothing is stored, so it adds no key and asks
+nothing (rule 1).
+
+- **The day.** A task still to do lends its deadline to the task its link
+  points at, less the whole days of work it takes itself: its own `#est`,
+  else the estimates of the tasks under it, read at the user's pace (see
+  Your pace), a day being 8 hours as `#est=1d` reads one, and part of a day
+  counting whole. A task with no estimate takes no day, so the day lent is
+  the latest it could be. The day is lent on along the chain, each task
+  taking off its own days, and a task lent several keeps the earliest,
+  ties to the deadline first in the outline. A task keeps its own deadline
+  when that is as early.
+- **What lends.** As Keystones has it: a task still to do, out of parked
+  work and closed projects, through a link to a task still to do. A
+  finished or parked task lends nothing, a note that links is a reference,
+  and a loop of links is followed once round.
+- **On the row.** After its own fields, dim, `· due Thu via Book movers`,
+  naming the task whose deadline it is, so it is not read as one typed.
+  When the day is already past, the work behind can no longer land in
+  time, and the row says `· can't land Book movers` in the warning colour.
+- **What it feeds.** A task borrowed near is a near delivery, so Today's
+  header, `/deliveries` and Start here read it by that day, as `start
+  here: Sign the lease, due Thu via Book movers`. The cursor's line says
+  the day where a near delivery says its own, as `due Thu via Book movers,
+  first step not written: Enter, then o`, or alone after the row's other
+  cues; a borrowed deadline is kept by starting, so it asks for no check.
+  Past, it says `can't land Book movers by Fri at your pace` instead, or
+  without `at your pace` when the log has none.
+- **Where it is listed.** `$borrowed` holds for one, and `$near` for every
+  near delivery, borrowed or its own (see Filter).
 
 ### A row's past
 
@@ -1705,7 +1751,7 @@ behind; `/stuck` (`$doing -~7d | $waiting -~2w`), what has stalled;
 `/blocked` (`$blocked`), what waits on other work; `/keystone`
 (`$keystone`), what would free the most of it; `/unlocked`
 (`$unlocked`), which opens the live Unlocked list; and `/deliveries`
-(`$open|doing|waiting @<+3d`), the near deliveries, soonest first; and
+(`$near`), the near deliveries, borrowed ones among them, soonest first; and
 `/recent` (`$open|doing|waiting ~`), what is left to do, newest first; and
 `/small` (`$open ( #est<15m | #quick ) -@@later`), what is small enough to
 start on cold, since a start after time away goes best on a small step; and
@@ -2302,7 +2348,7 @@ grammar cannot read also stays prose (`@alice`, `#123`, `$5`). `\#tag` keeps a r
 | `@@date` | `start` | The same forms as `@date` |
 | `*interval` | `repeat` | A count and `d`, `w`, `m` or `y` (`*3d`, `*2w`), or `daily`, `weekly`, `monthly`, `yearly` |
 | `//` | `state` | The word `//` leading the line: the row is a note (see Default state) |
-| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed`, `$dodged`, `$keystone` and `$project` are read by the filter only: they are not states |
+| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed`, `$dodged`, `$keystone`, `$borrowed`, `$near` and `$project` are read by the filter only: they are not states |
 | `##context` | `context` | A tag's name, without a value: `##home`, `##phone`. A row has one; a later one replaces it. `##` alone and `##1` stay prose |
 | `~colour` | `color` | A colour name: `red`, `orange`, `yellow`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `magenta`, `pink`, `brown`, `gray`; or a hex value, `#rgb` or `#rrggbb`, stored as `#rrggbb`. Read on any row, drawn on projects only. The filter reads `~` as a time instead |
 | `%name` | | On the capture line only: the project or heading to file the row in |
@@ -2394,6 +2440,8 @@ is done and never full while anything is left. Headings are compared down
 the pane without reading a number. While a row under a heading is lit as
 done, the bar's filled edge is lit in the accent, so the heading is seen
 to move. Canceled and parked rows are left out of the total.
+A task that borrows a deadline says it after its own, as `· due Thu via
+Book movers` (see Borrowed deadlines).
 A `doing` row says how long it has been doing after its fields, dimmed and
 led by a dot as an age is in a list: `· 1h40m` when it went doing today,
 from one minute up, and `· doing since Nov 18` when it went doing on an earlier

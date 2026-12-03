@@ -10,7 +10,8 @@
 // estimates as tag values, edits that change no state, notes of where work
 // was left off, tasks held up by linked work, picks done today, picks
 // carried from earlier days, tasks picked on several days and never
-// started, and two keystones with work held up behind them. It refuses a database that already holds rows. The same -seed gives the
+// started, and two keystones with work held up behind them, one of them
+// borrowing a deadline from the work behind it. It refuses a database that already holds rows. The same -seed gives the
 // same outline, with dates relative to today.
 package main
 
@@ -571,6 +572,7 @@ func (g *gen) keystones() {
 	}
 	at := g.now.Add(-3 * day).UnixMilli()
 	ids := map[string]string{}
+	made := map[string]*row{}
 	heading := func(project *row, text string) string {
 		pos := outline.Between(last[project.id], "")
 		last[project.id] = pos
@@ -588,6 +590,7 @@ func (g *gen) keystones() {
 			r := g.add(parent, pos, at, f)
 			r.state, r.changed = sigil.Open, at
 			ids[t[0]] = r.id
+			made[t[0]] = r
 		}
 	}
 	launch := heading(active[0], "Launch:")
@@ -598,6 +601,10 @@ func (g *gen) keystones() {
 		{"Install the demo hardware", "Order the demo hardware"},
 		{"Send the invitations", "Book the venue"},
 	})
+	// The invitations go out in four days, after a day of booking the
+	// venue, so the budget borrows a deadline three days away.
+	made["Send the invitations"].fields[sigil.FieldDue] = g.dayOffset(4)
+	made["Book the venue"].fields[sigil.FieldTags] = "est=1d"
 	travel := heading(active[1], "Travel:")
 	tasks(travel, [][2]string{
 		{"Confirm the launch date with the press", "Sign off the launch budget"},

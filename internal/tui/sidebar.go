@@ -327,6 +327,7 @@ type scanning struct {
 	paceStart  [paceDays + 1]int64 // where each day of the pace window begins, today's midnight last
 	firstFound map[string]bool
 	waits      map[string][]string // the tasks still to do linking to each row, out of parked work
+	doable     map[string]bool     // the tasks still to do, out of parked work
 	project    string              // the project being visited
 	nextFound  bool                // it has its next action
 }
@@ -347,6 +348,7 @@ func (m *Model) scan() {
 	s := m.startScan(now)
 	projects := s.visitAll()
 	s.findKeystones()
+	s.findBorrowed()
 	s.sortLists()
 	s.countPicks()
 	s.listReview(projects)
@@ -371,6 +373,7 @@ func (m *Model) startScan(now int64) *scanning {
 		weekDay:    make(map[string]int, 7),
 		firstFound: map[string]bool{},
 		waits:      map[string][]string{},
+		doable:     map[string]bool{},
 	}
 	// The usual day is read from the days before today that finished
 	// anything, by the day each row's changed names.
@@ -397,6 +400,7 @@ func (m *Model) startScan(now int64) *scanning {
 	m.missed = map[string]bool{}
 	m.pointers = map[string][]string{}
 	m.keystones = map[string]keystone{}
+	m.borrowed = map[string]borrowed{}
 	m.totals = map[string]rowTotals{}
 	return s
 }
@@ -463,6 +467,9 @@ func (s *scanning) visit(id string, stat *entry, touch *int64, hidden bool, path
 	hidden = hidden || l.State == sigil.Parked
 	if !hidden {
 		s.readDue(id, l)
+		if todo(l) {
+			s.doable[id] = true
+		}
 		if to := r.Fields[fieldLink]; to != "" && todo(l) {
 			s.waits[to] = append(s.waits[to], id)
 		}
@@ -609,9 +616,10 @@ func (s *scanning) sortLists() {
 	today, waiting := s.listed[kindToday], s.listed[kindWaiting]
 	unlocked, stale := s.listed[kindUnlocked], s.listed[kindStale]
 	s.sortToday(today, s.missed, s.closedOf(today))
-	// The soonest delivery leads, ties in outline order.
+	// The soonest delivery leads, by its own deadline or the one it
+	// borrows, ties in outline order.
 	sort.SliceStable(s.near, func(i, j int) bool {
-		return s.tree.Row(s.near[i]).Fields[sigil.FieldDue] < s.tree.Row(s.near[j]).Fields[sigil.FieldDue]
+		return s.dueOf(s.near[i]) < s.dueOf(s.near[j])
 	})
 	// Longest waiting and longest untouched first: the top is what to chase.
 	sort.SliceStable(waiting, func(i, j int) bool {

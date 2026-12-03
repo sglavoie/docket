@@ -28,9 +28,11 @@ func todo(l sigil.Line) bool {
 // delivery reports whether a row is a task still to do with a deadline.
 func delivery(l sigil.Line) bool { return todo(l) && l.Due != "" }
 
-// isNear reports whether a row is a delivery due within nearDays, or overdue.
-func (m *Model) isNear(l sigil.Line) bool {
-	return delivery(l) && l.Due <= m.today().AddDate(0, 0, nearDays).Format("2006-01-02")
+// isNear reports whether a row is a delivery due within nearDays, or overdue,
+// by its own deadline or the one it borrows.
+func (m *Model) isNear(id string, l sigil.Line) bool {
+	due := m.dueOf(id)
+	return todo(l) && due != "" && due <= m.today().AddDate(0, 0, nearDays).Format("2006-01-02")
 }
 
 // named is a row's text as a cue names it, cut to a few words' width.
@@ -58,8 +60,7 @@ func byDay(due string, today time.Time) string {
 // nearBy is the day the last of the near deliveries is due by. Callers
 // have at least one delivery, and scan keeps them ordered by deadline.
 func (m *Model) nearBy() string {
-	last := m.tree.Row(m.near[len(m.near)-1])
-	return byDay(last.Fields[sigil.FieldDue], m.today())
+	return byDay(m.dueOf(m.near[len(m.near)-1]), m.today())
 }
 
 // colliding is what Today's header says while two or more deliveries are
@@ -73,8 +74,8 @@ func (m *Model) colliding() string {
 
 // rowSays is what the status line says of the cursor's row when nothing
 // else is to be said: where its work was left off, what to check before it
-// is delivered, that its first step is too big or not written, and that it is
-// a keystone.
+// is delivered, that its first step is too big or not written, the deadline
+// it borrows, and that it is a keystone.
 func (m *Model) rowSays(includeResume bool) string {
 	if m.cursor < 0 || m.cursor >= len(m.vis) {
 		return ""
@@ -89,10 +90,20 @@ func (m *Model) rowSays(includeResume bool) string {
 	if note := r.Fields[fieldResume]; note != "" && includeResume {
 		said = append(said, "left off: "+note)
 	}
-	near, due := m.isNear(l), ""
-	if near {
+	near, due := m.isNear(id, l), ""
+	_, lends := m.borrowed[id]
+	switch {
+	case near && lends:
+		// A borrowed deadline is kept by starting, not by delivering, so
+		// it asks for no check; past, it says what can no longer land.
+		if late := m.late(id); late != "" {
+			said = append(said, late)
+		} else {
+			due = m.dueSays(id) + ", "
+		}
+	case near:
 		// The day is said once, before the first thing the delivery lacks.
-		due = "due " + byDay(l.Due, m.today()) + ", "
+		due = m.dueSays(id) + ", "
 		if check := r.Fields[fieldCheck]; check != "" {
 			said = append(said, "check: "+check)
 		} else {
@@ -114,12 +125,16 @@ func (m *Model) rowSays(includeResume bool) string {
 		said = append(said, big+" and no step under it: Enter, then o writes a smaller first step")
 	case whole && near && l.State != sigil.Doing:
 		said = append(said, due+"first step not written: Enter, then o")
+		due = ""
 	case whole && m.dodgedDays(r, l) > 0:
 		said = append(said, "picked on "+strconv.Itoa(m.dodgedDays(r, l))+" days, never started: Enter, then o writes a smaller first step")
 	case m.stuckPick() == 1:
 		said = append(said, "picked yesterday: Enter, then o writes a smaller first step")
 	case m.stuckPick() > 1:
 		said = append(said, "picked "+strconv.Itoa(m.stuckPick())+" days ago: Enter, then o writes a smaller first step")
+	}
+	if lends && due != "" {
+		said = append(said, strings.TrimSuffix(due, ", "))
 	}
 	if k := m.keystoneSays(id); k != "" {
 		said = append(said, k)

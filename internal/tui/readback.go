@@ -66,6 +66,10 @@ func (c cond) words(today time.Time) string {
 		return "waiting on a linked task still to do"
 	case 'K':
 		return "a keystone: 3 tasks or more wait behind it"
+	case 'O':
+		return "a task with a deadline borrowed from work that waits on it"
+	case 'N':
+		return "a near delivery: due within 3 days or overdue, its own deadline or borrowed"
 	case 'U':
 		return "a task with a deadline and no check written"
 	case 'D':

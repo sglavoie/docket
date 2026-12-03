@@ -261,6 +261,7 @@ func (d *rowDraw) addDates() {
 		// A label such as "@Nov 20" stays in one piece.
 		d.add(d.tone(style), label)
 	}
+	d.addBorrowed()
 	if d.isToday {
 		d.addProject()
 	}
@@ -279,6 +280,22 @@ func (d *rowDraw) addDates() {
 	if d.l.Every != "" {
 		d.add(d.colors().dim, "*"+d.l.Every)
 	}
+}
+
+// addBorrowed says the deadline a task borrows from the work waiting on it,
+// dim, so it is not read as one typed; past, in the warning colour, what can
+// no longer land.
+func (d *rowDraw) addBorrowed() {
+	b, ok := d.borrowed[d.r.ID]
+	if !ok {
+		return
+	}
+	via := ansi.Truncate(d.tree.Row(b.via).Text(), 20, "…")
+	if b.due < d.day {
+		d.add(d.tone(d.colors().warn), "· can't land "+via)
+		return
+	}
+	d.add(d.colors().dim, "· due "+byDay(b.due, d.today())+" via "+via)
 }
 
 func (d *rowDraw) addTags() {
@@ -852,7 +869,7 @@ func (m *Model) todaySummary(w int) string {
 	}
 	deadline, deadlineColor, urgent := "", c.warn, false
 	if len(m.near) > 0 {
-		day := byDay(m.tree.Row(m.near[0]).Fields[sigil.FieldDue], m.today())
+		day := byDay(m.dueOf(m.near[0]), m.today())
 		deadline, urgent = "next due "+day, day == "today"
 		if m.overdue > 0 {
 			deadline, deadlineColor = strconv.Itoa(m.overdue)+" overdue", c.alert
