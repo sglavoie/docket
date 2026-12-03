@@ -14,7 +14,8 @@ a rule here changes this file first.
 2. **Rows never move by themselves.** Changing a row's state leaves it where
    it is. Only the user reorders: by moving a row, or by pinning it with `^`.
    Today and a flat filter draw closed rows after the rest, but they read
-   that order only when opened, so a row closed there stays put until then.
+   that order only when opened or read again with `:e`, so a row closed
+   there stays put until then.
    Unlocked is a list of cues. Each cue leaves when it is handled.
 3. **One way to do each thing.** No menu or palette repeats a key. Reaching
    the same rows by a count, a selection or a motion is the grammar, not a
@@ -559,7 +560,7 @@ from the first frame (rule 5); only the rows drawn around it travel. `j`,
   the other such row.
 - **Today, Waiting and Stale** are flat. A list is read when it is opened and
   holds those rows until it is opened again, so closing or rescheduling a row
-  never pulls it from under the cursor. Each row names its project; Waiting
+  never pulls it from under the cursor. `:e` reads it again in place. Each row names its project; Waiting
   and Stale lead with the longest wait and say how many days. Waiting shows
   a scheduled follow-up as `Follow up Thu`, using its effective start day,
   with `Follow up today` in the warning colour. Its age reads as dim context,
@@ -1146,7 +1147,8 @@ file back, as described below; `closed` hides or shows closed rows;
 cursor's own place; `all` selects every row the pane shows, as described
 under Selection; `s/old/new` changes text across rows, as described below;
 `archive` moves closed rows under an `Archive:` heading, as described below;
-`review` opens the review list; `sort [keys]` orders siblings once, as
+`review` opens the review list; `e` reads the pane's rows again, as
+described below; `sort [keys]` orders siblings once, as
 described below; `save name` and `forget name` keep and drop a filter; `sync
 folder` and `sync off` are described under Sync, and `backup [folder|off]`
 under Copies off this machine.
@@ -1182,6 +1184,17 @@ rows were sorted, or that they are already in order (with no undo step).
 Lists, filters and incompatible selections refuse the command; an unknown
 key is named and nothing changes. Rule 2 holds: nothing stays sorted;
 sorting only happens when the command is given.
+
+`:e` reads the pane's rows again where it stands, as leaving and coming
+back would: a list or a filter takes in the rows that came and drops those
+that left since it was opened, so a row rescheduled, unpicked or closed
+there goes, and a closed row held in an outline while `:closed` hides them
+goes too. Folds and the zoom stay. The cursor stays on its row, or, when
+that row went, on the nearest one after it, else before it; the selection
+keeps the rows still shown. The status line says `read again` with how many
+rows went and came, or `read again: nothing changed`. An outline that holds
+nothing says so; a file named after it opens nothing and says `:e` takes
+none. It is no undo step, since no row changes.
 
 `:import file` reads a file of indented lines as paste reads them, so what
 `:export` wrote, a copy made with `yy`, or any indented list or checklist,

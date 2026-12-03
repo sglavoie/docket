@@ -496,3 +496,36 @@ func TestImportReadsWhatExportWrote(t *testing.T) {
 		t.Fatalf("msg = %q", h.msg())
 	}
 }
+
+func TestReadingAnOutlineAgainSaysNothingIsHeld(t *testing.T) {
+	h := start(t)
+	h.pasteText("Docket\n\tFirst")
+	h.command("e")
+	for line, want := range map[string]string{
+		"e":           "nothing held here: an outline is read as it changes",
+		"e notes.txt": ":e reads the pane's rows again; it opens no file",
+	} {
+		h.command(line)
+		if got := h.msg(); got != want {
+			t.Fatalf(":%s says %q, want %q", line, got, want)
+		}
+	}
+}
+
+func TestReadingAnOutlineAgainLetsAHeldClosedRowGo(t *testing.T) {
+	h := start(t)
+	h.pasteText("Docket\n\tFirst\n\tSecond")
+	h.press("f", `"docket"`, "enter")
+	h.command("closed")
+	h.press("gg", "x") // First closes and stays where it stood
+	if !strings.Contains(h.rows(), "First") {
+		t.Fatalf("a row closed here left at once: %q", h.rows())
+	}
+	h.command("e")
+	if got := h.msg(); got != "read again · 1 gone" {
+		t.Fatalf("message = %q", got)
+	}
+	if strings.Contains(h.rows(), "First") || !strings.Contains(h.rows(), "Second") {
+		t.Fatalf(":e kept the closed row: %q", h.rows())
+	}
+}

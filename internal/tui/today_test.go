@@ -738,3 +738,35 @@ func TestTodaySinksClosedPicks(t *testing.T) {
 		"  ○ Three · Alpha",
 	)
 }
+
+func TestReadingTodayAgainDropsWhatLeftItAndKeepsTheCursor(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Docket\n\tFirst\n\tSecond\n\tThird\n\tFourth")
+	h.press("f", `"docket"`, "enter", "gg", "4", "t", "f", `"today"`, "enter")
+	h.command("e")
+	h.wantStatus("read again: nothing changed")
+	h.press("j", "t") // Second unpicked stays, dimmed
+	if !strings.Contains(h.rows(), "Second") {
+		t.Fatalf("an unpicked row left the held list: %q", h.rows())
+	}
+	h.press("j", "v", "k") // Third selected, the cursor on it
+	h.command("e")
+	if got := h.msg(); got != "read again · 1 gone" {
+		t.Fatalf("message = %q", got)
+	}
+	if strings.Contains(h.rows(), "Second") {
+		t.Fatalf(":e kept the unpicked row: %q", h.rows())
+	}
+	if got := h.m.tree.Row(h.m.current()).Fields["text"]; got != "Third" {
+		t.Fatalf("cursor after :e on %q, want Third", got)
+	}
+	if len(h.m.picked) != 1 {
+		t.Fatalf(":e dropped the selection: %v", h.m.picked)
+	}
+	// With the cursor's own row gone it takes the next one.
+	h.press("t")
+	h.command("e")
+	if got := h.m.tree.Row(h.m.current()).Fields["text"]; got != "Fourth" {
+		t.Fatalf("cursor after its row went = %q, want Fourth", got)
+	}
+}

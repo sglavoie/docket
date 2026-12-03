@@ -359,6 +359,7 @@ var commandUses = []struct{ use, does string }{
 	{"archive", "move closed rows under Archive:"},
 	{"ack", "acknowledge unlocked work on the row or selection"},
 	{"review", "active projects, longest untouched first"},
+	{"e", "read the list or filter again where the cursor stands"},
 	{"save name", "keep this filter as /name"},
 	{"forget name", "drop a saved filter"},
 	{"export [file]", "write the outline as text"},

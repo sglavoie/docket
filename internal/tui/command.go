@@ -2,6 +2,8 @@ package tui
 
 import (
 	"cmp"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -209,6 +211,12 @@ func (m *Model) command(line string) {
 		m.picked = picked
 	case "review":
 		m.open(entry{kind: kindReview})
+	case "e":
+		if len(words) != 1 {
+			m.msg = keysIn("`:e` reads the pane's rows again; it opens no file")
+			return
+		}
+		m.reread()
 	case "archive":
 		m.archive()
 	case "ack":
@@ -252,6 +260,82 @@ func (m *Model) command(line string) {
 			uses = append(uses, c.use)
 		}
 		m.msg = "no command " + words[0] + ": " + strings.Join(uses, ", ")
+	}
+}
+
+// reread reads the place's rows again where it stands, as leaving and
+// coming back would, but keeps the cursor, the folds and the selection:
+// a list or a filter takes in what changed since it was opened, and a
+// closed row held in an outline goes. The cursor stays on its row when
+// that row is still shown, or else on the nearest one after it.
+func (m *Model) reread() {
+	if m.at.list == "" && m.at.query == "" && len(m.at.kept) == 0 {
+		m.msg = "nothing held here: an outline is read as it changes"
+		return
+	}
+	old := make([]string, 0, len(m.vis))
+	for _, v := range m.vis {
+		old = append(old, v.id)
+	}
+	at := m.cursor
+	m.scan()
+	switch m.at.list {
+	case "":
+	case kindUnlocked:
+		m.at.unlockScan = scanKey{} // rebuild reads the list again
+	default:
+		m.at.rows = slices.Clone(m.lists[m.at.list])
+		if m.at.list == kindToday {
+			m.at.carried = maps.Clone(m.missed)
+			m.at.sunk = m.closedOf(m.at.rows)
+			m.at.nextToday = ""
+		}
+	}
+	m.at.kept = nil
+	if m.at.query != "" {
+		m.refilter()
+	}
+	m.vis = nil
+	m.rebuild()
+	shown := map[string]bool{}
+	for _, v := range m.vis {
+		shown[v.id] = true
+	}
+	m.cursor = 0
+	for i := range len(old) {
+		// The cursor's row and those after it, then those above it.
+		j := at + i
+		if j >= len(old) {
+			j = len(old) - 1 - i
+		}
+		if j >= 0 && shown[old[j]] {
+			m.seek(old[j])
+			break
+		}
+	}
+	for id := range m.picked {
+		if !shown[id] {
+			delete(m.picked, id)
+		}
+	}
+	gone, came := 0, len(shown)
+	for _, id := range old {
+		if shown[id] {
+			came--
+		} else {
+			gone++
+		}
+	}
+	m.msg = "read again"
+	if gone == 0 && came == 0 {
+		m.msg += ": nothing changed"
+		return
+	}
+	if gone > 0 {
+		m.msg += fmt.Sprintf(" · %d gone", gone)
+	}
+	if came > 0 {
+		m.msg += fmt.Sprintf(" · %d new", came)
 	}
 }
 
