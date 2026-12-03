@@ -69,9 +69,9 @@ func (m *Model) recall(a *prompt, older bool) {
 func (m *Model) walkCommands(a *prompt, k string) bool {
 	by := 0
 	switch k {
-	case "tab", "down", "ctrl+n", "ctrl+j":
+	case "tab", "down", "ctrl+n":
 		by = 1
-	case "shift+tab", "up", "ctrl+p", "ctrl+k":
+	case "shift+tab", "up", "ctrl+p":
 		by = -1
 	default:
 		a.menu, a.menuArg = nil, false
@@ -329,6 +329,20 @@ func (m *Model) askKey(msg tea.KeyPressMsg) {
 			default:
 				m.moveTo(a.rows, hit)
 			}
+		}
+	case "tab", "shift+tab":
+		// A picker's Tab walks its matches, as its arrows do.
+		if picker(a.kind) {
+			n := len(m.offers(a, text))
+			if k == "tab" {
+				a.choice++
+			} else {
+				a.choice--
+			}
+			a.choice = max(0, min(a.choice, n-1))
+		} else {
+			a.ed.key(msg)
+			a.choice, a.recalled = 0, 0
 		}
 	case "down", "ctrl+n", "up", "ctrl+p":
 		// A picker's arrows walk its matches.

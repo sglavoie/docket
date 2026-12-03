@@ -97,15 +97,20 @@ func TestTabCompletesACommandName(t *testing.T) {
 	step("down", "sort ")
 	h.wantList([]string{"s/old/new", "sort [keys]", "save name", "sync [folder|off]"}, "sort [keys]")
 	step("ctrl+n", "save ")
-	step("ctrl+j", "sync ")
+	step("tab", "sync ")
 	step("tab", "s")
 	step("shift+tab", "sync ")
 	step("up", "save ")
 	step("ctrl+p", "sort ")
-	step("ctrl+k", "s/")
-	step("ctrl+k", "s")
+	step("shift+tab", "s/")
+	step("shift+tab", "s")
 	// Back at the typed line the list stays, with nothing written from it.
 	h.wantList([]string{"s/old/new", "sort [keys]", "save name", "sync [folder|off]"}, "")
+	// Ctrl+J and Ctrl+K walk nothing, here or anywhere.
+	h.press("ctrl+j", "ctrl+k")
+	if typed() != "s" {
+		t.Fatalf("Ctrl+J and Ctrl+K wrote %q", typed())
+	}
 
 	// Typing starts the walk again from the new line.
 	h.press("tab", "tab", `"@"`)
@@ -362,5 +367,56 @@ func TestPromptsRecallWhatTheyWereGiven(t *testing.T) {
 	h.press("up")
 	if typed() != "$done" {
 		t.Fatalf("up with suggestions gave %q", typed())
+	}
+}
+
+// On a filter, Ctrl+N and Ctrl+P walk the values a sigil lists as soon as
+// the list appears, as on every other line, while Up and Down still recall
+// until a walk is begun; with no list, Ctrl+N and Ctrl+P recall.
+func TestFilterCtrlNAndCtrlPWalkTheValuesListed(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Alpha\n\tOne ##home #work\n\tTwo ##phone #wait")
+	h.m.remember(askFilter, "#wait")
+	line := func() string { return string(h.m.ask.ed.buf) }
+	h.press("/", `"##"`, "ctrl+n")
+	if got := line(); got != "##home" && got != "##phone" {
+		t.Fatalf("Ctrl+N on ## wrote %q", got)
+	}
+	first := line()
+	h.press("ctrl+n")
+	if got := line(); got == first || !strings.HasPrefix(got, "##") {
+		t.Fatalf("Ctrl+N again wrote %q", got)
+	}
+	h.press("ctrl+p")
+	if got := line(); got != first {
+		t.Fatalf("Ctrl+P wrote %q, want %q", got, first)
+	}
+	h.press("esc", "/", `"#w"`, "up")
+	if got := line(); got != "#wait" {
+		t.Fatalf("Up with no walk begun recalled %q", got)
+	}
+	h.m.remember(askFilter, "One #work")
+	h.press("esc", "/", `"One"`, "ctrl+p")
+	if got := line(); got != "One #work" {
+		t.Fatalf("Ctrl+P with no list recalled %q", got)
+	}
+}
+
+// A picker's Tab and Shift+Tab walk its matches, as its arrows do.
+func TestPickerTabWalksTheMatches(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Alpha\n\tOne\n\tTwo\n\tThree")
+	h.press("f")
+	h.press("tab", "tab")
+	if h.m.ask.choice != 2 {
+		t.Fatalf("Tab twice chose %d", h.m.ask.choice)
+	}
+	h.press("shift+tab")
+	if h.m.ask.choice != 1 {
+		t.Fatalf("Shift+Tab chose %d", h.m.ask.choice)
+	}
+	h.press("down")
+	if h.m.ask.choice != 2 {
+		t.Fatalf("Down chose %d", h.m.ask.choice)
 	}
 }

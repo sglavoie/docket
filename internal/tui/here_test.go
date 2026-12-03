@@ -241,6 +241,13 @@ func TestContextCompletesTheContextsInUse(t *testing.T) {
 	}
 	h.press("esc")
 
+	// Ctrl+J and Ctrl+K walk nothing.
+	h.press(":", `"context "`, "ctrl+j")
+	if got := line(); got != "context " {
+		t.Fatalf("Ctrl+J wrote %q", got)
+	}
+	h.press("esc")
+
 	// Ctrl+N and Ctrl+P walk them too, from the line as typed.
 	h.press(":", `"context "`, "ctrl+n")
 	if got := line(); got != "context phone" {

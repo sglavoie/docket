@@ -501,8 +501,9 @@ func (m *Model) completionSuffix(e *editor, surface string) string {
 
 // walkValues walks the popup: Tab, Down and Ctrl+N write the next
 // name, Shift+Tab, Up and Ctrl+P the one before, and past either end the
-// word is as it was typed. Any other key ends the walk where it stands. It
-// reports whether the key was the walk's.
+// word is as it was typed. On a filter the arrows recall until a walk is
+// begun. Any other key ends the walk where it stands. It reports whether
+// the key was the walk's.
 func (m *Model) walkValues(e *editor, surface, k string) bool {
 	by := 0
 	switch k {
@@ -510,11 +511,15 @@ func (m *Model) walkValues(e *editor, surface, k string) bool {
 		by = 1
 	case "shift+tab":
 		by = -1
-	case "down", "ctrl+n", "up", "ctrl+p":
-		// A filter's arrows recall prior lines until Tab begins a walk.
+	case "ctrl+n":
+		by = 1
+	case "ctrl+p":
+		by = -1
+	case "down", "up":
+		// A filter's arrows recall prior lines until a walk is begun.
 		if surface != askFilter || e.walkDraft != "" {
 			by = 1
-			if k == "up" || k == "ctrl+p" {
+			if k == "up" {
 				by = -1
 			}
 		}

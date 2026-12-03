@@ -164,7 +164,7 @@ m Enter	with a blank query, move selected rows here, where `o` would add
 
 ## Filter
 /	text and sigils; `Enter` keeps, `Esc` clears; `Ctrl+T` flat or context
-	after a sigil, `Tab` completes its values; `Shift+Tab` walks back
+	after a sigil, `Tab` or `Ctrl+N` completes its values; `Shift+Tab` `Ctrl+P` back
 	the values appear above the line as you type
 	the status line reads the filter back in words as it is typed
 "a phrase"	match words together, ignoring case; `-"a phrase"` excludes

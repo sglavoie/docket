@@ -819,10 +819,12 @@ was typed come back, so `/#h` `Up` walks the filters that began that way.
 The filter narrows the pane to each line as it is shown. A line is kept
 when it is used: a filter with `Enter`, a stamp when it is applied, a
 command with `Enter`; one given twice is kept once, at the newest end.
-`Ctrl+P` and `Ctrl+N` are aliases. The command line recalls once its name
-is finished, so `:sort ` `Up` walks the sorts given before; until then the
-same keys complete the name. The pickers and the capture line keep
-nothing: there the arrows walk the matches.
+`Ctrl+P` and `Ctrl+N` are aliases, except where the line ends in a sigil
+that lists values: there they walk the list (see Typing sigils). The
+command line recalls once its name is finished, so `:sort ` `Up` walks the
+sorts given before; until then the same keys complete the name. The
+pickers and the capture line keep nothing: in a picker the arrows, `Tab`
+and `Shift+Tab` walk the matches.
 
 ### Getting back
 
@@ -1059,8 +1061,8 @@ typed; `Shift+Tab` walks back. A sigil only one value finishes is finished
 at once. The list appears as you type, under the letters it completes or at
 the pane's left edge when those stand under the sidebar. The value written
 from the list is reversed. A list longer than ten, or than the pane, scrolls
-to keep it in view. Once `Tab` or `Shift+Tab` begins a walk, `Down`,
-`Ctrl+N`, `Up` and `Ctrl+P` walk it too. Typing again ends the walk and
+to keep it in view. `Ctrl+N` and `Ctrl+P` walk it as `Tab` and
+`Shift+Tab` do; once a walk is begun, `Down` and `Up` walk it too. Typing again ends the walk and
 updates the list. The status line says `Tab completes` while `Tab` has
 something to complete, and `Ctrl+T switches` otherwise.
 
@@ -1156,16 +1158,15 @@ name, `Tab` writes the first command it could become and `Tab` again the
 next, each with the space or slash that what it takes is typed after, and
 past the last the line as it was typed; `Shift+Tab` walks back. The command
 written in the prompt is reversed in the list. A name only one command
-starts is finished at once. `Down`, `Ctrl+N` and `Ctrl+J` are aliases of
-`Tab`, and `Up`, `Ctrl+P` and `Ctrl+K` of `Shift+Tab`; once the name is
+starts is finished at once. `Down` and `Ctrl+N` are aliases of `Tab`, and
+`Up` and `Ctrl+P` of `Shift+Tab`; once the name is
 finished the same keys do what they do on any line. After `context `, `Tab`
 walks the contexts in use in the same way, most used first, narrowed to
 those beginning with the typed word, read with or without its `##` and in
 any case, and they are listed while the word is typed; the hint names the
 one written and how many rows have it, as `[phone] · 2 rows · Enter sets
 it`. One left is written at once, and a word none begins leaves the line.
-There `Ctrl+N`, `Ctrl+J`, `Ctrl+P` and `Ctrl+K` walk as `Tab` and
-`Shift+Tab` do, and `Down` and `Up` carry on a walk begun and otherwise
+There `Ctrl+N` and `Ctrl+P` walk as `Tab` and `Shift+Tab` do, and `Down` and `Up` carry on a walk begun and otherwise
 recall.
 
 `q` quits; `help` opens help; `tutor` adds a fresh `Welcome` tutorial as the
@@ -2201,8 +2202,9 @@ and `-##` list what could be taken
 off; a removal that takes no value lists nothing. `Tab`, `Down` and `Ctrl+N` write the next value, `Shift+Tab`,
 `Up` and `Ctrl+P` the one before, and past either end the word is as it was
 typed. The one written is reversed. On a row, capture or stamp line, those
-keys walk the list as soon as it appears. On a filter, `Tab` or `Shift+Tab`
-begins the walk. Other keys end the walk and keep what is written. A value typed in
+keys walk the list as soon as it appears. On a filter, `Tab`, `Shift+Tab`,
+`Ctrl+N` or `Ctrl+P` begins the walk, and until then `Down` and `Up`
+recall. Other keys end the walk and keep what is written. A value typed in
 full, or a hex value, lists nothing.
 
 ### Default state
