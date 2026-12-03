@@ -274,6 +274,13 @@ func (m *Model) finishEdit() bool {
 		}
 		e.merge = true
 	}
+	// A title typed anew is checked for its twin once the key is done; one
+	// typed again by . was checked when it was first typed.
+	if !m.replaying && slices.ContainsFunc(ops, func(op outline.Op) bool {
+		return op.Kind == outline.Set && op.Field == sigil.FieldText
+	}) {
+		m.typedRow = e.row
+	}
 	switch typed, only := e.inserted(); {
 	case !only || m.replaying:
 	case e.how == "text":

@@ -117,6 +117,7 @@ est 4h …	on a pick or a doing row estimated past 2h with no task under it: the
 due Wed, …	on a task due within 3 days: its check, or that none is written, and that its first step is not
 next due Wed	in Today's header: the earliest deadline within 3 days, or the overdue count
 3 due by Wed	when room allows, the count of near deadlines and the first row due; stamping one among others says so
+already in …	keeping a task typed or captured that is already written elsewhere and still to do names it and where it lives; `f` finds it
 ~teal ~#3fa7c4	a project's colour, by name or hex, in its entry, row and header
 
 == Defaults

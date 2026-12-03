@@ -80,6 +80,10 @@ Completing a prerequisite names the work it unlocks. Open Unlocked from the
 sidebar or with `F` and `unlocked`. Use `:ack` on a row or selection to clear
 its cue and leave the tasks open.
 
+Typing or capturing a task that is already written elsewhere, still to do,
+says so as it is kept, as `already in Admin: Renew passport`; both rows
+stay, and `f` finds the other.
+
 ## From a shell
 
 ```bash

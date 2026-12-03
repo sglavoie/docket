@@ -155,6 +155,21 @@ func TestAKeystrokePaintsWithinAFrame(t *testing.T) {
 	}
 	frame(m, "esc")
 
+	// Keeping a typed row looks for its twin among every row, here nearly
+	// all of them alike; once read, a title's words are not read again.
+	m.twinsOf(m.rowNames[1].id)
+	least := time.Hour
+	for i := 0; i < 20; i++ {
+		at := time.Now()
+		if len(m.twinsOf(m.rowNames[1].id)) < 8000 {
+			t.Fatal("twin timing needs most rows alike")
+		}
+		least = min(least, time.Since(at))
+	}
+	if least > budget/2 {
+		t.Errorf("looking for a kept row's twin took %v", least)
+	}
+
 	// Inside a row, a motion and a change each wrap and draw the line.
 	frame(m, "w")
 	if m.edit == nil || !m.edit.normal {

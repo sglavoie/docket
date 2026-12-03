@@ -166,7 +166,11 @@ func run() error {
 					return err
 				}
 			} else {
-				fmt.Println("added to " + receipt.Destination)
+				line := "added to " + receipt.Destination
+				if receipt.Like != "" {
+					line += " · " + receipt.Like
+				}
+				fmt.Println(line)
 			}
 		}
 		if err == nil && len(receipts) == 0 {

@@ -73,7 +73,7 @@ func TestCaptureFromOutsideTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	said, err := Capture(tree, st, []string{"Buy milk @fri #home", "", "Polish %tui !", "Stays %nowhere"}, h.now)
-	want := []CaptureReceipt{{"Buy milk", "Inbox"}, {"Polish", "Alpha › TUI"}, {"Stays %nowhere", "Inbox"}}
+	want := []CaptureReceipt{{Title: "Buy milk", Destination: "Inbox"}, {Title: "Polish", Destination: "Alpha › TUI"}, {Title: "Stays %nowhere", Destination: "Inbox"}}
 	if err != nil || !slices.Equal(said, want) {
 		t.Fatalf("said %q, err %v", said, err)
 	}
@@ -85,6 +85,12 @@ func TestCaptureFromOutsideTheApp(t *testing.T) {
 
 	if said, err := Capture(tree, st, []string{"%tui"}, h.now); err == nil || len(said) != 0 {
 		t.Fatalf("a line of nothing was added: %q", said)
+	}
+	// A task already written elsewhere is named with where it lives.
+	said, err = Capture(tree, st, []string{"buy the milk"}, h.now)
+	want = []CaptureReceipt{{Title: "buy the milk", Destination: "Inbox", Like: "already in Inbox: Buy milk"}}
+	if err != nil || !slices.Equal(said, want) {
+		t.Fatalf("said %q, err %v", said, err)
 	}
 }
 
@@ -130,7 +136,7 @@ func TestCapturePreviewUsesTheSameRoutingAndDatesAsAdd(t *testing.T) {
 		t.Fatalf("preview added a row: %v", got)
 	}
 	said, err := Capture(tree, h.st, []string{line}, h.now)
-	if err != nil || !slices.Equal(said, []CaptureReceipt{{"Send installer %zzzz", want.Destination}}) {
+	if err != nil || !slices.Equal(said, []CaptureReceipt{{Title: "Send installer %zzzz", Destination: want.Destination}}) {
 		t.Fatalf("capture said %q, err %v", said, err)
 	}
 	got := List(tree, h.st, "@Dec4", h.now)

@@ -147,12 +147,14 @@ type Model struct {
 	copyWant    bool  // another copy was asked for while one was under way
 	copiedAt    int64 // when the last copy began, in ms
 	scanned     scanKey
-	tags        []string       // tags in use, most used first
-	tagUse      map[string]int // how many live rows carry each tag
-	contexts    []string       // contexts in use, most used first
-	contextUse  map[string]int // how many live rows carry each context
-	headings    []entry        // live heading destinations, in tree order
-	rowNames    []entry        // every other live row with text, for the pickers
+	tags        []string              // tags in use, most used first
+	tagUse      map[string]int        // how many live rows carry each tag
+	contexts    []string              // contexts in use, most used first
+	contextUse  map[string]int        // how many live rows carry each context
+	headings    []entry               // live heading destinations, in tree order
+	rowNames    []entry               // every other live row with text, for the pickers
+	typedRow    string                // the row a key's typing or capture kept, for its twin
+	titleWords  map[string]titleWords // each row's title as its twin is looked for, by row
 	parked      int
 	doneToday   int                     // rows closed as done today, derived in scan
 	usualDay    int                     // the median done on the days before today that did any, 0 with too few, derived in scan
@@ -716,6 +718,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sayDue()
 		m.sayDayDone(left, done, picksBefore, readyBefore)
 		m.sayProjectDone()
+		m.sayTwin()
 		m.lightClosed()
 		if before != nil && m.tree == tree && !m.help && m.edit == nil && m.ask == nil && m.shownKey() == shown &&
 			(m.tree.Gen() != gen || len(m.vis) != len(before)) {

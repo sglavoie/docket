@@ -1506,6 +1506,7 @@ func (m *Model) capture(line string) {
 		return
 	}
 	m.msg = "added to " + target.label
+	m.typedRow = id
 	if extra != nil {
 		m.at.rows = append(m.at.rows, id)
 		m.msg += " · picked for Today"
@@ -1535,6 +1536,7 @@ func Launch(tree *outline.Tree, backend Backend, folds map[string]bool, now func
 type CaptureReceipt struct {
 	Title       string `json:"title"`
 	Destination string `json:"destination"`
+	Like        string `json:"like,omitempty"` // the row already written elsewhere, as `already in Admin: Renew passport`
 }
 
 // Capture files lines from outside the app, each as the capture line would,
@@ -1559,7 +1561,9 @@ func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int
 			}
 			return receipts, errors.New(plainKeys(m.msg))
 		}
-		receipts = append(receipts, CaptureReceipt{Title: m.tree.Row(id).Text(), Destination: target.label})
+		m.scan()
+		like, _ := m.twinSaid(id)
+		receipts = append(receipts, CaptureReceipt{Title: m.tree.Row(id).Text(), Destination: target.label, Like: like})
 	}
 	m.syncQuit()
 	return receipts, nil

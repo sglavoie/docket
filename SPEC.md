@@ -826,6 +826,36 @@ sorts given before; until then the same keys complete the name. The
 pickers and the capture line keep nothing: in a picker the arrows, `Tab`
 and `Shift+Tab` walk the matches.
 
+### Twins
+
+With dozens of projects, the same work gets written twice, and then it is
+done once and kept twice. So a task whose title is typed, on a row or on the
+capture line, is compared with every other row still to do when it is kept.
+A twin is said after whatever the key said, each part set off by a dot, as
+`added to Inbox · already in Admin: Renew passport · f finds it`, or `…,
+and 2 more · f finds them`; the first named is in outline order, rows with
+the same words before rows with one more. Nothing is asked and nothing
+changes (rule 1): both rows stand, and `f` with the title's words reaches
+the other, since joining them is the ordinary keys, a link or a delete.
+
+- **Alike.** Two titles are read as their words: lowercased, without
+  punctuation, held once in any order, without `a` `an` `the` `to` `of`
+  `for` `and` `or` `on` `in` `at` `by` `with` `from` `my`, and with the `s`
+  of a word over three letters dropped unless it ends in `ss`. They are
+  twins when those words are the same, or when the shorter has two words or
+  more and the longer adds one, so `Call Ana back` is `Call Ana`'s twin
+  and `Call` is no one's.
+- **Still to do.** Only a task still to do, open, doing or waiting, is
+  compared, and only with rows still to do or parked; a note, a closed row
+  and a row above it, whose step may repeat its words, are not twins.
+- **Typed, not copied.** It is said only when a title is typed anew: kept
+  unchanged, typed again by `.`, pasted or put, a row was meant to be what
+  it is, and nothing is said. An undo, a redo and a sync pass say nothing.
+- **When kept.** The comparison walks the outline, so it runs once when a
+  row is kept, never while typing (rule 5); each row's words are kept
+  between keeps until its title changes. `docket add` says it too (see
+  Outside the app).
+
 ### Getting back
 
 **Home.** `gf` opens the whole project the cursor's row is filed in, or the
@@ -2359,7 +2389,10 @@ that waits, and moves on when closed as any repeating row does.
 `docket add LINE` captures without opening the outline. The line is read as
 the capture line reads it: sigils become fields and a `%name` word files it
 in a project or heading, else it goes to the Inbox. With no words, each line
-of standard input is one row. It prints where each row went, and exits
+of standard input is one row. It prints where each row went, and a twin
+after it, as `added to Inbox · already in Admin: Renew passport` (see
+Twins); with `DOCKET_CAPTURE_RECEIPT` set to `1` it prints each as JSON,
+the twin as `like`, left out when there is none. It exits
 non-zero with nothing added when a line holds nothing to add. It is one
 short-lived window on the database, under the rules of Two windows: an open
 window sees the row at its next key, and a sync pass runs before it ends.
