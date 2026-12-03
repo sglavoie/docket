@@ -1017,8 +1017,10 @@ func (m *Model) pick(ids []string) {
 			delete(m.at.carried, id)
 		}
 	}
+	before := m.todayMinutes()
 	m.toggle(fresh, sigil.FieldToday, day)
 	m.sayDodged(fresh)
+	m.sayFullDay(before)
 }
 
 // toggle sets a field on every acting row, or clears it when all hold it.

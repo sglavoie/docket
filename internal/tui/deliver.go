@@ -100,10 +100,17 @@ func (m *Model) rowSays(includeResume bool) string {
 		}
 	}
 	est, sized := estimateOf(l)
+	// A task is as big as it will take, so the size is read at the user's
+	// pace when the log knows one.
+	size, paced := m.atYourPace(est)
 	whole := todo(l) && !m.taskUnder(id)
 	switch {
-	case whole && sized && est > bigMinutes && (l.State == sigil.Doing || m.inToday[id]):
-		said = append(said, "est "+duration(est)+" and no step under it: Enter, then o writes a smaller first step")
+	case whole && sized && size > bigMinutes && (l.State == sigil.Doing || m.inToday[id]):
+		big := "est " + duration(est)
+		if paced {
+			big += ", ≈ " + duration(size) + " at your pace,"
+		}
+		said = append(said, big+" and no step under it: Enter, then o writes a smaller first step")
 	case whole && near && l.State != sigil.Doing:
 		said = append(said, due+"first step not written: Enter, then o")
 	case whole && m.dodgedDays(r, l) > 0:

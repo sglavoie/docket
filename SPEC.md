@@ -276,7 +276,7 @@ done on each of the 28 days before today that finished anything, by the day
 `changed` names, the lower of the middle two when there is an even number
 of them. It is available once five such days exist.
 
-On a day with no such deadline, as room allows, Today adds the count done, the total estimate, and the
+On a day with no such deadline, as room allows, Today adds the count done, the total estimate, followed by what it comes to at the user's pace when there is one, as `3h · ≈ 6h at your pace` (see Your pace), and the
 number of picks left with no readable `#est` and no task under them, as
 `2 unsized`. When two or more deliveries are near it can also show how
 many, the last day they are due by and the name of the soonest, ties in
@@ -715,7 +715,9 @@ dimmed, as `picked yesterday: Enter, then o writes a smaller first step`
 or `picked 5 days ago: …`. A task that is too big is told sooner: wherever
 the cursor is on a pick still to do, or on a `doing` row, whose `#est` is
 past 2 hours with no task under it, the line says `est 4h and no step
-under it: Enter, then o writes a smaller first step`. Whatever else the
+under it: Enter, then o writes a smaller first step`. With a pace (see Your
+pace), the size is read at it, and said too, as `est 1h30m, ≈ 3h at your
+pace, and no step under it: …`. Whatever else the
 row has to say comes before it, each part set off by a dot: its left-off
 note, then its check (see Deliveries). Nothing moves and nothing is
 stored.
@@ -882,6 +884,37 @@ ordinary `*` (rule 3), and no key is added.
 - **When kept.** It is read when a twin is, from the same words, under the
   same rules: typed anew, never copied, undone or synced, and never while
   typing (rule 5). Nothing is stored. `docket add` says it too.
+
+### Your pace
+
+An estimate is a guess, and each person's guesses run off the clock by a
+share of their own. Every start and finish is in the log, so the outline
+knows that share. It reads Today's estimate at the user's own pace, so
+whether the day fits is judged against what work takes them, not what it
+was hoped to take. No key is added and nothing is asked.
+
+- **A pair.** A task set `doing` and then `done` on the same day, taking a
+  minute or more, with a readable `#est` when it was done, is one pair of
+  what was guessed and what it took. The time is from the last time it went
+  doing, as `done in` reads it. Work left doing overnight also took the
+  night, so it says nothing about the guess.
+- **The pace.** The median of took over est across the newest 20 pairs,
+  once there are 8. A pace within a quarter of the estimates, from 0.75 to
+  1.25, already matches them and is not said. A pace below 1 counts too:
+  someone who guesses long gets told so.
+- **Where it is read.** Today's header says it after the estimate, as `3h ·
+  ≈ 6h at your pace`, when the line has room for both, and otherwise says
+  only the estimate. The size that marks a pick or a doing row as too big
+  (see Today) is read at it. The pick that takes Today past a day of
+  estimate, 8 hours as `#est=1d` reads one, says so once, after anything
+  else the key says: `Today holds ≈ 10h at your pace, more than a day`, or
+  `Today holds 9h est, more than a day` with no pace.
+- **When kept.** The pairs are read from the log with the picks dodged
+  reads: once at launch and when the outline is read again after another
+  window or a sync pass wrote to it, away from the keys (rule 5). Each
+  change saved adds to them. A pair is known once, by its row and the
+  moment it was done. The pace is worked out again only when a pair is
+  added. Nothing is stored. A backend with no log has no pace.
 
 ### Getting back
 

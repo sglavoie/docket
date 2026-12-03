@@ -876,7 +876,13 @@ func (m *Model) todaySummary(w int) string {
 		add(strconv.Itoa(t.done)+" done", c.dim)
 	}
 	if t.estimated && !waitingOnly {
-		add(duration(t.minutes), c.dim)
+		// The estimate is said as typed, and then at the user's own pace
+		// when the log knows one; with no room for both, as typed.
+		est := duration(t.minutes)
+		if paced, ok := m.atYourPace(t.minutes); ok && ansi.StringWidth(" · "+est+" · ≈ "+duration(paced)+" at your pace") <= room {
+			est += " · ≈ " + duration(paced) + " at your pace"
+		}
+		add(est, c.dim)
 	}
 	add(m.colliding(), c.dim)
 	if m.unsized > 0 && !waitingOnly {

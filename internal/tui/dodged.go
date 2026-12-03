@@ -49,7 +49,7 @@ func (m *Model) askPicks() {
 		return
 	}
 	m.picksIO, m.picksSent = func() tea.Msg {
-		writes, _ := l.Writes(sigil.FieldToday, sigil.FieldState)
+		writes, _ := l.Writes(sigil.FieldToday, sigil.FieldState, sigil.FieldChanged, sigil.FieldTags)
 		return picksMsg{writes}
 	}, false
 }
@@ -67,8 +67,12 @@ func (m *Model) picksCmd() tea.Cmd {
 // again, since a filter may ask which rows are dodged.
 func (m *Model) picksDone(msg picksMsg) {
 	m.picksIO, m.picksSent = nil, false
+	// The whole log is read again, so each run starts over; a pair already
+	// known stays known once.
+	m.runs = nil
 	for _, w := range msg.writes {
 		m.notePick(w.Row, w.Field, w.Value)
+		m.noteTimed(w.Row, w.Field, w.Value)
 	}
 	if m.at.query != "" && m.edit == nil {
 		cur := m.current()
@@ -83,6 +87,7 @@ func (m *Model) notePicks(ops []outline.Op) {
 	for _, op := range ops {
 		if op.Kind == outline.Set {
 			m.notePick(op.Row, op.Field, op.Value)
+			m.noteTimed(op.Row, op.Field, op.Value)
 		}
 	}
 }

@@ -140,9 +140,15 @@ type Model struct {
 	historySent bool
 	// picks is what the log says of each row's picks and starts, read
 	// by picksIO away from the keys and added to as changes are saved.
-	picks       map[string]*pickings
-	picksIO     func() tea.Msg
-	picksSent   bool
+	picks     map[string]*pickings
+	picksIO   func() tea.Msg
+	picksSent bool
+	// runs and spans are what the log says of tasks set doing and done, read
+	// with the picks; ratio is the pace read from spans, while ratioRead.
+	runs        map[string]*timedRun
+	spans       map[string]timedSpan
+	ratio       float64
+	ratioRead   bool
 	copyLoud    bool  // the copy was asked for, so its outcome is said
 	copyWant    bool  // another copy was asked for while one was under way
 	copiedAt    int64 // when the last copy began, in ms

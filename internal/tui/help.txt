@@ -114,6 +114,8 @@ usually 3 a day	the median done on the 28 days before, shown when the header has
 picked … ago	on a pick carried from an earlier day with no task under it: `Enter`, then `o` writes a smaller first step
 est 4h …	on a pick or a doing row estimated past 2h with no task under it: the same way to a smaller step
 2 unsized	in Today's header: picks with no `#est` and no task under them
+≈ 7h at your …	after Today's estimate, once 8 tasks were timed: what it comes to at the pace they took; also judges `est 4h …`
+more than a day	the pick that takes Today past 8h of estimate, at your pace when there is one, says so once
 due Wed, …	on a task due within 3 days: its check, or that none is written, and that its first step is not
 next due Wed	in Today's header: the earliest deadline within 3 days, or the overdue count
 3 due by Wed	when room allows, the count of near deadlines and the first row due; stamping one among others says so
