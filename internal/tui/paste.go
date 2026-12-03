@@ -253,9 +253,9 @@ func (m *Model) pasteUnder(parent0, anchor string, anchorIsFirst bool, lines []p
 	}
 	// Newly made closed rows stay visible for this visit, so the cursor can
 	// land on the last row even when closed rows are normally hidden.
-	if m.hideClosed {
+	if m.hideClosed || m.context != "" {
 		for _, id := range made {
-			if sigil.FromFields(m.tree.Row(id).Fields).Closed() {
+			if m.hiddenRow(id) {
 				if m.at.kept == nil {
 					m.at.kept = map[string]bool{}
 				}

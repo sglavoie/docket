@@ -260,7 +260,7 @@ func (m *Model) focusedResume() string {
 func (m *Model) startHere(away bool) string {
 	m.scan()
 	open := func(id string) bool {
-		return m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open
+		return m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open && !m.elsewhere(id)
 	}
 	for _, id := range m.near {
 		if open(id) {

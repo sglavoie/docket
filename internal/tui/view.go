@@ -118,6 +118,12 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 		// there recedes where it sits.
 		d.quiet = true
 	}
+	if m.at.query == "" && r.Parent != "" && m.elsewhere(r.ID) {
+		// A row not of the context the user is in is shown only to place
+		// one that is, or because it changed on screen: it recedes. A
+		// project keeps its look, and a filter shows its rows as found.
+		d.quiet = true
+	}
 	d.addText()
 	d.addProgress()
 	d.addMarks()
@@ -735,6 +741,9 @@ func (m *Model) paneHeader(w int, ruler string) string {
 	} else if m.hideClosed && m.at.list == "" {
 		suffix = c.dim + "  · closed hidden" + sgrReset
 	}
+	if m.context != "" {
+		suffix += c.dim + "  · [" + m.context + "]" + sgrReset
+	}
 	tail := ""
 	if m.at.list == kindToday {
 		tail = m.todaySummary(w - ansi.StringWidth(parts[0]+suffix))
@@ -942,6 +951,8 @@ func (m *Model) emptyText() string {
 		return "Nothing matches. `Esc` drops the filter."
 	case m.at.query != "":
 		return "Nothing matches."
+	case m.hidesForContext():
+		return "Nothing here for [" + m.context + "]. `:context` alone shows every context."
 	case m.at.list == kindToday && m.savedFilter("next"):
 		// What could be done is where a day's picks come from.
 		return "Nothing picked for today. `t` picks a row; `/next` lists what can be done."
@@ -1260,7 +1271,7 @@ func (m *Model) promptNote(hint string, listed bool) string {
 	case a.kind == askResume || a.kind == askCheck:
 		return "Enter keeps it · a blank line takes it off · Esc leaves it"
 	case a.kind == askCommand:
-		return commandHint(a, listed)
+		return m.commandHint(a, listed)
 	case picker(a.kind) && !listed:
 		return "nothing matches"
 	}
@@ -2050,7 +2061,13 @@ func (m *Model) promptItems(a *prompt) (items []string, from, at int) {
 		}
 		name := strings.TrimLeft(line, " ")
 		if len(name) > len(commandName(name)) {
-			return nil, 0, -1 // the rest of the line is arguments
+			// The rest of the line is arguments: listed when the command
+			// takes a name that can be offered, until it is written whole.
+			from, names, _ := m.argumentOffers(line)
+			if len(names) == 1 && strings.EqualFold(line[from:], names[0]) {
+				return nil, 0, -1
+			}
+			return names, len([]rune(line[:from])), -1
 		}
 		uses, _ := commandMatches(name)
 		if len(uses) == 1 && strings.EqualFold(commandFill(uses[0]), name) {

@@ -74,7 +74,7 @@ func (m *Model) walkCommands(a *prompt, k string) bool {
 	case "shift+tab", "up", "ctrl+p", "ctrl+k":
 		by = -1
 	default:
-		a.menu = nil
+		a.menu, a.menuArg = nil, false
 		return false
 	}
 	typed := string(a.ed.buf)
@@ -83,7 +83,10 @@ func (m *Model) walkCommands(a *prompt, k string) bool {
 	}
 	t := strings.TrimLeft(typed, " ")
 	if len(t) > len(commandName(t)) {
-		a.menu = nil
+		if m.walkArgument(a, typed, by, k != "up" && k != "down") {
+			return true
+		}
+		a.menu, a.menuArg = nil, false
 		return false
 	}
 	uses, _ := commandMatches(typed)
@@ -96,7 +99,7 @@ func (m *Model) walkCommands(a *prompt, k string) bool {
 		if a.choice == 0 {
 			a.draft = typed
 		}
-		a.menu, a.menuAt = uses, len(typed)-len(t)
+		a.menu, a.menuAt, a.menuArg = uses, len(typed)-len(t), false
 		a.choice = (a.choice + by + n + 1) % (n + 1)
 		line = a.draft
 		if a.choice > 0 {
@@ -105,6 +108,58 @@ func (m *Model) walkCommands(a *prompt, k string) bool {
 	}
 	a.ed = editor{buf: []rune(line), caret: len([]rune(line))}
 	return true
+}
+
+// walkArgument completes what a command takes, as walkCommands completes
+// its name: after `context `, the contexts in use, most used first, that
+// begin with what is typed. Tab and its Ctrl aliases start a walk; Up and
+// Down only carry on one already begun, so on a line not being completed
+// they recall as on any line.
+func (m *Model) walkArgument(a *prompt, typed string, by int, starts bool) bool {
+	from, names, ok := m.argumentOffers(typed)
+	if !ok || !starts && !a.menuArg {
+		return false
+	}
+	n := len(names)
+	if n == 0 {
+		return true
+	}
+	head := typed[:from]
+	line := head + names[0]
+	if n > 1 {
+		if a.choice == 0 {
+			a.draft = typed
+		}
+		a.menu, a.menuAt, a.menuArg = names, len([]rune(head)), true
+		a.choice = (a.choice + by + n + 1) % (n + 1)
+		line = a.draft
+		if a.choice > 0 {
+			line = head + names[a.choice-1]
+		}
+	}
+	a.ed = editor{buf: []rune(line), caret: len([]rune(line))}
+	return true
+}
+
+// argumentOffers is where the word a command takes begins on line, and
+// the names it could become: for `context`, the contexts in use, most
+// used first, that begin with the typed word, read with or without its
+// `##` and in any case. It reports false for a line whose command takes
+// no name that can be offered, or that has gone past the word.
+func (m *Model) argumentOffers(line string) (from int, names []string, ok bool) {
+	t := strings.TrimLeft(line, " ")
+	name := commandName(t)
+	rest, spaced := strings.CutPrefix(t[len(name):], " ")
+	if name != "context" || !spaced || strings.Contains(rest, " ") {
+		return 0, nil, false
+	}
+	word := strings.ToLower(strings.TrimPrefix(rest, "##"))
+	for _, c := range m.contexts {
+		if strings.HasPrefix(c, word) {
+			names = append(names, c)
+		}
+	}
+	return len(line) - len(rest), names, true
 }
 
 // commandFill is what completing a command writes: its name, and the space
@@ -132,8 +187,9 @@ type prompt struct {
 	recalled int
 	draft    string
 	// The command completions being walked and where their names begin.
-	menu   []string
-	menuAt int
+	menu    []string
+	menuAt  int
+	menuArg bool // the menu holds what a command takes, not command names
 }
 
 const (

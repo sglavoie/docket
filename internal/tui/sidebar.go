@@ -213,7 +213,7 @@ func (m *Model) goProject(id string) {
 		m.setFold(p, false)
 	}
 	m.jump(e)
-	if m.hideClosed && sigil.FromFields(r.Fields).Closed() {
+	if m.hiddenRow(id) {
 		m.at.kept = map[string]bool{id: true}
 		m.rebuild()
 	}
@@ -735,7 +735,7 @@ func (m *Model) open(e entry) {
 				m.sel = entry{kind: kindInbox}
 			}
 		}
-		if m.hideClosed && sigil.FromFields(r.Fields).Closed() {
+		if m.hiddenRow(e.id) {
 			m.at.kept = map[string]bool{e.id: true}
 		}
 	case kindFilter:
@@ -836,7 +836,7 @@ func (m *Model) nextTodayAfter(id string) string {
 }
 
 func (m *Model) readyPick(id string) bool {
-	return m.inToday[id] && m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open
+	return m.inToday[id] && m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open && !m.elsewhere(id)
 }
 
 func (m *Model) reorderToday(id string, down bool) {

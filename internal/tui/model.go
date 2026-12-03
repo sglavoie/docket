@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sglavoie/docket/internal/outline"
-	"github.com/sglavoie/docket/internal/sigil"
 	"github.com/sglavoie/docket/internal/store"
 )
 
@@ -208,6 +207,9 @@ type Model struct {
 	glideFrame   int                 // the frame a jump's scroll is drawn at, from 1; 0 when still
 	glideGen     int                 // which glide a frame belongs to
 	seen         string              // the day markSeen last noted
+	context      string              // the context the user is in, set with :context; "" when none
+	contextDay   string              // the day the context was set on; it lasts until that day turns
+	here         hereRows            // which rows are of the context, read when a row or it changes
 	lookedBack   string              // the Monday whose week lookBack has said
 	past         map[string][]string // lines kept on each recalling prompt, oldest first
 	centre       bool                // the cursor has landed somewhere: show it mid-pane if off screen
@@ -278,6 +280,7 @@ func newModel(tree *outline.Tree, backend Backend, folds map[string]bool, now fu
 		_ = json.Unmarshal([]byte(v), &m.past)
 	}
 	m.syncDir, _ = backend.Meta(metaSyncDir)
+	m.readContext()
 	m.ensureFixed(inboxID, "Inbox")
 	m.ensureFixed(filtersID, "Filters")
 	m.backedUp = m.today().Format("2006-01-02")
@@ -382,14 +385,15 @@ func (m *Model) rebuild() {
 			m.at.nextToday = ""
 		}
 	}
-	// A closed row that was on screen stays until the place is left, so
-	// closing a row never pulls it from under the cursor.
+	// A closed row, or one of another context, that was on screen stays
+	// until the place is left, so changing a row never pulls it from under
+	// the cursor.
 	onScreen := map[string]bool{}
 	for _, v := range m.vis {
 		onScreen[v.id] = true
 	}
-	hidden := func(id string) bool {
-		if !m.hideClosed || !sigil.FromFields(m.tree.Row(id).Fields).Closed() {
+	hidden := func(id string, inOutline bool) bool {
+		if inOutline && !m.hiddenRow(id) || !inOutline && !m.elsewhere(id) {
 			return false
 		}
 		if !onScreen[id] && !m.at.kept[id] {
@@ -441,7 +445,7 @@ func (m *Model) rebuild() {
 		}
 	} else if m.at.list != "" {
 		for _, id := range m.at.rows {
-			if m.live(id) {
+			if m.live(id) && !hidden(id, false) {
 				m.vis = append(m.vis, visRow{id, 0})
 				countRow(id)
 			}
@@ -450,7 +454,7 @@ func (m *Model) rebuild() {
 		var walk func(parent string, depth int)
 		walk = func(parent string, depth int) {
 			for _, id := range m.tree.Children(parent) {
-				if hiddenTop(id) || hidden(id) {
+				if hiddenTop(id) || hidden(id, true) {
 					continue
 				}
 				m.vis = append(m.vis, visRow{id, depth})
@@ -610,6 +614,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		m.backup()
 		m.markSeen()
+		m.expireContext()
 		if m.now()-m.copiedAt >= copyEvery.Milliseconds() {
 			m.copyStart(false, false)
 		}

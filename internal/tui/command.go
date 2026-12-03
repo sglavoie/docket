@@ -211,6 +211,8 @@ func (m *Model) command(line string) {
 		m.picked = picked
 	case "review":
 		m.open(entry{kind: kindReview})
+	case "context":
+		m.setContext(words[1:])
 	case "e":
 		if len(words) != 1 {
 			m.msg = keysIn("`:e` reads the pane's rows again; it opens no file")

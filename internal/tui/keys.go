@@ -803,7 +803,7 @@ func (m *Model) foldOrParent(cur string) {
 		m.leave()
 		m.zoom = append(m.zoom, m.at)
 		m.at = place{root: m.tree.Row(cur).Parent, returnRow: cur}
-		if m.hideClosed && sigil.FromFields(m.tree.Row(cur).Fields).Closed() {
+		if m.hiddenRow(cur) {
 			m.at.kept = map[string]bool{cur: true}
 		}
 		m.arrive()

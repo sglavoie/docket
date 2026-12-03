@@ -359,6 +359,7 @@ var commandUses = []struct{ use, does string }{
 	{"archive", "move closed rows under Archive:"},
 	{"ack", "acknowledge unlocked work on the row or selection"},
 	{"review", "active projects, longest untouched first"},
+	{"context [name]", "where you are until the day turns: only its rows shown; alone, clear it"},
 	{"e", "read the list or filter again where the cursor stands"},
 	{"save name", "keep this filter as /name"},
 	{"forget name", "drop a saved filter"},
@@ -369,8 +370,11 @@ var commandUses = []struct{ use, does string }{
 }
 
 // commandHint describes the command on the line or the keys that walk the list.
-func commandHint(a *prompt, listed bool) string {
+func (m *Model) commandHint(a *prompt, listed bool) string {
 	if len(a.menu) > 0 && a.choice > 0 {
+		if a.menuArg {
+			return "[" + a.menu[a.choice-1] + "] · " + rowCount(m.contextUse[a.menu[a.choice-1]]) + " · Enter sets it"
+		}
 		return commandDoes(a.menu[a.choice-1])
 	}
 	line := string(a.ed.buf)

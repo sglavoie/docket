@@ -259,6 +259,9 @@ Tab	on `:`, complete the command name; again for the next, `Shift+Tab` back
 :archive	move closed work under the project's `Archive:` heading
 :ack	acknowledge the unlocked cue on the row or selection, leaving the tasks open
 :review	projects, longest untouched first
+:context name	where you are until the day turns: only its rows are shown
+	`:context` alone clears it; kept on this machine only
+	`Tab` or `Ctrl+N` after `:context ` walks the contexts in use, most used first
 :e	read a list or filter again, keeping the cursor's row; held closed rows go
 
 == Files and machines

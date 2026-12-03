@@ -637,6 +637,28 @@ from the first frame (rule 5); only the rows drawn around it travel. `j`,
 - **The screen follows the clock.** It is read again once a minute, so a day
   that turns over while the app is open updates Today, deadlines and ages
   without a key press.
+- **The context you are in can be named.** `:context home` says where
+  the user is, until the day turns. Outlines and lists then show only the
+  rows of that context: a row without a context takes its nearest
+  ancestor's, so the steps of a `##home` task are home work too, and a
+  row with none, its own or above it, is not of the context. An outline
+  keeps the rows above one of the context, dimmed below the project, to
+  say where it sits, and leaves out the rest, as `:closed` leaves closed
+  rows out: one changed while on screen, one jumped to and one pasted
+  stay until the place is left. Which rows are of it is read again only
+  when a row or the context changes (rule 5). A filter names what it
+  shows, so it still shows every row. The header ends with `· [home]`, a
+  place left empty by it says `Nothing here for [home]. :context alone shows every
+  context.`, and "start here" (see Coming back) and Today's Next name
+  only work that can be done here. It is said as `context [home] until the
+  day turns: only its rows shown`, adding `· no row has it: ##home gives
+  one` when no row has it. `:context` alone clears it, said as `context
+  [home] cleared: every context shown`; with none set it says how to set
+  one. It is this machine's view state, kept beside the folds with the day
+  it was set on: not logged, not synced, and no undo step. The first
+  minute of a new day forgets it and says `context [home] ended with the
+  day` when nothing else is said; a launch on a later day does not take it
+  up.
 - **Rows can say how far they are.** `:numbers` shows, before each row, how
   many shown rows it is from the cursor, so a count is read off the screen:
   the row marked 3 is `3j` away and `d3j` takes through it. The cursor's row
@@ -1136,7 +1158,15 @@ past the last the line as it was typed; `Shift+Tab` walks back. The command
 written in the prompt is reversed in the list. A name only one command
 starts is finished at once. `Down`, `Ctrl+N` and `Ctrl+J` are aliases of
 `Tab`, and `Up`, `Ctrl+P` and `Ctrl+K` of `Shift+Tab`; once the name is
-finished the same keys do what they do on any line.
+finished the same keys do what they do on any line. After `context `, `Tab`
+walks the contexts in use in the same way, most used first, narrowed to
+those beginning with the typed word, read with or without its `##` and in
+any case, and they are listed while the word is typed; the hint names the
+one written and how many rows have it, as `[phone] · 2 rows · Enter sets
+it`. One left is written at once, and a word none begins leaves the line.
+There `Ctrl+N`, `Ctrl+J`, `Ctrl+P` and `Ctrl+K` walk as `Tab` and
+`Shift+Tab` do, and `Down` and `Up` carry on a walk begun and otherwise
+recall.
 
 `q` quits; `help` opens help; `tutor` adds a fresh `Welcome` tutorial as the
 last project and opens it, from any place, in one undo step; `export [file]`
@@ -1355,7 +1385,8 @@ the next key; nothing is stored in the outline and no key is added.
   on a small step, else the first open, ready pick in Today's order, as `start here: Draft report,
   first in Today`, else the first open, ready row `/suggest` finds, as `start here:
   Call the bank · /suggest lists more`. A row waiting on someone else is
-  never the one named. Choosing among many is where a start stalls, so it
+  never the one named, nor, with a context named, a row of another
+  context. Choosing among many is where a start stalls, so it
   names one; it moves nothing (rule 2).
 - **Opening the outline** says what was left doing, as Left off has it,
   or, with nothing doing, where to start. If there is exactly one doing
