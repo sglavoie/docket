@@ -1468,7 +1468,32 @@ one.
 A project's header draws its own last seven days as Today's draws the
 outline's, `7d ▂▅ ▃▇▁`, when two of them finished something under it and
 the line has room, so whether it is moving is seen without reading a
-number. None of this is stored and no key is added.
+number.
+
+A project's header also says when the work left in it lands, at the pace
+it has been going, as `tax-2026 · 23 to do · lands by Jan 14`, dim. The
+pace is read from the 42 days before today, from the day the project was
+made when that is later: the tasks closed under it on each day, done or
+canceled, by the day `changed` names, and the tasks added under it after the
+day it was made, by the day each was made, since what is written that first
+day is the plan it began with. What is left is its tasks still to do, out of
+parked work; a repeating row never closes, so it is no part of either.
+The day is drawn from 400 futures, each made of days taken at random from
+those, closing and growing as they did, and is the day by which 85 of each
+100 have landed, so one busy day does not bring it closer than the pace
+does. The draws are seeded by the project, so the same pace says the same
+day and the header does not flicker. It is said once five of those days
+closed something, and when the project has work left; a project parked,
+done or canceled says none.
+
+When the project's own deadline falls before that day, the header says so
+in the warning colour, as `due Dec 20 · at this pace Jan 14`, and when 15 of
+each 100 futures have not landed within a year, as `due Dec 20 · not
+landing at this pace`; with no deadline, such a project says nothing. It is
+said when the line has room for it whole, before the week's bars, and only
+in the project's own outline, as the bars are. It is worked out only for
+the project on screen, once for each scan, so a keystroke never draws the
+futures again (rule 5). None of this is stored and no key is added.
 
 ### Saved filters and review
 

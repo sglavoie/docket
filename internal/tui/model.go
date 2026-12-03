@@ -150,27 +150,29 @@ type Model struct {
 	headings    []entry        // live heading destinations, in tree order
 	rowNames    []entry        // every other live row with text, for the pickers
 	parked      int
-	doneToday   int                 // rows closed as done today, derived in scan
-	usualDay    int                 // the median done on the days before today that did any, 0 with too few, derived in scan
-	week        [7]int              // rows done on each of the last seven days, today last, derived in scan
-	projectWeek map[string][7]int   // the same for the rows under each project, derived in scan
-	doing       int                 // rows doing, derived in scan
-	doingRow    string              // the last row doing the scan found, the one when doing is 1
-	bare        []string            // rows doing with no left-off note, in outline order, derived in scan
-	near        []string            // deliveries due within nearDays or overdue, soonest first, derived in scan
-	dueOn       map[string]int      // deliveries outside parked work by the day they are due, derived in scan
-	unsized     int                 // Today picks to do with no #est and no task under them, derived in scan
-	closing     closing             // what this key closed as done, said once the key is done
-	resumed     string              // the left-off and check notes of a row this key set doing, said once the key is done
-	overdue     int                 // tasks still to do past their deadline, out of parked work, derived in scan
-	next        map[string]bool     // each active project's next action, derived in scan
-	first       map[string]bool     // each parent's first workable child, derived in scan
-	ready       map[string]bool     // tasks that can be worked on today, derived in scan
-	unlocked    map[string]string   // open, ready tasks and their unacknowledged prerequisite completion
-	inToday     map[string]bool     // the rows in Today, derived in scan
-	waitPicks   int                 // Today's picks still waiting, derived in scan
-	missed      map[string]bool     // picks from an earlier day still open, derived in scan
-	pointers    map[string][]string // the rows linking to each row, in outline order, derived in scan
+	doneToday   int                     // rows closed as done today, derived in scan
+	usualDay    int                     // the median done on the days before today that did any, 0 with too few, derived in scan
+	week        [7]int                  // rows done on each of the last seven days, today last, derived in scan
+	projectWeek map[string][7]int       // the same for the rows under each project, derived in scan
+	pace        map[string]*projectPace // what each project closed, added and has left, derived in scan
+	forecast    forecastMemo            // the landing day of the project on screen, read from pace
+	doing       int                     // rows doing, derived in scan
+	doingRow    string                  // the last row doing the scan found, the one when doing is 1
+	bare        []string                // rows doing with no left-off note, in outline order, derived in scan
+	near        []string                // deliveries due within nearDays or overdue, soonest first, derived in scan
+	dueOn       map[string]int          // deliveries outside parked work by the day they are due, derived in scan
+	unsized     int                     // Today picks to do with no #est and no task under them, derived in scan
+	closing     closing                 // what this key closed as done, said once the key is done
+	resumed     string                  // the left-off and check notes of a row this key set doing, said once the key is done
+	overdue     int                     // tasks still to do past their deadline, out of parked work, derived in scan
+	next        map[string]bool         // each active project's next action, derived in scan
+	first       map[string]bool         // each parent's first workable child, derived in scan
+	ready       map[string]bool         // tasks that can be worked on today, derived in scan
+	unlocked    map[string]string       // open, ready tasks and their unacknowledged prerequisite completion
+	inToday     map[string]bool         // the rows in Today, derived in scan
+	waitPicks   int                     // Today's picks still waiting, derived in scan
+	missed      map[string]bool         // picks from an earlier day still open, derived in scan
+	pointers    map[string][]string     // the rows linking to each row, in outline order, derived in scan
 
 	totals    map[string]rowTotals // own and descendant counts, derived in scan
 	paneTotal taskTotals           // held rows, refreshed in rebuild

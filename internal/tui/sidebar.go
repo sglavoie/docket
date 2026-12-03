@@ -323,7 +323,8 @@ type scanning struct {
 	picks      int             // picks not yet closed
 	before     map[string]bool // the days the usual day is read from
 	doneOn     map[string]int
-	weekDay    map[string]int // each of the last seven days' place, today last
+	weekDay    map[string]int      // each of the last seven days' place, today last
+	paceStart  [paceDays + 1]int64 // where each day of the pace window begins, today's midnight last
 	firstFound map[string]bool
 	project    string // the project being visited
 	nextFound  bool   // it has its next action
@@ -382,6 +383,7 @@ func (m *Model) startScan(now int64) *scanning {
 	m.dueOn = map[string]int{}
 	m.waitPicks = 0
 	m.projectWeek = map[string][7]int{}
+	s.startPace()
 	m.headings = m.headings[:0]
 	m.rowNames = m.rowNames[:0]
 	m.outlineOrder = map[string]int{}
@@ -439,6 +441,9 @@ func (s *scanning) visit(id string, stat *entry, touch *int64, hidden bool, path
 	path = s.name(r, l, path)
 	*touch = max(*touch, r.Modified)
 	s.countState(r, l)
+	if stat != nil {
+		s.readPace(r, l, hidden || l.State == sigil.Parked)
+	}
 	for _, tag := range l.Tags {
 		s.tagged[tag]++
 	}

@@ -742,8 +742,21 @@ func (m *Model) paneHeader(w int, ruler string) string {
 		tail = c.dim + "  · " + summary + sgrReset
 	}
 	if r := m.tree.Row(m.at.root); r != nil && r.Parent == "" && m.at.list == "" && m.at.query == "" && m.at.root != inboxID {
-		// A project's header draws its own week, as Today's does, when
-		// the line has room for it whole.
+		// A project's header says when the work left in it lands, and
+		// draws its own week, as Today's does, each when the line has room
+		// for it whole.
+		if text, atRisk := m.projectForecast(m.at.root); text != "" {
+			gap, color := c.dim+"  · ", c.dim
+			if tail != "" {
+				gap = c.dim + " · "
+			}
+			if atRisk {
+				color = c.warn
+			}
+			if part := gap + sgrReset + color + text + sgrReset; ansi.StringWidth(parts[0]+tail+suffix+part)+len(ruler)+2 <= w {
+				tail += part
+			}
+		}
 		if week := m.projectBars(m.at.root); week != "" {
 			gap := c.dim + "  · " + sgrReset
 			if tail != "" {
