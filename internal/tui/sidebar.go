@@ -1536,7 +1536,8 @@ func Launch(tree *outline.Tree, backend Backend, folds map[string]bool, now func
 type CaptureReceipt struct {
 	Title       string `json:"title"`
 	Destination string `json:"destination"`
-	Like        string `json:"like,omitempty"` // the row already written elsewhere, as `already in Admin: Renew passport`
+	Like        string `json:"like,omitempty"`   // the row already written elsewhere, as `already in Admin: Renew passport`
+	Rhythm      string `json:"rhythm,omitempty"` // the pace its words were done at, as `done 4 times, about monthly since July: *1m repeats it`
 }
 
 // Capture files lines from outside the app, each as the capture line would,
@@ -1563,7 +1564,8 @@ func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int
 		}
 		m.scan()
 		like, _ := m.twinSaid(id)
-		receipts = append(receipts, CaptureReceipt{Title: m.tree.Row(id).Text(), Destination: target.label, Like: like})
+		receipts = append(receipts, CaptureReceipt{Title: m.tree.Row(id).Text(), Destination: target.label, Like: like,
+			Rhythm: plainKeys(m.rhythmSaid(id))})
 	}
 	m.syncQuit()
 	return receipts, nil

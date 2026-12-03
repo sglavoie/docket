@@ -139,7 +139,8 @@ func (m *Model) twinSaid(id string) (string, int) {
 }
 
 // sayTwin follows whatever the key said with the twin of the row it typed or
-// captured, if it has one.
+// captured, if it has one, and the pace its words have been done at, if
+// they keep one (see Rhythm).
 func (m *Model) sayTwin() {
 	id := m.typedRow
 	m.typedRow = ""
@@ -147,13 +148,20 @@ func (m *Model) sayTwin() {
 		return
 	}
 	said, n := m.twinSaid(id)
-	if n == 0 {
-		return
-	}
-	if n == 1 {
+	switch n {
+	case 0:
+	case 1:
 		said += keysIn(" · `f` finds it")
-	} else {
+	default:
 		said += keysIn(" · `f` finds them")
+	}
+	if pace := m.rhythmSaid(id); pace != "" && said != "" {
+		said += " · " + pace
+	} else if pace != "" {
+		said = pace
+	}
+	if said == "" {
+		return
 	}
 	if m.msg != "" {
 		said = m.msg + " · " + said

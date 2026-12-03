@@ -170,6 +170,9 @@ func run() error {
 				if receipt.Like != "" {
 					line += " · " + receipt.Like
 				}
+				if receipt.Rhythm != "" {
+					line += " · " + receipt.Rhythm
+				}
 				fmt.Println(line)
 			}
 		}

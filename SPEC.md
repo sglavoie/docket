@@ -856,6 +856,33 @@ the other, since joining them is the ordinary keys, a link or a delete.
   between keeps until its title changes. `docket add` says it too (see
   Outside the app).
 
+### Rhythm
+
+Work done again and again at a steady pace is a habit nobody set up, and
+retyping it is the cost of not having set it up. So when a task still to do
+is typed or captured, as a twin is looked for, the same words already done
+are read for a pace. A pace is said after the twin, or after whatever the
+key said, as `done 4 times, about monthly since July: *1m repeats it`.
+Nothing is asked and nothing changes (rule 1); the stamp named is the
+ordinary `*` (rule 3), and no key is added.
+
+- **The same work.** Only rows whose words are the same as the task's, read
+  as twins read them, count, and only those done: canceled work is no
+  habit. A row above or below the task is not counted.
+- **Days, not rows.** Each counts on the day it was closed, by its
+  `changed`, and two done on one day are one day. It takes 3 days.
+- **One pace.** Every gap between those days, in calendar days, fits one
+  of `1w` (7 days), `2w` (14), `1m` (30), `3m` (91) or `1y` (365) within a
+  quarter of it, so a month of 28 to 31 days is a month and no gap fits
+  two. The month named is the first day's, with its year when that is not
+  this one.
+- **Still kept.** A pace whose last day is more than two of its intervals
+  before today has lapsed, and is not said; nor is one of a task that
+  repeats already.
+- **When kept.** It is read when a twin is, from the same words, under the
+  same rules: typed anew, never copied, undone or synced, and never while
+  typing (rule 5). Nothing is stored. `docket add` says it too.
+
 ### Getting back
 
 **Home.** `gf` opens the whole project the cursor's row is filed in, or the
@@ -2391,8 +2418,9 @@ the capture line reads it: sigils become fields and a `%name` word files it
 in a project or heading, else it goes to the Inbox. With no words, each line
 of standard input is one row. It prints where each row went, and a twin
 after it, as `added to Inbox · already in Admin: Renew passport` (see
-Twins); with `DOCKET_CAPTURE_RECEIPT` set to `1` it prints each as JSON,
-the twin as `like`, left out when there is none. It exits
+Twins), and then a pace its words keep (see Rhythm); with
+`DOCKET_CAPTURE_RECEIPT` set to `1` it prints each as JSON, the twin as
+`like` and the pace as `rhythm`, each left out when there is none. It exits
 non-zero with nothing added when a line holds nothing to add. It is one
 short-lived window on the database, under the rules of Two windows: an open
 window sees the row at its next key, and a sync pass runs before it ends.
