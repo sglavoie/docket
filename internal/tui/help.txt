@@ -177,11 +177,12 @@ gn gN	step into the text on what the filter found: `gn cw new Esc n .`
 :save name	keep a filter in the sidebar and under `F`; `:forget name` drops it
 F	open a saved or built-in filter by name; blank `Enter` the first
 /now	built in, under `F`: doing rows, with the steps still open under them
-/suggest	built in: what could be picked for Today
+/suggest	built in: what could be picked for Today, keystones first
 /slipping	built in: carried picks and overdue rows
 /stuck	built in: doing a week, waiting two; `:save` one to replace it
 /dodged	built in: open tasks picked on 3 days or more and never started
 /blocked	built in: tasks whose link points at a task still to do
+/keystone	built in: ready tasks 3 tasks or more wait behind, through links
 /unlocked	built in: opens Unlocked, also in the sidebar while it has items
 /deliveries	built in: tasks due within 3 days or overdue, soonest first
 /recent	built in: tasks left to do, newest first
@@ -211,6 +212,7 @@ $first -<$	next action under each heading and project
 $today	picked or starting today
 $missed	carried into Today from an earlier day, still open
 $blocked	a task still to do whose link points at a task still to do
+$keystone	a ready task that 3 tasks or more still to do wait behind, most first
 $unlocked	an open, ready task with an unacknowledged prerequisite completion
 $ready	an open or doing task that can be worked on today
 $unchecked	a task still to do with a deadline and no check written

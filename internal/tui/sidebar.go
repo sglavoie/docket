@@ -326,8 +326,9 @@ type scanning struct {
 	weekDay    map[string]int      // each of the last seven days' place, today last
 	paceStart  [paceDays + 1]int64 // where each day of the pace window begins, today's midnight last
 	firstFound map[string]bool
-	project    string // the project being visited
-	nextFound  bool   // it has its next action
+	waits      map[string][]string // the tasks still to do linking to each row, out of parked work
+	project    string              // the project being visited
+	nextFound  bool                // it has its next action
 }
 
 // scan reads the whole tree once and derives everything the sidebar states:
@@ -345,6 +346,7 @@ func (m *Model) scan() {
 	m.scanned = key
 	s := m.startScan(now)
 	projects := s.visitAll()
+	s.findKeystones()
 	s.sortLists()
 	s.countPicks()
 	s.listReview(projects)
@@ -368,6 +370,7 @@ func (m *Model) startScan(now int64) *scanning {
 		doneOn:     make(map[string]int, usualDays),
 		weekDay:    make(map[string]int, 7),
 		firstFound: map[string]bool{},
+		waits:      map[string][]string{},
 	}
 	// The usual day is read from the days before today that finished
 	// anything, by the day each row's changed names.
@@ -393,6 +396,7 @@ func (m *Model) startScan(now int64) *scanning {
 	m.unlocked = map[string]string{}
 	m.missed = map[string]bool{}
 	m.pointers = map[string][]string{}
+	m.keystones = map[string]keystone{}
 	m.totals = map[string]rowTotals{}
 	return s
 }
@@ -459,6 +463,9 @@ func (s *scanning) visit(id string, stat *entry, touch *int64, hidden bool, path
 	hidden = hidden || l.State == sigil.Parked
 	if !hidden {
 		s.readDue(id, l)
+		if to := r.Fields[fieldLink]; to != "" && todo(l) {
+			s.waits[to] = append(s.waits[to], id)
+		}
 		s.readWork(r, l, stat)
 		if stat != nil {
 			s.readStat(l, stat)

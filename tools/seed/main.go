@@ -9,8 +9,8 @@
 // linked to another. Recent use is laid over the outline: priorities and
 // estimates as tag values, edits that change no state, notes of where work
 // was left off, tasks held up by linked work, picks done today, picks
-// carried from earlier days, and tasks picked on several days and never
-// started. It refuses a database that already holds rows. The same -seed gives the
+// carried from earlier days, tasks picked on several days and never
+// started, and two keystones with work held up behind them. It refuses a database that already holds rows. The same -seed gives the
 // same outline, with dates relative to today.
 package main
 
@@ -358,6 +358,8 @@ func (g *gen) build(projects, target int, dir string) {
 	// After the picks, which read every row before them.
 	g.links(first, dir)
 	g.lately()
+	// After the links lately makes, so none of them holds a keystone up.
+	g.keystones()
 }
 
 var resumeLines = []string{
@@ -547,6 +549,63 @@ func (g *gen) links(before, dir string) {
 		"link":          target,
 	})
 	r.state, r.changed = sigil.Open, at
+}
+
+// keystones adds work held up behind two tasks, so /keystone has rows to
+// show. Signing off the launch budget holds up five tasks, two of them only
+// through others and one in a second project, so its cue names both
+// projects; renewing the passport holds up three in its own project, so its
+// cue names none. They go at the foot of the first two active projects and
+// draw on no randomness, so the rest of the outline is unchanged.
+func (g *gen) keystones() {
+	var active []*row
+	last := map[string]string{} // each row's last child position
+	for _, x := range g.rows {
+		if x.parent == "" && x.state == "" && x.id != inboxID && x.id != filtersID {
+			active = append(active, x)
+		}
+		last[x.parent] = max(last[x.parent], x.pos)
+	}
+	if len(active) < 2 {
+		return
+	}
+	at := g.now.Add(-3 * day).UnixMilli()
+	ids := map[string]string{}
+	heading := func(project *row, text string) string {
+		pos := outline.Between(last[project.id], "")
+		last[project.id] = pos
+		return g.add(project.id, pos, at, map[string]string{sigil.FieldText: text}).id
+	}
+	// Each task is added after the one it waits on, by name.
+	tasks := func(parent string, rows [][2]string) {
+		for _, t := range rows {
+			pos := outline.Between(last[parent], "")
+			last[parent] = pos
+			f := map[string]string{sigil.FieldText: t[0]}
+			if t[1] != "" {
+				f["link"] = ids[t[1]]
+			}
+			r := g.add(parent, pos, at, f)
+			r.state, r.changed = sigil.Open, at
+			ids[t[0]] = r.id
+		}
+	}
+	launch := heading(active[0], "Launch:")
+	tasks(launch, [][2]string{
+		{"Sign off the launch budget", ""},
+		{"Order the demo hardware", "Sign off the launch budget"},
+		{"Book the venue", "Sign off the launch budget"},
+		{"Install the demo hardware", "Order the demo hardware"},
+		{"Send the invitations", "Book the venue"},
+	})
+	travel := heading(active[1], "Travel:")
+	tasks(travel, [][2]string{
+		{"Confirm the launch date with the press", "Sign off the launch budget"},
+		{"Renew the passport", ""},
+		{"Apply for the visa", "Renew the passport"},
+		{"Book the flights", "Apply for the visa"},
+		{"Reserve the hotel", "Book the flights"},
+	})
 }
 
 // pickToday picks a dozen open tasks for today, in order.

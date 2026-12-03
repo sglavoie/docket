@@ -73,7 +73,8 @@ func (m *Model) colliding() string {
 
 // rowSays is what the status line says of the cursor's row when nothing
 // else is to be said: where its work was left off, what to check before it
-// is delivered, and that its first step is too big or not written.
+// is delivered, that its first step is too big or not written, and that it is
+// a keystone.
 func (m *Model) rowSays(includeResume bool) string {
 	if m.cursor < 0 || m.cursor >= len(m.vis) {
 		return ""
@@ -119,6 +120,9 @@ func (m *Model) rowSays(includeResume bool) string {
 		said = append(said, "picked yesterday: Enter, then o writes a smaller first step")
 	case m.stuckPick() > 1:
 		said = append(said, "picked "+strconv.Itoa(m.stuckPick())+" days ago: Enter, then o writes a smaller first step")
+	}
+	if k := m.keystoneSays(id); k != "" {
+		said = append(said, k)
 	}
 	return strings.Join(said, " · ")
 }

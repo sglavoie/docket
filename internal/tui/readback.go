@@ -64,6 +64,8 @@ func (c cond) words(today time.Time) string {
 		return "pinned"
 	case 'B':
 		return "waiting on a linked task still to do"
+	case 'K':
+		return "a keystone: 3 tasks or more wait behind it"
 	case 'U':
 		return "a task with a deadline and no check written"
 	case 'D':

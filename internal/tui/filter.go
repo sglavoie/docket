@@ -65,7 +65,7 @@ func (g *group) holds(leaf func(int) bool) bool {
 
 // cond is one reading of a term.
 type cond struct {
-	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
+	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
 	value string
 	arg   string          // the value a tag range compares with
 	rows  map[string]bool // the rows a link term asks for, read by terms
@@ -311,6 +311,8 @@ func parseCond(w string, today time.Time) cond {
 			c.kind = 'U'
 		} else if strings.ToLower(w) == "$dodged" {
 			c.kind = 'D'
+		} else if strings.ToLower(w) == "$keystone" {
+			c.kind = 'K'
 		} else if state, ok := sigil.ParseState(w[1:]); ok {
 			c.kind, c.value = '$', state
 		}
@@ -485,6 +487,8 @@ func (m *Model) holds(r *outline.Row, l sigil.Line, c cond, today time.Time) boo
 		return m.dodgedDays(r, l) > 0
 	case 'B':
 		return m.blocked(r, l)
+	case 'K':
+		return m.behind(r.ID) > 0
 	case 'A':
 		return m.unlocked[r.ID] != ""
 	case 'U':
@@ -727,6 +731,12 @@ func (m *Model) refilter() {
 				return -1
 			}
 			return strings.Compare(da, db)
+		})
+	}
+	if m.at.flat && byKeystone(terms) {
+		// Most work behind first, the rest after in the order found.
+		slices.SortStableFunc(m.at.hits, func(a, b visRow) int {
+			return cmp.Compare(m.behind(b.id), m.behind(a.id))
 		})
 	}
 	if m.at.flat {
@@ -1136,11 +1146,12 @@ type savedFilter struct {
 // its place, and forgetting that brings the built-in one back.
 var builtins = []savedFilter{
 	{Name: "now", Query: "$doing | ^$doing $open", Builtin: true},
-	{Name: "suggest", Query: "( $doing | @week | $next ) -$today", Flat: true, Builtin: true},
+	{Name: "suggest", Query: "( $keystone | $doing | @week | $next ) -$today", Flat: true, Builtin: true},
 	{Name: "slipping", Query: "$missed | @overdue", Flat: true, Builtin: true},
 	{Name: "stuck", Query: "$doing -~7d | $waiting -~2w", Flat: true, Builtin: true},
 	{Name: "dodged", Query: "$dodged", Flat: true, Builtin: true},
 	{Name: "blocked", Query: "$blocked", Flat: true, Builtin: true},
+	{Name: "keystone", Query: "$keystone", Flat: true, Builtin: true},
 	{Name: kindUnlocked, Query: "$unlocked", Flat: true, Builtin: true},
 	{Name: "deliveries", Query: "$open|doing|waiting @<+3d", Flat: true, Builtin: true},
 	{Name: "recent", Query: "$open|doing|waiting ~", Flat: true, Builtin: true},

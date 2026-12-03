@@ -185,6 +185,7 @@ type Model struct {
 	waitPicks   int                     // Today's picks still waiting, derived in scan
 	missed      map[string]bool         // picks from an earlier day still open, derived in scan
 	pointers    map[string][]string     // the rows linking to each row, in outline order, derived in scan
+	keystones   map[string]keystone     // ready tasks that enough tasks wait behind, derived in scan
 
 	totals    map[string]rowTotals // own and descendant counts, derived in scan
 	paneTotal taskTotals           // held rows, refreshed in rebuild

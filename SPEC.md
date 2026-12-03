@@ -1119,6 +1119,10 @@ task that is not done or canceled: work held up by other work. A note that
 links to a task is a reference, not a wait, and is not blocked. It is read
 like `$next`.
 
+`$keystone` holds for a keystone (see Keystones): a ready task that 3
+tasks or more still to do wait behind, through links. A flat list that asks
+for it reads most work behind first. It is read like `$next`.
+
 `$unlocked` holds for the tasks in Unlocked, so it combines with other
 terms, as `$unlocked #work`.
 
@@ -1573,6 +1577,34 @@ The last cue leaving hides the sidebar entry and leaves an empty list
 when it was open. The acknowledgement is undoable, syncs with the
 outline, and applies only to that prerequisite completion.
 
+### Keystones
+
+A link says that one task waits on another, and Unlocked says when such a
+wait ends; neither says which task, finished now, would end the most waits.
+A keystone is that task: a ready one (see `$ready`) that 3 tasks or more
+still to do wait behind, through links, at any depth. Signing a lease that
+packing waits on, that booking movers waits on through packing, is a
+keystone of both. It is derived in the scan and nothing is stored, so it
+adds no key and asks nothing (rule 1).
+
+- **Who waits.** A task still to do, open, doing or waiting, whose link
+  points at the keystone or at a task already waiting behind it. A task
+  reached by two paths counts once. A parked task, the rows under parked
+  work and those of a closed project wait behind nothing, as they are in
+  no computed list. A note that links is a reference, not a wait.
+- **A ready head.** A task that itself waits on another is blocked, so
+  only the ready head of a chain is a keystone, and a loop of links has
+  none. One or two tasks behind a row is what its `←` already shows.
+- **What is said.** While the cursor is on a keystone the status line says,
+  after the row's other cues, `keystone: 4 tasks wait behind it, in Move
+  and Budget`, naming the projects those tasks are filed in, in outline
+  order, the Inbox among them, the first two and then how many more. When
+  they are all in the keystone's own project, it names none.
+- **Where it is listed.** `$keystone` holds for one, and the built-in
+  `/keystone` lists them, most work behind first. `/suggest` holds them too
+  and reads them first, so the pick that frees most of the week leads what
+  could be picked. Finishing one is how the work behind it reaches Unlocked.
+
 ### A row's past
 
 The log keeps every change, so a row can say what it has been through.
@@ -1660,17 +1692,18 @@ not a second route to a key (rule 3). Each is a row
 under a hidden top-level row with the fixed identity `filters`, so saving
 and forgetting are undone, backed up and synced like any other change.
 
-**Built-in filters.** Every outline also has eleven filters it never
+**Built-in filters.** Every outline also has twelve filters it never
 stores, for the passes a day and a week ask for, each over Projects. The
 first is read in context: `/now` (`$doing | ^$doing $open`), the work in
 hand, each doing row where it lives with the steps still open under it, so
 the next step is read beside what it serves and nothing else competes for
 the eye. The rest are flat:
-`/suggest` (`( $doing | @week | $next ) -$today`), what could be picked
-for Today; `/slipping` (`$missed | @overdue`), what the days are leaving
+`/suggest` (`( $keystone | $doing | @week | $next ) -$today`), what could
+be picked for Today, keystones first; `/slipping` (`$missed | @overdue`), what the days are leaving
 behind; `/stuck` (`$doing -~7d | $waiting -~2w`), what has stalled;
 `/dodged` (`$dodged`), what is picked day after day and never begun;
-`/blocked` (`$blocked`), what waits on other work; `/unlocked`
+`/blocked` (`$blocked`), what waits on other work; `/keystone`
+(`$keystone`), what would free the most of it; `/unlocked`
 (`$unlocked`), which opens the live Unlocked list; and `/deliveries`
 (`$open|doing|waiting @<+3d`), the near deliveries, soonest first; and
 `/recent` (`$open|doing|waiting ~`), what is left to do, newest first; and
@@ -2269,7 +2302,7 @@ grammar cannot read also stays prose (`@alice`, `#123`, `$5`). `\#tag` keeps a r
 | `@@date` | `start` | The same forms as `@date` |
 | `*interval` | `repeat` | A count and `d`, `w`, `m` or `y` (`*3d`, `*2w`), or `daily`, `weekly`, `monthly`, `yearly` |
 | `//` | `state` | The word `//` leading the line: the row is a note (see Default state) |
-| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed`, `$dodged` and `$project` are read by the filter only: they are not states |
+| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed`, `$dodged`, `$keystone` and `$project` are read by the filter only: they are not states |
 | `##context` | `context` | A tag's name, without a value: `##home`, `##phone`. A row has one; a later one replaces it. `##` alone and `##1` stay prose |
 | `~colour` | `color` | A colour name: `red`, `orange`, `yellow`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `magenta`, `pink`, `brown`, `gray`; or a hex value, `#rgb` or `#rrggbb`, stored as `#rrggbb`. Read on any row, drawn on projects only. The filter reads `~` as a time instead |
 | `%name` | | On the capture line only: the project or heading to file the row in |
