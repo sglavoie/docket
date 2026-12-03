@@ -138,6 +138,11 @@ type Model struct {
 	// keys; historySent says the program has it.
 	historyIO   func() tea.Msg
 	historySent bool
+	// picks is what the log says of each row's picks and starts, read
+	// by picksIO away from the keys and added to as changes are saved.
+	picks       map[string]*pickings
+	picksIO     func() tea.Msg
+	picksSent   bool
 	copyLoud    bool  // the copy was asked for, so its outcome is said
 	copyWant    bool  // another copy was asked for while one was under way
 	copiedAt    int64 // when the last copy began, in ms
@@ -285,6 +290,7 @@ func newModel(tree *outline.Tree, backend Backend, folds map[string]bool, now fu
 	m.ensureFixed(filtersID, "Filters")
 	m.backedUp = m.today().Format("2006-01-02")
 	m.syncStart(false)
+	m.askPicks()
 	m.rebuild()
 	// Launch where the day's work is, or among the projects when nothing
 	// has been picked yet.
@@ -299,7 +305,7 @@ func newModel(tree *outline.Tree, backend Backend, folds map[string]bool, now fu
 // Init asks for the background and turns on the terminal's light and dark
 // reports (mode 2031), which arrive whether or not the window has focus.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(tick(), m.syncCmd(), m.copyCmd(), tea.Raw(ansi.SetModeLightDark), tea.RequestBackgroundColor)
+	return tea.Batch(tick(), m.syncCmd(), m.copyCmd(), m.picksCmd(), tea.Raw(ansi.SetModeLightDark), tea.RequestBackgroundColor)
 }
 
 // reload reads the outline again from the database, keeping the cursor on
@@ -312,6 +318,7 @@ func (m *Model) reload() bool {
 	}
 	cur := m.current()
 	m.tree = tree
+	m.askPicks()
 	m.refilter()
 	m.rebuild()
 	m.seek(cur)
@@ -585,6 +592,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case historyMsg:
 		m.historyDone(msg)
 		return m, nil
+	case picksMsg:
+		m.picksDone(msg)
+		return m, nil
 	case glideMsg:
 		if msg.gen == m.glideGen {
 			m.glideFrame = msg.frame
@@ -727,7 +737,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.syncSettle()
 	}
-	cmd := tea.Batch(m.pendingCmd, m.syncCmd(), m.copyCmd(), m.historyCmd())
+	cmd := tea.Batch(m.pendingCmd, m.syncCmd(), m.copyCmd(), m.historyCmd(), m.picksCmd())
 	m.pendingCmd = nil
 	return m, cmd
 }

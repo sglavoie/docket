@@ -537,6 +537,40 @@ type Event struct {
 	Value string
 }
 
+// Write is one value the log has set on a row's field.
+type Write struct {
+	Row, Field, Value string
+}
+
+// Writes reads every value the log has ever set on the named fields, of
+// every row, oldest first, leaving out the writes that cleared a field. It
+// reads the whole log, so it is called away from the keys.
+func (s *Store) Writes(fields ...string) ([]Write, error) {
+	if len(fields) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(fields))
+	for i, f := range fields {
+		args[i] = f
+	}
+	q := `SELECT row, field, value FROM ops WHERE kind = ? AND value != '' AND field IN (?` +
+		strings.Repeat(", ?", len(fields)-1) + `) ORDER BY seq`
+	rs, err := s.db.Query(q, append([]any{string(outline.Set)}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	var out []Write
+	for rs.Next() {
+		var w Write
+		if err := rs.Scan(&w.Row, &w.Field, &w.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rs.Err()
+}
+
 // History reads every operation the log keeps on one row, oldest first. It
 // reads the whole log, so it is called away from the keys.
 func (s *Store) History(row string) ([]Event, error) {

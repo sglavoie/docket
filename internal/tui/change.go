@@ -229,6 +229,7 @@ func (m *Model) apply(ops []outline.Op) ([]outline.Op, error) {
 func (m *Model) save(ops, inv []outline.Op) bool {
 	err := m.backend.Commit(ops, m.now())
 	if err == nil {
+		m.notePicks(ops)
 		// The write may have found another window's changes.
 		m.refresh()
 		return true

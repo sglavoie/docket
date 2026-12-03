@@ -1570,7 +1570,11 @@ func Capture(tree *outline.Tree, backend Backend, lines []string, now func() int
 // lives. With no filter it is the whole outline as export writes it. Nothing
 // is changed.
 func List(tree *outline.Tree, backend Backend, filter string, now func() int64) []string {
-	return newModel(tree, backend, nil, now).list(filter)
+	m := newModel(tree, backend, nil, now)
+	if m.picksIO != nil {
+		m.picksDone(m.picksIO().(picksMsg))
+	}
+	return m.list(filter)
 }
 
 func (m *Model) list(filter string) []string {

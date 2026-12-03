@@ -288,3 +288,39 @@ func TestFoldBatchIsLocalAndAtomic(t *testing.T) {
 		t.Fatalf("failed transaction changed folds: %v, %v", folds, err)
 	}
 }
+
+// Writes reads back what the log set on the fields asked for, oldest first,
+// leaving out other fields and the writes that cleared one.
+func TestWritesReadsTheLogOfTheFieldsAskedFor(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "docket.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Commit([]outline.Op{
+		{Kind: outline.Insert, Row: "a", Pos: "V"},
+		{Kind: outline.Set, Row: "a", Field: outline.FieldText, Value: "Task"},
+		{Kind: outline.Set, Row: "a", Field: "today", Value: "2026-11-14"},
+		{Kind: outline.Set, Row: "a", Field: "today", Value: ""},
+		{Kind: outline.Set, Row: "a", Field: "state", Value: "doing"},
+		{Kind: outline.Set, Row: "a", Field: "today", Value: "2026-11-15"},
+	}, 1000); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Writes("today", "state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Write{{"a", "today", "2026-11-14"}, {"a", "state", "doing"}, {"a", "today", "2026-11-15"}}
+	if len(got) != len(want) {
+		t.Fatalf("writes = %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("writes = %v, want %v", got, want)
+		}
+	}
+	if none, err := s.Writes(); err != nil || none != nil {
+		t.Fatalf("no fields = %v, %v", none, err)
+	}
+}

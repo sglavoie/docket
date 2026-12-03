@@ -71,6 +71,10 @@ func (h *harness) settle() {
 	for h.m.historyIO != nil {
 		h.m.Update(h.m.historyIO())
 	}
+	// And a read of every pick and start.
+	for h.m.picksIO != nil {
+		h.m.Update(h.m.picksIO())
+	}
 }
 
 // tick is the minute passing.

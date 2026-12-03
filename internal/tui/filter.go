@@ -65,7 +65,7 @@ func (g *group) holds(leaf func(int) bool) bool {
 
 // cond is one reading of a term.
 type cond struct {
-	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
+	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
 	value string
 	arg   string          // the value a tag range compares with
 	rows  map[string]bool // the rows a link term asks for, read by terms
@@ -309,6 +309,8 @@ func parseCond(w string, today time.Time) cond {
 			c.kind = 'A'
 		} else if strings.ToLower(w) == "$unchecked" {
 			c.kind = 'U'
+		} else if strings.ToLower(w) == "$dodged" {
+			c.kind = 'D'
 		} else if state, ok := sigil.ParseState(w[1:]); ok {
 			c.kind, c.value = '$', state
 		}
@@ -479,6 +481,8 @@ func (m *Model) holds(r *outline.Row, l sigil.Line, c cond, today time.Time) boo
 		return m.inToday[r.ID]
 	case 'M':
 		return m.missed[r.ID]
+	case 'D':
+		return m.dodgedDays(r, l) > 0
 	case 'B':
 		return m.blocked(r, l)
 	case 'A':
@@ -1014,6 +1018,7 @@ func (m *Model) pick(ids []string) {
 		}
 	}
 	m.toggle(fresh, sigil.FieldToday, day)
+	m.sayDodged(fresh)
 }
 
 // toggle sets a field on every acting row, or clears it when all hold it.
@@ -1121,6 +1126,7 @@ type savedFilter struct {
 // builtins are the filters every outline has, for the passes a day and a
 // week ask for: what is being done, with the steps still open under it,
 // what could be picked for Today, what is slipping, what has stalled, what
+// was picked day after day and never started, what
 // is held up by other work, what is due soon, what is still to do, newest
 // first, what is small enough to start on cold, and what was done, by day. They are not rows, so
 // they
@@ -1131,6 +1137,7 @@ var builtins = []savedFilter{
 	{Name: "suggest", Query: "( $doing | @week | $next ) -$today", Flat: true, Builtin: true},
 	{Name: "slipping", Query: "$missed | @overdue", Flat: true, Builtin: true},
 	{Name: "stuck", Query: "$doing -~7d | $waiting -~2w", Flat: true, Builtin: true},
+	{Name: "dodged", Query: "$dodged", Flat: true, Builtin: true},
 	{Name: "blocked", Query: "$blocked", Flat: true, Builtin: true},
 	{Name: kindUnlocked, Query: "$unlocked", Flat: true, Builtin: true},
 	{Name: "deliveries", Query: "$open|doing|waiting @<+3d", Flat: true, Builtin: true},

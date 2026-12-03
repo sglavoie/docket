@@ -79,6 +79,7 @@ Welcome
 		// Today's header leads with what is left and any near deadline or workload warning, then shows estimates and progress as room allows.
 		// If only waiting picks remain, Today says how many are waiting. Closing a pick marks the next ready row with Next as you move.
 		// The status line speaks up by itself: a pick carried from an earlier day says how long ago, a large estimate with no step under it asks for a smaller first step, and a near deadline names its check.
+		This row was picked on three earlier days and never started, so it is dodged: press F, type dodged and Enter, and the line asks for a smaller first step. t picks it once more and says so too.
 		Press $ then doing and Enter: the row shows how long it has been doing, and x later says what it took.
 		Press R, write where this row's work stands, then Enter: the line reads it back while the cursor rests here. R and a blank line takes it off.
 		// When Today opens at launch and holds the only doing row, the cursor lands there and its left-off note leads.
@@ -165,7 +166,7 @@ Welcome
 		// Ctrl+O and Ctrl+I go back and forward along jumps: f, F, gf, sidebar visits and links.
 	More filters:
 		Press F, then suggest and Enter for what could be picked for Today; slipping lists carried picks and overdue rows.
-		Press F for stuck, rows doing a week or waiting two, and for blocked; Ctrl+O returns from each.
+		Press F for stuck, rows doing a week or waiting two, for dodged, picks never started, and for blocked; Ctrl+O returns from each.
 		Press F for deliveries, tasks due within 3 days or overdue, and for recent, tasks left to do, newest first, and for logbook, what was done, a day under each rule.
 		Press # then est=10m and Enter here, then F and small: open tasks of 15 minutes or less, or tagged quick. u removes the estimate.
 		Type /#est and Enter for rows with an estimate; /#est=30m holds that value, /#est<15m at most and /#est>1h at least.

@@ -1036,6 +1036,10 @@ terms, as `$unlocked #work`.
 or not, so `@today $unchecked` is what goes out today unverified. It is read
 like `$next`.
 
+`$dodged` holds for a dodged task (see A row's past): open, picked for
+Today on three days or more, never set doing, and with no task under it. It
+is read like `$next`.
+
 `$project` holds for a project, a top-level row other than the Inbox, and is
 read like `$next`, so `$parked $project` is the parked projects the sidebar
 counts. `$pinned` holds for a row pinned with `^` (see Pins) and is read
@@ -1490,6 +1494,33 @@ doing, and how long it took when it is done: `added Oct 3 · picked 4 times
 name, so a pick undone is not one. A task picked and started once, and
 still open, has nothing worth saying and says nothing.
 
+**Dodged.** A task picked for Today day after day and never begun is not
+short of time: it is too big or too vague to start, and only a smaller first
+step moves it. Such a task is dodged: open, picked on three days or more, by
+the days its picks name, never set `doing`, and with no task under it. The
+outline says so in three places, and no key is added:
+
+- The pick that makes or keeps a task dodged says it, after anything else
+  the key says: `picked on 3 days, never started: Enter, then o writes a
+  smaller first step`, or, of several picked at once, `2 rows picked on 3
+  days or more, never started: /dodged lists them`.
+- The cursor's line says the first of those wherever the row is, when
+  nothing else is to be said, in place of a carried pick's `picked
+  yesterday` (see Today). A row whose `#est` is too big, or a near
+  delivery with no first step, says that instead, since it asks for the
+  same act.
+- `$dodged` and the built-in `/dodged` list them (see Filter).
+
+Starting it, closing, waiting or parking it, or writing a task under it
+ends it, and one start is enough: a row set doing once is never dodged
+again, since what held it was not the start. The days and starts are read
+from the log once, at launch and whenever the outline is read again after
+another window or a sync pass wrote to it, away from the keys (rule 5), and
+added to as each change is saved; the log only grows, so what is read is
+added and nothing is taken away. Nothing is stored. A backend with no log
+calls no row dodged, and `docket ls '$dodged'` reads the log before it
+answers.
+
 Closing a project as done, alone, says what it finished and over how long,
 before anything else the key says: `tax-2026 done · 81 tasks over 4 months
 · busiest in March`. The span is the time since the project was made, in
@@ -1539,7 +1570,7 @@ not a second route to a key (rule 3). Each is a row
 under a hidden top-level row with the fixed identity `filters`, so saving
 and forgetting are undone, backed up and synced like any other change.
 
-**Built-in filters.** Every outline also has ten filters it never
+**Built-in filters.** Every outline also has eleven filters it never
 stores, for the passes a day and a week ask for, each over Projects. The
 first is read in context: `/now` (`$doing | ^$doing $open`), the work in
 hand, each doing row where it lives with the steps still open under it, so
@@ -1548,6 +1579,7 @@ the eye. The rest are flat:
 `/suggest` (`( $doing | @week | $next ) -$today`), what could be picked
 for Today; `/slipping` (`$missed | @overdue`), what the days are leaving
 behind; `/stuck` (`$doing -~7d | $waiting -~2w`), what has stalled;
+`/dodged` (`$dodged`), what is picked day after day and never begun;
 `/blocked` (`$blocked`), what waits on other work; `/unlocked`
 (`$unlocked`), which opens the live Unlocked list; and `/deliveries`
 (`$open|doing|waiting @<+3d`), the near deliveries, soonest first; and
@@ -2147,7 +2179,7 @@ grammar cannot read also stays prose (`@alice`, `#123`, `$5`). `\#tag` keeps a r
 | `@@date` | `start` | The same forms as `@date` |
 | `*interval` | `repeat` | A count and `d`, `w`, `m` or `y` (`*3d`, `*2w`), or `daily`, `weekly`, `monthly`, `yearly` |
 | `//` | `state` | The word `//` leading the line: the row is a note (see Default state) |
-| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed` and `$project` are read by the filter only: they are not states |
+| `$state` | `state` | `open`, `doing`, `waiting`, `done`, `canceled`, `parked`, `note`, or an unambiguous prefix (`$w`, `$c`, `$p`; `$d` is not one). `$next`, `$first`, `$ready`, `$today`, `$missed`, `$dodged` and `$project` are read by the filter only: they are not states |
 | `##context` | `context` | A tag's name, without a value: `##home`, `##phone`. A row has one; a later one replaces it. `##` alone and `##1` stay prose |
 | `~colour` | `color` | A colour name: `red`, `orange`, `yellow`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `magenta`, `pink`, `brown`, `gray`; or a hex value, `#rgb` or `#rrggbb`, stored as `#rrggbb`. Read on any row, drawn on projects only. The filter reads `~` as a time instead |
 | `%name` | | On the capture line only: the project or heading to file the row in |

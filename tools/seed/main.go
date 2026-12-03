@@ -8,8 +8,9 @@
 // The Inbox opens with a row for each kind of address `gl` opens, and one
 // linked to another. Recent use is laid over the outline: priorities and
 // estimates as tag values, edits that change no state, notes of where work
-// was left off, tasks held up by linked work, picks done today and picks
-// carried from earlier days. It refuses a database that already holds rows. The same -seed gives the
+// was left off, tasks held up by linked work, picks done today, picks
+// carried from earlier days, and tasks picked on several days and never
+// started. It refuses a database that already holds rows. The same -seed gives the
 // same outline, with dates relative to today.
 package main
 
@@ -477,6 +478,43 @@ func (g *gen) lately() {
 		}
 		x.fields[sigil.FieldToday] = g.dayOffset(-1 - r.IntN(3))
 		carried++
+	}
+	g.dodge(r, tasks, parents, midnight)
+}
+
+// dodge picks a few open tasks on several earlier days and never starts
+// them, so /dodged has rows to show: each is picked on three to six days of
+// the last three weeks, and all but one are unpicked again on the evening
+// of their last pick; that one is carried into Today still.
+func (g *gen) dodge(r *rand.Rand, tasks []*row, parents map[string]bool, midnight int64) {
+	const dodged = 6
+	n := 0
+	for _, i := range r.Perm(len(tasks)) {
+		if n == dodged {
+			return
+		}
+		x := tasks[i]
+		if x.state != sigil.Open || parents[x.id] || x.parent == inboxID || x.fields[sigil.FieldToday] != "" {
+			continue
+		}
+		back := r.Perm(21)[:3+r.IntN(4)]
+		sort.Sort(sort.Reverse(sort.IntSlice(back)))
+		morning := func(b int) int64 {
+			return midnight - int64(b+1)*day.Milliseconds() + 8*time.Hour.Milliseconds()
+		}
+		// Made before its first pick, and never closed since.
+		if x.created >= morning(back[0]) || x.changed >= morning(back[0]) {
+			continue
+		}
+		var at int64
+		for _, b := range back {
+			at = morning(b) + r.Int64N(8*time.Hour.Milliseconds())
+			x.edits = append(x.edits, edit{at, sigil.FieldToday, g.dayOffset(-b - 1)})
+		}
+		if n > 0 {
+			x.edits = append(x.edits, edit{at + 2*time.Hour.Milliseconds(), sigil.FieldToday, ""})
+		}
+		n++
 	}
 }
 

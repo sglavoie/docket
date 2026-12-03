@@ -106,6 +106,8 @@ func (m *Model) rowSays(includeResume bool) string {
 		said = append(said, "est "+duration(est)+" and no step under it: Enter, then o writes a smaller first step")
 	case whole && near && l.State != sigil.Doing:
 		said = append(said, due+"first step not written: Enter, then o")
+	case whole && m.dodgedDays(r, l) > 0:
+		said = append(said, "picked on "+strconv.Itoa(m.dodgedDays(r, l))+" days, never started: Enter, then o writes a smaller first step")
 	case m.stuckPick() == 1:
 		said = append(said, "picked yesterday: Enter, then o writes a smaller first step")
 	case m.stuckPick() > 1:

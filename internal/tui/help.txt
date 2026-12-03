@@ -177,6 +177,7 @@ F	open a saved or built-in filter by name; blank `Enter` the first
 /suggest	built in: what could be picked for Today
 /slipping	built in: carried picks and overdue rows
 /stuck	built in: doing a week, waiting two; `:save` one to replace it
+/dodged	built in: open tasks picked on 3 days or more and never started
 /blocked	built in: tasks whose link points at a task still to do
 /unlocked	built in: opens Unlocked, also in the sidebar while it has items
 /deliveries	built in: tasks due within 3 days or overdue, soonest first
@@ -210,6 +211,7 @@ $blocked	a task still to do whose link points at a task still to do
 $unlocked	an open, ready task with an unacknowledged prerequisite completion
 $ready	an open or doing task that can be worked on today
 $unchecked	a task still to do with a deadline and no check written
+$dodged	an open task picked on 3 days or more, never started, no task under it
 
 == Combine
 a|b	either: `$open|doing` `#home|!` `milk|#food`

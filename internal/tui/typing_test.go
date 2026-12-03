@@ -135,8 +135,9 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 	}
 	walk([]string{`"$d"`, "tab"}, "$doing", false)
 	walk([]string{`"$d"`, "tab", "tab"}, "$done", false)
-	walk([]string{`"$d"`, "tab", "tab", "tab"}, "$d", false)
-	walk([]string{`"$d"`, "shift+tab"}, "$done", false)
+	walk([]string{`"$d"`, "tab", "tab", "tab"}, "$dodged", false)
+	walk([]string{`"$d"`, "tab", "tab", "tab", "tab"}, "$d", false)
+	walk([]string{`"$d"`, "shift+tab"}, "$dodged", false)
 	walk([]string{`"$next|w"`, "tab"}, "$next|waiting", false) // the only value, finished at once
 	walk([]string{`"$next|w"`, "tab", "tab"}, "$next|waiting", false)
 	walk([]string{`"$next|w"`, "tab", "ctrl+t"}, "$next|waiting", true)
@@ -152,19 +153,22 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 
 	// The values appear above the line while typing. Tab starts the walk,
 	// reversing the written value, and the arrows continue it.
+	ds := []string{"doing", "done", "dodged"}
 	h.press("/", `"$d"`)
-	h.wantList([]string{"doing", "done"}, "")
+	h.wantList(ds, "")
 	h.press("tab")
-	h.wantList([]string{"doing", "done"}, "doing")
+	h.wantList(ds, "doing")
 	h.press("down")
-	h.wantList([]string{"doing", "done"}, "done")
+	h.wantList(ds, "done")
 	if h.m.at.query != "$done" {
 		t.Fatalf("query = %q", h.m.at.query)
 	}
 	h.press("ctrl+n")
-	h.wantList([]string{"doing", "done"}, "")
-	h.press("up")
-	h.wantList([]string{"doing", "done"}, "done")
+	h.wantList(ds, "dodged")
+	h.press("ctrl+n")
+	h.wantList(ds, "")
+	h.press("up", "up")
+	h.wantList(ds, "done")
 	h.press("backspace")
 	h.wantList([]string{"done"}, "")
 	h.press("esc")

@@ -363,7 +363,7 @@ func TestPromptsRecallWhatTheyWereGiven(t *testing.T) {
 	}
 	// Up still recalls the latest matching line when completions are visible.
 	h.press("esc", "/", `"$done"`, "enter", "esc", "/", `"$d"`)
-	h.wantList([]string{"doing", "done"}, "")
+	h.wantList([]string{"doing", "done", "dodged"}, "")
 	h.press("up")
 	if typed() != "$done" {
 		t.Fatalf("up with suggestions gave %q", typed())

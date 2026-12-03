@@ -66,6 +66,8 @@ func (c cond) words(today time.Time) string {
 		return "waiting on a linked task still to do"
 	case 'U':
 		return "a task with a deadline and no check written"
+	case 'D':
+		return "picked on 3 days or more, never started"
 	case '@':
 		switch c.value {
 		case "":
