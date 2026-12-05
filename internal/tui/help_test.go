@@ -181,3 +181,76 @@ func TestHelpScrolls(t *testing.T) {
 		t.Fatal("esc should close help")
 	}
 }
+
+// Help takes a count, scrolls a line with Ctrl+E and Ctrl+Y, and places the
+// match stood on with zt zz zb. A count or a waiting z never closes it.
+func TestHelpCountsScrollsAndPlaces(t *testing.T) {
+	m := &Model{width: 80, height: 10}
+	m.openHelp()
+	m.helpKey("3")
+	m.helpKey("j")
+	if m.helpTop != 3 {
+		t.Fatalf("3j: top=%d", m.helpTop)
+	}
+	m.helpKey("ctrl+e")
+	m.helpKey("2")
+	m.helpKey("ctrl+e")
+	if m.helpTop != 6 {
+		t.Fatalf("Ctrl+E: top=%d", m.helpTop)
+	}
+	m.helpKey("ctrl+y")
+	if m.helpTop != 5 {
+		t.Fatalf("Ctrl+Y: top=%d", m.helpTop)
+	}
+	m.helpKey("2")
+	if got := m.pending(); got != "2" {
+		t.Fatalf("pending %q", got)
+	}
+	m.helpKey("esc")
+	if !m.help || m.helpTop != 5 {
+		t.Fatalf("Esc after a count: help=%v top=%d", m.help, m.helpTop)
+	}
+	m.helpKey("2")
+	m.helpKey("ctrl+d")
+	if m.helpTop != 5+2*(m.helpRows()/2) {
+		t.Fatalf("2 Ctrl+D: top=%d", m.helpTop)
+	}
+	m.helpKey("z")
+	m.helpKey("t")
+	if !m.help {
+		t.Fatal("zt with no search closed help")
+	}
+	m.helpKey("g")
+	m.helpKey("g")
+	m.helpKey("2")
+	m.helpKey("]")
+	if p := m.helpLayout(); m.helpTop != p.heads[2] {
+		t.Fatalf("2]: top=%d, want %d", m.helpTop, p.heads[2])
+	}
+	m.helpKey("g")
+	m.helpKey("g")
+	m.helpKey("/")
+	for _, r := range "Ctrl+O" {
+		m.helpFindKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	m.helpFindKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	hit := m.helpHit
+	if m.helpQuery == "" || hit < 0 {
+		t.Fatal("the search found nothing")
+	}
+	m.helpKey("z")
+	m.helpKey("b")
+	if m.helpTop != max(hit-m.helpRows()+1, 0) {
+		t.Fatalf("zb: top=%d, hit %d", m.helpTop, hit)
+	}
+	m.helpKey("z")
+	m.helpKey("z")
+	if m.helpTop != max(hit-m.helpRows()/2, 0) {
+		t.Fatalf("zz: top=%d, hit %d", m.helpTop, hit)
+	}
+	m.helpKey("z")
+	m.helpKey("t")
+	if p := m.helpLayout(); m.helpTop != min(hit, max(p.heads[len(p.heads)-1], len(p.lines)-m.helpRows())) {
+		t.Fatalf("zt: top=%d, hit %d", m.helpTop, hit)
+	}
+}

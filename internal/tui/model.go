@@ -111,6 +111,7 @@ type Model struct {
 	side       []entry // the sidebar's destinations, top to bottom
 	sel        entry   // the one the outline pane was opened from
 	sideFocus  bool
+	sideScroll sideScroll // where a sidebar taller than its pane is scrolled
 	lists      map[string][]string
 	stats      map[string]entry // each active project's sidebar line, by row
 	colW       []int            // how wide each column at a listed row's right edge is, or none
@@ -247,7 +248,8 @@ type Model struct {
 	ask          *prompt
 	help         bool
 	helpTop      int     // first visible help line
-	helpG        bool    // a pending g in help
+	helpPend     string  // a g or z waiting for its second key in help
+	helpCount    int     // a count typed in help, for the key after it
 	helpFind     *editor // the help's search line while it is typed
 	helpFrom     int     // where help stood when its search line opened
 	helpQuery    string  // what help is searched for; n and N step through it

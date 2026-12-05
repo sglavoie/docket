@@ -511,10 +511,10 @@ func (e *editor) key(msg tea.KeyPressMsg) {
 	case "alt+left", "ctrl+left", "alt+b":
 		e.caret = e.wordStart()
 	case "alt+right", "ctrl+right", "alt+f":
-		for e.caret < len(e.buf) && e.buf[e.caret] == ' ' {
+		for e.caret < len(e.buf) && isBlank(e.buf[e.caret]) {
 			e.caret++
 		}
-		for e.caret < len(e.buf) && e.buf[e.caret] != ' ' {
+		for e.caret < len(e.buf) && !isBlank(e.buf[e.caret]) {
 			e.caret++
 		}
 	case "home", "ctrl+a":
@@ -540,10 +540,10 @@ func (e *editor) key(msg tea.KeyPressMsg) {
 // wordStart is where the word at or before the caret begins.
 func (e *editor) wordStart() int {
 	i := e.caret
-	for i > 0 && e.buf[i-1] == ' ' {
+	for i > 0 && isBlank(e.buf[i-1]) {
 		i--
 	}
-	for i > 0 && e.buf[i-1] != ' ' {
+	for i > 0 && !isBlank(e.buf[i-1]) {
 		i--
 	}
 	return i

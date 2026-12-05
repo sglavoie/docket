@@ -771,3 +771,54 @@ func TestTheSidebarSaysWhatItsMarksMean(t *testing.T) {
 		t.Fatalf("Stale = %q", got)
 	}
 }
+
+// Ctrl+E and Ctrl+Y scroll a sidebar taller than its pane, taking the
+// selection along only when it would leave the pane; zt zz zb place it.
+func TestSidebarScrollsAndPlacesItsSelection(t *testing.T) {
+	h := start(t).wide()
+	h.press("o")
+	for _, name := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"} {
+		h.press(`"`+name+`"`, "enter")
+	}
+	h.press("esc")
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 9})
+	side := func() []string { return strings.Split(h.side(), "\n") }
+	h.press("tab", "G", "k", "k", "k", "k")
+	before := side()
+	h.press("ctrl+e")
+	got := side()
+	if got[0] == before[0] || !strings.HasPrefix(got[0], "↑ ") {
+		t.Fatalf("Ctrl+E did not scroll:\n%s\nthen\n%s", strings.Join(before, "\n"), h.side())
+	}
+	sel := h.header()
+	h.press("ctrl+y")
+	if got := side(); got[0] != before[0] || h.header() != sel {
+		t.Fatalf("Ctrl+Y: header %q, want %q\n%s", h.header(), sel, h.side())
+	}
+	// Scrolled past it, the selection goes to the first destination shown.
+	h.press("g", "g", "ctrl+e", "ctrl+e", "ctrl+e")
+	if got := side(); h.header() == "Inbox" || !strings.HasPrefix(got[0], "↑ ") || !strings.HasPrefix(got[1], "▌ ") {
+		t.Fatalf("Ctrl+E past the selection: header %q\n%s", h.header(), h.side())
+	}
+	h.press("G", "z", "t")
+	if got := side(); !strings.HasPrefix(got[len(got)-1], "▌ N") {
+		t.Fatalf("zt at the end, with nothing below:\n%s", h.side())
+	}
+	h.press("k", "k", "k", "k", "k", "k", "k", "k", "k", "z", "t")
+	if got := side(); !strings.HasPrefix(got[1], "▌ E") || !strings.HasPrefix(got[0], "↑ ") {
+		t.Fatalf("zt:\n%s", h.side())
+	}
+	h.press("z", "b")
+	if got := side(); !strings.HasPrefix(got[len(got)-2], "▌ E") {
+		t.Fatalf("zb:\n%s", h.side())
+	}
+	h.press("z", "z")
+	if got := side(); !slices.ContainsFunc(got, func(l string) bool { return strings.HasPrefix(l, "▌ E") }) {
+		t.Fatalf("zz:\n%s", h.side())
+	}
+	// The list stays where it was put while j and k move inside it.
+	h.press("z", "t", "j")
+	if got := side(); !strings.HasPrefix(got[1], "E ") || !strings.HasPrefix(got[2], "▌ F") {
+		t.Fatalf("j after zt:\n%s", h.side())
+	}
+}

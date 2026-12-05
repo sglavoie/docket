@@ -838,6 +838,9 @@ func (m *Model) textStep(e *editor, msg tea.KeyPressMsg) int {
 	if e.body && e.pend == "z" {
 		return m.bodyFold(e, k)
 	}
+	if e.pend == "z" {
+		return m.rowPlace(e, k)
+	}
 
 	// An operator is waiting for a motion or a text object.
 	if e.pend != "" {
@@ -854,6 +857,10 @@ func (m *Model) textStep(e *editor, msg tea.KeyPressMsg) int {
 	n := max(e.textCount(), 1)
 	if e.body {
 		if r, ok := m.bodyStep(e, k, n); ok {
+			return r
+		}
+	} else if !e.side {
+		if r, ok := m.rowStep(e, k); ok {
 			return r
 		}
 	}
@@ -951,6 +958,10 @@ func (m *Model) textAfterG(e *editor, k string) int {
 	switch {
 	case k == "g" && e.body:
 		return m.textGo(e, "gg", 0)
+	case k == "g" && e.pend == "" && !e.side:
+		// In a row, as G, it goes on to the first row, or the one counted.
+		target, _ := m.motionTarget("gg", e.textCount())
+		return m.textRowGo(e, target)
 	case k == "e" || k == "E":
 		return m.textGo(e, "g"+k, 0)
 	case isCaseOp(e.pend) && k == e.pend:
@@ -1225,6 +1236,9 @@ func (m *Model) textGo(e *editor, k string, arg rune) int {
 			return m.bodyLines(e, op, e.caret, 0)
 		case "G":
 			return m.bodyLines(e, op, e.caret, len(e.buf))
+		case "ctrl+d", "ctrl+u", "ctrl+f", "ctrl+b", "pgdown", "pgup":
+			to, _ := m.bodyPaged(e, k, n)
+			return m.bodyLines(e, op, e.caret, to)
 		}
 	}
 	target, inclusive, ok := m.textMotion(e, k, arg, e.textCount())
@@ -1391,4 +1405,63 @@ func (e *editor) textStatus() string {
 		}
 	}
 	return "in the row: w b e f n move · i a c d x change · v select · Esc done"
+}
+
+// rowStep is a key that moves among the rows while the caret is in one: the
+// caret goes on into the row the key lands on, as j and k carry it past the
+// row's first or last line. A selection keeps to its row.
+func (m *Model) rowStep(e *editor, k string) (int, bool) {
+	switch k {
+	case "z":
+		e.pend = "z"
+		return textPending, true
+	case "G", "ctrl+d", "ctrl+u", "ctrl+f", "ctrl+b", "pgdown", "pgup":
+		if e.sel && k == "G" {
+			return 0, false // a selection reaches the end of its row
+		}
+		target, _ := m.motionTarget(k, e.textCount())
+		return m.textRowGo(e, target), true
+	case "ctrl+e", "ctrl+y":
+		// The pane scrolls under the row; the caret goes on into another
+		// only when its own would leave the pane.
+		by := max(e.textCount(), 1)
+		if k == "ctrl+y" {
+			by = -by
+		}
+		cur := m.cursor
+		m.nudge = by
+		m.paneLines(m.paneSize())
+		target := m.cursor
+		m.cursor = cur
+		return m.textRowGo(e, target), true
+	}
+	return 0, false
+}
+
+// rowPlace takes the key after a z in a row: zt, zz and zb draw the row at
+// the top, middle or bottom of the pane, as they do on the outline.
+func (m *Model) rowPlace(e *editor, k string) int {
+	e.pend = ""
+	if k == "t" || k == "z" || k == "b" {
+		m.scroll = k[0]
+	}
+	return textMoved
+}
+
+// textRowGo keeps the row the caret is in and puts the caret in the shown
+// row at target, on its first line in the caret's column.
+func (m *Model) textRowGo(e *editor, target int) int {
+	if e.sel || target == m.cursor || target < 0 || target >= len(m.vis) {
+		return textMoved
+	}
+	x := e.wrapped(m.editWidth(), nil).pos[e.caret].x
+	if m.textMove(m.vis[target].id) {
+		l := m.edit.wrapped(m.editWidth(), nil)
+		m.edit.caret = l.at(0, x)
+		m.edit.rest()
+	}
+	if m.edit != e {
+		return textLeft
+	}
+	return textMoved
 }

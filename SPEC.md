@@ -506,7 +506,12 @@ that fills it. `j` and `k` show each destination at
 once, as do `gg` and `G` or `Home` and `End` (first, last), `Ctrl+D` and
 `Ctrl+U` (half a page) and `Ctrl+F`, `Ctrl+B`, `PgDn` and `PgUp` (a page),
 where a page is the pane's usable row height in entries, stopping at either
-end. `Enter`, `Tab` or `Esc` returns to the pane. `:` returns focus to
+end. A sidebar taller than its pane scrolls by `Ctrl+E` and `Ctrl+Y`, a
+line at a time, with the selection kept until it would leave the pane, when
+the nearest destination still shown is chosen; `zt` `zz` `zb` draw the
+selection at the top, middle and bottom. Scrolled so, the list stays where
+it was put while the selection moves inside it, and moves only as far as
+to show it. `Enter`, `Tab` or `Esc` returns to the pane. `:` returns focus to
 the pane and opens its command line, so `:tutor` works from the sidebar too.
 
 A project's entry is its top-level row, reached by the sidebar's `j` and
@@ -1367,7 +1372,10 @@ already shows, and `zc`, `zo` from a row, so none repeats another (rule 3).
 
 `:help` opens a reference in eight sections. The
 first screen gives the essentials; `]` and `[` go to the next and previous
-heading. `j` and `k`, paging keys and `gg` and `G` scroll; any other key
+heading. `j` and `k`, `Ctrl+E` and `Ctrl+Y`, paging keys and `gg` and `G`
+scroll, and a count repeats any of them and `]` `[`, `n` `N`; `Esc` drops a
+count before it closes help. `zt` `zz` `zb` draw the match stood on at the
+top, middle and bottom, and do nothing with no search kept; any other key
 closes it. `/` opens a `Search ›` line on the status row: the page goes, as
 each key is typed, to the first line at or below where it stood that holds
 the text, read without case, with every match on screen reversed and the
@@ -2011,8 +2019,10 @@ years and setting a day outright.
 (excluding header and status), at least one row, stopping at either end;
 `Ctrl+F` and `Ctrl+B`, or `PgDn` and `PgUp`, move by the whole of it.
 They work in outlines, lists and filters and keep the cursor visible;
-in a body they move by drawn line (see Body). While
-typing they retain their existing behavior (`Ctrl+U` cuts before the caret);
+in a body they move by drawn line (see Body), and inside a row they carry
+the caret into the row they land on. While
+typing they retain their existing behavior (`Ctrl+U` cuts before the caret),
+but `PgDn` and `PgUp` page a body being typed in;
 in help they retain half-page scrolling.
 
 **Placing the row.** `zt` draws the cursor's row at the top of the pane,
@@ -2076,7 +2086,14 @@ di" di( objects`):
   line on into the row drawn below or above, keeping this one and the
   column, as `Down` and `Up` do while typing. Each row left is its own undo
   step; a selection stays in its row, and at either end of the pane the
-  caret stays put. `Left`, `Right`, `Home` and `End` are aliases.
+  caret stays put. `Left`, `Right`, `Home` and `End` are aliases. The
+  outline's other motions among rows carry the caret the same way, into
+  the row they land on, on its first line in the caret's column: the
+  paging keys, `gg` and `G` with or without a count, as on the outline.
+  `zt` `zz` `zb` draw the row at the top, middle and bottom of the pane,
+  and `Ctrl+E` `Ctrl+Y` scroll the pane under it, taking the caret into
+  another row only when its own would leave the pane. A selection keeps to
+  its row, where `G` reaches the row's last line.
 - **Operators.** `d`, `c` and `y` take a motion or a text object: `dw`,
   `c2e`, `d$`, `ct,`, `yiw`. The objects are a word (`iw`, `aw` with the
   blank beside it, `iW`, `aW`), what is between quotes or backticks (`i"`
@@ -2167,10 +2184,11 @@ rows is revised without leaving the text. Each row is its own undo step;
 a fresh row left blank disappears on the way, and at either end the line
 stays as it is. They
 work in lists and filters too. `Home`, `End`, `Ctrl+A` and `Ctrl+E` still
-mean the start or end of the whole typed row, not the drawn line.
+mean the start or end of the whole typed row, not the drawn line; `Ctrl+U`
+and `Ctrl+K` cut from the caret to them.
 `Esc` keeps the row; `Tab` and `Shift+Tab` indent and outdent. There is no
 cancel: `u` restores the line. `Alt+Left`, `Alt+Right` and `Alt+Backspace`
-work by word.
+work by word, a line break counting as a blank.
 
 ### Copy, paste and put
 
@@ -2299,18 +2317,22 @@ well as characters, and none of them is a key of the outline:
   its place on the pane, and stopping at either end, still in the body.
   `zt` `zz` `zb` draw the caret's line at the top, middle and bottom, and
   `Ctrl+E` `Ctrl+Y` scroll the lines under the caret, as among the rows.
+  `PgDn` and `PgUp` page this way while typing too.
 - **Operators.** `d`, `c` and `y` take those motions and the row's objects,
   and `ip` and `ap` for a paragraph, without or with the blank lines after
   it. Doubled, as `dd`, `cc` and `yy`, they take whole lines here, since
   the body has no rows to give them to; `gu`, `gU` and `g~` take lines
-  doubled and with `j` `k` as `d` does.
+  doubled and with `j` `k` as `d` does. With a paging key, as `d Ctrl+D`,
+  they take the whole lines from the caret's to the one the key goes to.
 - **Acts and typing.** Those of a row, by the caret's line where a row
   goes to its end: `0` `^` `$`, `I` `A`, `D` `C`, `x` and `X` keep to the
   line. `o` and `O` open a line below and above, `J` joins the next line on
   with one blank, and `p` and `P` put lines that `dd` or `yy` took below
   and above the caret's line. What a body gives a row joins into one line. While
   typing, `Enter` is a newline, `Tab` types a tab, and `Up` and `Down` stay
-  in the body. A paste is typed text, every line and blank kept, with no
+  in the body. The keys of a typed line keep to the caret's: `Home` and
+  `Ctrl+A`, `End` and `Ctrl+E` go to its ends, and `Ctrl+U` and `Ctrl+K`
+  cut to them. A paste is typed text, every line and blank kept, with no
   bullets or checkboxes read: a body never makes rows.
 - **Selected lines.** A selection made with `V` grows by whole lines, and
   `d`, `c`, `y` and `~` take them as `dd`, `cc` and `yy` do, so `p` puts

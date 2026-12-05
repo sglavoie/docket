@@ -14,12 +14,16 @@ import (
 // sideKey handles the sidebar while it has focus. Moving shows each
 // destination at once; prompts can capture, jump or run a command.
 func (m *Model) sideKey(k string) {
-	g, d, c := m.prefix == "g", m.prefix == "d", m.prefix == "c"
+	g, d, c, z := m.prefix == "g", m.prefix == "d", m.prefix == "c", m.prefix == "z"
 	m.prefix = ""
 	_, height := m.size()
 	page := max(height-2, 1) // exclude the header and status line
 	if c {
 		m.sideChange(k)
+		return
+	}
+	if z {
+		m.sidePlace(k)
 		return
 	}
 	switch k {
@@ -61,6 +65,12 @@ func (m *Model) sideKey(k string) {
 		} else {
 			m.prefix = "g"
 		}
+	case "z":
+		m.prefix = "z"
+	case "ctrl+e":
+		m.sideNudge(1)
+	case "ctrl+y":
+		m.sideNudge(-1)
 	case "tab", "enter", "esc", "l", "right":
 		m.leaveSidebar()
 	case ":":

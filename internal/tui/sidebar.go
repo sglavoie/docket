@@ -1800,6 +1800,7 @@ func (m *Model) sideView(w, h int) ([]string, *tea.Cursor) {
 		caret int  // the caret's column plus one, on the line that holds it
 	}
 	var lines []line
+	at := make([]int, len(m.side)) // each entry's first line
 	cols := m.projectColumns()
 	for i, e := range m.side {
 		// The filters the user saved are a group of their own, set apart
@@ -1807,6 +1808,7 @@ func (m *Model) sideView(w, h int) ([]string, *tea.Cursor) {
 		if e.kind == kindProjects || (e.kind == kindFilter && m.side[i-1].kind != kindFilter) {
 			lines = append(lines, line{})
 		}
+		at[i] = len(lines)
 		sel := e.same(m.sel)
 		if ed := m.edit; ed != nil && ed.side && e.kind == kindProject && e.id == ed.row {
 			// The name being typed takes the entry's place, wrapped to the
@@ -1888,12 +1890,26 @@ func (m *Model) sideView(w, h int) ([]string, *tea.Cursor) {
 
 	// Keep the selection in view when the list is taller than the pane, and
 	// off the last row while more follows, which a marker takes.
-	off := 0
+	off, sel := 0, -1
 	for i, l := range lines {
+		if l.sel {
+			sel = i
+		}
 		if l.sel && len(lines) > h && i >= h-1 {
 			off = max(min(i-h/2, len(lines)-h), 0)
 		}
 	}
+	if s := &m.sideScroll; s.pinned && len(lines) > h {
+		// Scrolled by Ctrl+E, Ctrl+Y or a z key, the list stays put while
+		// the selection is in view, and moves only as far as to show it.
+		off = max(0, min(s.top, len(lines)-h))
+		if lo, hi := sideSpan(off, h, len(lines)); sel >= 0 && sel < lo {
+			off = max(sel-1, 0)
+		} else if sel > hi {
+			off = max(0, min(sel-h+2, len(lines)-h))
+		}
+	}
+	m.sideScroll.top, m.sideScroll.height, m.sideScroll.lines, m.sideScroll.at = off, h, len(lines), at
 	// What is scrolled out of sight is counted at the edge it left by.
 	hidden := func(from, to int) string {
 		n := 0
@@ -1938,4 +1954,72 @@ func parkedLabel(n int) string {
 		return "1 parked project"
 	}
 	return strconv.Itoa(n) + " parked projects"
+}
+
+// sideScroll is how the sidebar was last drawn, for the keys that scroll it.
+type sideScroll struct {
+	pinned bool  // scrolled by a key, so the list no longer centres itself
+	top    int   // the first line drawn
+	height int   // the lines the list has, under any sync line
+	lines  int   // the lines of the whole list
+	at     []int // each entry's first line
+}
+
+// sideSpan is the first and last line a list scrolled to off shows a
+// destination on: a scrolled edge holds the count of what it hides.
+func sideSpan(off, h, lines int) (int, int) {
+	lo, hi := off, off+h-1
+	if h >= 3 && off > 0 {
+		lo++
+	}
+	if h >= 3 && hi < lines-1 {
+		hi--
+	}
+	return lo, hi
+}
+
+// sideNudge scrolls a sidebar taller than its pane by lines, down for
+// more, as Ctrl+E and Ctrl+Y do. The selection stays until it would leave
+// the pane, and then goes to the nearest destination still shown.
+func (m *Model) sideNudge(by int) {
+	s := &m.sideScroll
+	if s.lines <= s.height || len(s.at) != len(m.side) {
+		return
+	}
+	s.pinned = true
+	s.top = max(0, min(s.top+by, s.lines-s.height))
+	lo, hi := sideSpan(s.top, s.height, s.lines)
+	at := m.sideAt()
+	if at >= 0 && s.at[at] >= lo && s.at[at] <= hi {
+		return
+	}
+	next := -1
+	for i, line := range s.at {
+		if line >= lo && line <= hi && (next < 0 || by < 0) {
+			next = i // the first shown going down, the last going up
+		}
+	}
+	if next >= 0 && next != at {
+		m.open(m.side[next])
+	}
+}
+
+// sidePlace draws the selection at the top, middle or bottom of a sidebar
+// taller than its pane, as zt, zz and zb do among the rows.
+func (m *Model) sidePlace(where string) {
+	s := &m.sideScroll
+	at := m.sideAt()
+	if s.lines <= s.height || at < 0 || at >= len(s.at) || !strings.Contains("tzb", where) || len(where) != 1 {
+		return
+	}
+	line := s.at[at]
+	switch where {
+	case "t":
+		s.top = line - 1 // the line above holds the count of what is hidden
+	case "z":
+		s.top = line - s.height/2
+	default:
+		s.top = line - s.height + 2
+	}
+	s.top, s.pinned = max(0, min(s.top, s.lines-s.height)), true
 }

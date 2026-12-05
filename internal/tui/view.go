@@ -1347,10 +1347,7 @@ func (m *Model) pending() string {
 	}
 	switch {
 	case m.help:
-		if m.helpG {
-			return "g"
-		}
-		return ""
+		return num(m.helpCount) + m.helpPend
 	case m.ask != nil:
 		return ""
 	case m.edit != nil:

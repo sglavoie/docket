@@ -172,7 +172,7 @@ func helpWrap(text string, width int, plain, strong string) []string {
 }
 
 func (m *Model) openHelp() {
-	m.help, m.helpTop, m.helpG = true, 0, false
+	m.help, m.helpTop, m.helpPend, m.helpCount = true, 0, "", 0
 	m.helpFind, m.helpQuery = nil, ""
 }
 
@@ -322,64 +322,97 @@ func (m *Model) helpRows() int {
 	return max(h-2, 1)
 }
 
-// helpKey scrolls the help; any key it does not know closes it.
+// helpKey scrolls the help; any key it does not know closes it. A count
+// repeats the key after it.
 func (m *Model) helpKey(k string) {
-	g := m.helpG
-	m.helpG = false
+	pend := m.helpPend
+	m.helpPend = ""
+	if pend == "" && len(k) == 1 && k[0] >= '0' && k[0] <= '9' && (k != "0" || m.helpCount > 0) {
+		m.helpCount = min(m.helpCount*10+int(k[0]-'0'), 1<<20)
+		return
+	}
+	count := m.helpCount
+	m.helpCount = 0
+	n := max(count, 1)
 	rows := m.helpRows()
 	p := m.helpLayout()
+	if pend != "" {
+		k = pend + k
+	}
 	switch {
 	case k == "/":
 		m.helpFind, m.helpFrom, m.helpHit = &editor{}, m.helpTop, -1
 		return
 	case m.helpQuery != "" && (k == "n" || k == "N"):
-		m.helpStep(p, k == "N")
+		for range n {
+			m.helpStep(p, k == "N")
+		}
 		m.clampHelp(p)
 		return
 	case m.helpQuery != "" && k == "esc":
 		// As in the outline, Esc drops what was searched before it leaves.
 		m.helpQuery = ""
 		return
+	case k == "esc" && count > 0:
+		// Esc drops a count before it closes help, as it does on the outline.
+		return
 	}
 	switch k {
 	case "]":
-		for _, head := range p.heads {
-			if head > m.helpTop {
-				m.helpTop = head
-				break
+		for range n {
+			for _, head := range p.heads {
+				if head > m.helpTop {
+					m.helpTop = head
+					break
+				}
 			}
 		}
 	case "[":
-		for i := len(p.heads) - 1; i >= 0; i-- {
-			if p.heads[i] < m.helpTop {
-				m.helpTop = p.heads[i]
-				break
+		for range n {
+			for i := len(p.heads) - 1; i >= 0; i-- {
+				if p.heads[i] < m.helpTop {
+					m.helpTop = p.heads[i]
+					break
+				}
 			}
 		}
-	case "j", "down", "ctrl+n":
-		m.helpTop++
-	case "k", "up", "ctrl+p":
-		m.helpTop--
+	case "j", "down", "ctrl+n", "ctrl+e":
+		m.helpTop += n
+	case "k", "up", "ctrl+p", "ctrl+y":
+		m.helpTop -= n
 	case "ctrl+d":
-		m.helpTop += rows / 2
+		m.helpTop += n * max(rows/2, 1)
 	case "ctrl+u":
-		m.helpTop -= rows / 2
+		m.helpTop -= n * max(rows/2, 1)
 	case "pgdown", "ctrl+f", "space":
-		m.helpTop += rows
+		m.helpTop += n * rows
 	case "pgup", "ctrl+b":
-		m.helpTop -= rows
+		m.helpTop -= n * rows
 	case "G", "end":
 		m.helpTop = 1 << 30
-	case "home":
+	case "home", "gg":
 		m.helpTop = 0
-	case "g":
-		if g {
-			m.helpTop = 0
-		} else {
-			m.helpG = true
+	case "g", "z":
+		m.helpPend, m.helpCount = k, count
+		return
+	case "zt", "zz", "zb":
+		// The line placed is the match stood on; with none kept there is
+		// no line to place, and the page stays.
+		if m.helpQuery == "" || m.helpHit < 0 {
+			return
+		}
+		switch k {
+		case "zt":
+			m.helpTop = m.helpHit
+		case "zz":
+			m.helpTop = m.helpHit - rows/2
+		default:
+			m.helpTop = m.helpHit - rows + 1
 		}
 	default:
-		m.help = false
+		if pend == "" {
+			m.help = false
+		}
 	}
 	m.clampHelp(p)
 }

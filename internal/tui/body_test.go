@@ -528,3 +528,71 @@ func TestPagingInsideTheBody(t *testing.T) {
 		t.Fatal("paging changed the body")
 	}
 }
+
+// Typing in a body, the keys of a line keep to the caret's line: Home and
+// Ctrl+A, End and Ctrl+E go to its ends, Ctrl+U and Ctrl+K cut to them, and
+// the word keys step over a line break as over a blank.
+func TestTypingKeysKeepToTheBodysLine(t *testing.T) {
+	h := inProject(t)
+	h.press("k", "A")
+	h.pasteText("one two\nthree four")
+	e := h.m.edit
+	at := func(key string, caret int, buf string) {
+		t.Helper()
+		if e.caret != caret || string(e.buf) != buf {
+			t.Fatalf("after %s: caret %d in %q, want %d in %q", key, e.caret, string(e.buf), caret, buf)
+		}
+	}
+	h.press("home")
+	at("Home", 8, "one two\nthree four")
+	h.press("end")
+	at("End", 18, "one two\nthree four")
+	h.press("ctrl+a")
+	at("Ctrl+A", 8, "one two\nthree four")
+	h.press("alt+right")
+	at("Alt+Right", 13, "one two\nthree four")
+	h.press("ctrl+k")
+	at("Ctrl+K", 13, "one two\nthree")
+	h.press("ctrl+u")
+	at("Ctrl+U", 8, "one two\n")
+	h.press("up", "ctrl+e")
+	at("Ctrl+E", 7, "one two\n")
+	h.press("alt+right")
+	at("Alt+Right at the end of a line", 8, "one two\n")
+	h.press("esc", "esc")
+	if got := h.body(); got != "one two\n" && got != "one two" {
+		t.Fatalf("body kept %q", got)
+	}
+}
+
+// PgDn and PgUp page a tall body while typing in it, and an operator takes
+// whole lines from the caret to where a paging key goes.
+func TestPagingKeysWhileTypingAndAfterAnOperator(t *testing.T) {
+	h := inProject(t)
+	h.press("k", "A")
+	var lines []string
+	for i := range 100 {
+		lines = append(lines, fmt.Sprintf("line %d", i))
+	}
+	h.pasteText(strings.Join(lines, "\n"))
+	room := h.m.bodyRoom()
+	line := func() int { return lineOf(lineStarts(h.m.edit.buf), h.m.edit.caret) }
+	h.press("pgup")
+	if got := line(); got != 99-room {
+		t.Fatalf("PgUp while typing went to line %d, want %d", got, 99-room)
+	}
+	if h.m.edit.normal {
+		t.Fatal("PgUp ended the typing")
+	}
+	h.press("pgdown")
+	if got := line(); got != 99 {
+		t.Fatalf("PgDn while typing went to line %d", got)
+	}
+	h.press("esc", "g", "g", "d", "ctrl+d")
+	if got, want := strings.Count(string(h.m.edit.buf), "\n")+1, 100-(room/2+1); got != want {
+		t.Fatalf("d Ctrl+D left %d lines, want %d", got, want)
+	}
+	if got, want := strings.SplitN(string(h.m.edit.buf), "\n", 2)[0], fmt.Sprintf("line %d", room/2+1); got != want {
+		t.Fatalf("d Ctrl+D left %q first", got)
+	}
+}

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -273,4 +274,56 @@ func TestACountBeforeGNamesTheRow(t *testing.T) {
 	// As a motion it takes the rows between.
 	h.press("d", "3", "G")
 	h.want("  ○ Task 00", "▌ ○ Task 01")
+}
+
+// Inside a row the caret goes on into the row a paging key, gg or G lands
+// on, as j and k carry it; Ctrl+E and Ctrl+Y take it along only when its row
+// leaves the pane, and zt zz zb place its row.
+func TestBlockMotionsCarryTheCaretIntoOtherRows(t *testing.T) {
+	h := countOutline(t, 40)
+	_, ph := h.m.paneSize()
+	rows := ph - 1
+	h.press("w")
+	in := func(key, want string) {
+		t.Helper()
+		if h.m.edit == nil || !h.m.edit.normal || h.on() != want {
+			t.Fatalf("after %s: editing %v on %q, want inside %q", key, h.m.edit != nil, h.on(), want)
+		}
+	}
+	h.press("ctrl+d")
+	in("Ctrl+D", fmt.Sprintf("Task %02d", max((ph-1)/2, 1)))
+	h.press("ctrl+u")
+	in("Ctrl+U", "Task 00")
+	h.press("G")
+	in("G", "Task 39")
+	h.press("g", "g")
+	in("gg", "Task 00")
+	h.press("5", "g", "g")
+	in("5gg", "Task 04")
+	h.press("1", "2", "G")
+	in("12G", "Task 11")
+	h.press("z", "t")
+	h.lines()
+	if h.m.top != 11 {
+		t.Fatalf("zt: top %d", h.m.top)
+	}
+	in("zt", "Task 11")
+	h.press("ctrl+e")
+	h.lines()
+	in("Ctrl+E", "Task 12")
+	h.press("ctrl+y")
+	h.lines()
+	in("Ctrl+Y", "Task 12")
+	if h.m.top != 11 {
+		t.Fatalf("Ctrl+Y: top %d", h.m.top)
+	}
+	h.press("pgdown")
+	in("PgDn", fmt.Sprintf("Task %02d", 12+rows))
+	// A selection keeps to its row.
+	h.press("v", "ctrl+d", "esc")
+	in("v Ctrl+D", fmt.Sprintf("Task %02d", 12+rows))
+	h.press("esc")
+	if h.m.edit != nil {
+		t.Fatal("Esc should leave the row")
+	}
 }

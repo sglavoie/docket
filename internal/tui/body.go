@@ -69,6 +69,20 @@ func (m *Model) bodyType(msg tea.KeyPressMsg) {
 	case "shift+tab":
 	case "esc":
 		m.textBack(e)
+	case "home", "ctrl+a":
+		// A body has lines, so the keys of a line keep to the caret's.
+		e.caret = lineStart(e.buf, e.caret)
+	case "end", "ctrl+e":
+		e.caret = lineEnd(e.buf, e.caret)
+	case "ctrl+u":
+		at := lineStart(e.buf, e.caret)
+		e.buf = append(e.buf[:at], e.buf[e.caret:]...)
+		e.caret = at
+	case "ctrl+k":
+		end := lineEnd(e.buf, e.caret)
+		e.buf = append(e.buf[:e.caret], e.buf[end:]...)
+	case "pgdown", "pgup":
+		m.bodyPage(e, msg.String(), 1)
 	case "up", "down":
 		by := 1
 		if msg.String() == "up" {
@@ -591,20 +605,28 @@ func (m *Model) bodyRoom() int {
 // of it with Ctrl+F and Ctrl+B, by drawn line and staying in the body. The
 // lines drawn scroll as far, so the caret keeps its place on the pane.
 func (m *Model) bodyPage(e *editor, k string, n int) {
+	caret, by := m.bodyPaged(e, k, n)
+	l := e.wrapped(m.editWidth(), nil)
+	e.top = max(0, min(e.top+by, len(l.lines)-m.bodyRoom()))
+	e.caret = caret
+	e.rest()
+}
+
+// bodyPaged is where a paging key takes the caret, and by how many drawn
+// lines, without moving it.
+func (m *Model) bodyPaged(e *editor, k string, n int) (int, int) {
 	step := m.bodyRoom()
 	if k == "ctrl+d" || k == "ctrl+u" {
 		step = max(step/2, 1)
 	}
 	l := e.wrapped(m.editWidth(), nil)
-	step *= min(n, len(l.lines)/step+1)
+	step *= min(max(n, 1), len(l.lines)/step+1)
 	if k == "ctrl+u" || k == "ctrl+b" || k == "pgup" {
 		step = -step
 	}
 	p := l.pos[min(e.caret, len(l.pos)-1)]
 	line := max(0, min(p.y+step, len(l.lines)-1))
-	e.top = max(0, min(e.top+line-p.y, len(l.lines)-m.bodyRoom()))
-	e.caret = l.at(line, p.x)
-	e.rest()
+	return l.at(line, p.x), line - p.y
 }
 
 // bodyScroll scrolls the body's lines by, down for more, the caret staying

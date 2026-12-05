@@ -37,7 +37,7 @@ Enter	split inside a line; at its ends keep it (fresh rows chain)
 Backspace	at the start, join into the row above (no children)
 Up Down	by wrapped line, then go on typing in the next row
 Home Ctrl+A	start of the typed row; `End` `Ctrl+E` its end
-Ctrl+U	cut before the caret
+Ctrl+U Ctrl+K	cut before, after the caret; in a body, to the ends of its line
 Alt+Left/Right	by word; `Alt+Backspace` deletes one
 Tab Shift+Tab	indent, outdent
 Esc	keep the row
@@ -48,6 +48,7 @@ ge gE	back to the end of the word before
 %	to the bracket that pairs with the next one
 h l  0 ^ $	by character; to the ends of the line
 j k	by drawn line, then on into the row below, above
+Ctrl+D gg G	paging and the ends go on into that row too; `zt` `zz` `zb` `Ctrl+E` `Ctrl+Y` as on rows
 f F t T	find a character; `;` `,` repeat, reverse
 n N	the filter's next, previous word or tag, row to row
 i a  I A	type at, after the caret; at the start, the end
@@ -74,10 +75,12 @@ k	on the first row, step into the body of the row the pane opens; it fills the p
 j k  { } ( )	by drawn line, paragraph, sentence; `gg` `G` first, last line
 Ctrl+D Ctrl+U	half a page by drawn line; `Ctrl+F` `Ctrl+B` a page; `zt` `zz` `zb`, `Ctrl+E` `Ctrl+Y` as in rows
 dd cc yy  ip ap	whole lines; a paragraph, without or with the blank lines after
+d Ctrl+D	an operator with a paging key takes the whole lines it pages over
 o O  J	open a line below, above; join the next line on
 V > <	select lines; shift them by a tab, again with each press
 zo zc za	keep it open above the rows, fold it to its first line, turn it over
 Enter Tab	while typing, a new line, a tab; sigils are text here
+Home End	while typing, the ends of the caret's line; `PgDn` `PgUp` page
 Esc  j	back to the rows, from anywhere or past the last line; one undo
 
 ## States and sigils
@@ -236,6 +239,7 @@ f	go to a project, heading, list or row by name; `F` opens filters
 	blank `Enter` opens Inbox; `Up` `Down` choose, `Esc` leaves
 m	move rows to a project, Inbox or heading by name
 Tab	sidebar focus; `j` `k` and paging keys visit; `Enter` works there
+	`Ctrl+E` `Ctrl+Y` scroll a long sidebar; `zt` `zz` `zb` place the chosen entry
 	`A` `I` `cc` `cw` rename the chosen project in place, `dd` deletes it
 	`u` `Ctrl+R` undo and redo there too
 	a project says `@` for a deadline near or overdue, `∅` with nothing to do, else days untouched
@@ -259,6 +263,7 @@ Up Down	recall `/`, stamp and `:` lines beginning with what is typed
 Tab	on `:`, complete the command name; again for the next, `Shift+Tab` back
 :help	this reference; `]` `[` go to the next, previous section
 	in it `/` searches as you type; `n` `N` step through the matches
+	a count repeats a key; `Ctrl+E` `Ctrl+Y` scroll; `zt` `zz` `zb` place the match
 
 == Rows
 :closed	hide or show done and canceled rows
