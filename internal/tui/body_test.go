@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -446,5 +447,84 @@ func TestVSelectsTheWholeRow(t *testing.T) {
 	h.press("w", "V", ">", "y")
 	if h.m.textRegister != "First" {
 		t.Fatalf("Vy took %q", h.m.textRegister)
+	}
+}
+
+// Inside a tall body Ctrl+D and Ctrl+U page by half its room, Ctrl+F and
+// Ctrl+B by all of it, staying in the body at either end; zt zz zb place the
+// caret's line and Ctrl+E Ctrl+Y scroll under it, as among the rows.
+func TestPagingInsideTheBody(t *testing.T) {
+	h := inProject(t)
+	h.press("k", "A")
+	var lines []string
+	for i := range 100 {
+		lines = append(lines, fmt.Sprintf("line %d", i))
+	}
+	h.pasteText(strings.Join(lines, "\n"))
+	h.press("esc", "gg")
+	room := h.m.bodyRoom()
+	line := func() int {
+		e := h.m.edit
+		if e == nil {
+			t.Fatal("the caret left the body")
+		}
+		return lineOf(lineStarts(e.buf), e.caret)
+	}
+	first := func() string { return strings.TrimSpace(h.lines()[1]) }
+	h.press("ctrl+d")
+	if got := line(); got != room/2 {
+		t.Fatalf("Ctrl+D went to line %d, want %d", got, room/2)
+	}
+	if got, want := first(), fmt.Sprintf("line %d", room/2); got != want {
+		t.Fatalf("Ctrl+D drew %q first, want %q", got, want)
+	}
+	h.press("ctrl+u")
+	if got := line(); got != 0 || first() != "line 0" {
+		t.Fatalf("Ctrl+U went to line %d, drawing %q first", got, first())
+	}
+	h.press("ctrl+f")
+	if got := line(); got != room {
+		t.Fatalf("Ctrl+F went to line %d, want %d", got, room)
+	}
+	h.press("ctrl+b")
+	if got := line(); got != 0 {
+		t.Fatalf("Ctrl+B went to line %d", got)
+	}
+	// Past the end the caret stops on the last line, still in the body.
+	h.press("9", "ctrl+f", "ctrl+f")
+	if got := line(); got != 99 {
+		t.Fatalf("Ctrl+F stopped on line %d", got)
+	}
+	h.press("ctrl+u", "2", "0", "ctrl+b")
+	if got := line(); got != 0 {
+		t.Fatalf("Ctrl+B stopped on line %d", got)
+	}
+
+	// zt, zz and zb place the caret's line; the caret stays.
+	h.press("gg", "5", "0", "j", "z", "t")
+	if got := first(); got != "line 50" || line() != 50 {
+		t.Fatalf("zt drew %q first, caret on %d", got, line())
+	}
+	h.press("z", "z")
+	if got, want := first(), fmt.Sprintf("line %d", 50-room/2); got != want {
+		t.Fatalf("zz drew %q first, want %q", got, want)
+	}
+	h.press("z", "b")
+	if got, want := first(), fmt.Sprintf("line %d", 50-room+1); got != want {
+		t.Fatalf("zb drew %q first, want %q", got, want)
+	}
+
+	// Ctrl+E scrolls a line, the caret carried along only once it would
+	// leave the pane; Ctrl+Y the other way.
+	h.press("z", "t", "ctrl+e")
+	if got := first(); got != "line 51" || line() != 51 {
+		t.Fatalf("Ctrl+E drew %q first, caret on %d", got, line())
+	}
+	h.press("3", "ctrl+y")
+	if got := first(); got != "line 48" || line() != 51 {
+		t.Fatalf("Ctrl+Y drew %q first, caret on %d", got, line())
+	}
+	if h.body() != strings.Join(lines, "\n") && h.m.edit == nil {
+		t.Fatal("paging changed the body")
 	}
 }

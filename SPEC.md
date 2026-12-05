@@ -2010,7 +2010,8 @@ years and setting a day outright.
 **Paging.** `Ctrl+D` and `Ctrl+U` move down and up by half the pane's usable row height
 (excluding header and status), at least one row, stopping at either end;
 `Ctrl+F` and `Ctrl+B`, or `PgDn` and `PgUp`, move by the whole of it.
-They work in outlines, lists and filters and keep the cursor visible. While
+They work in outlines, lists and filters and keep the cursor visible;
+in a body they move by drawn line (see Body). While
 typing they retain their existing behavior (`Ctrl+U` cuts before the caret);
 in help they retain half-page scrolling.
 
@@ -2292,7 +2293,12 @@ well as characters, and none of them is a key of the outline:
 
 - **Motions.** Every motion of a row; `j` `k` by drawn line, staying in the
   body; `}` `{` to the next and previous blank line, `)` `(` to the next and
-  previous sentence; `gg` and `G` to the first and last line.
+  previous sentence; `gg` and `G` to the first and last line. `Ctrl+D`
+  and `Ctrl+U` move half the body's room by drawn line, and `Ctrl+F`,
+  `Ctrl+B`, `PgDn` and `PgUp` all of it, scrolling as far so the caret keeps
+  its place on the pane, and stopping at either end, still in the body.
+  `zt` `zz` `zb` draw the caret's line at the top, middle and bottom, and
+  `Ctrl+E` `Ctrl+Y` scroll the lines under the caret, as among the rows.
 - **Operators.** `d`, `c` and `y` take those motions and the row's objects,
   and `ip` and `ap` for a paragraph, without or with the blank lines after
   it. Doubled, as `dd`, `cc` and `yy`, they take whole lines here, since

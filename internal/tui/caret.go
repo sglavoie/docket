@@ -976,6 +976,9 @@ func (m *Model) bodyFold(e *editor, k string) int {
 		open = false
 	case "a":
 		open = !open
+	case "t", "z", "b":
+		m.bodyPlace(e, k)
+		return textMoved
 	default:
 		return textMoved
 	}

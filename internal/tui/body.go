@@ -496,6 +496,16 @@ func (m *Model) bodyStep(e *editor, k string, n int) (int, bool) {
 			e.rest()
 		}
 		return textMoved, true
+	case "ctrl+d", "ctrl+u", "ctrl+f", "ctrl+b", "pgdown", "pgup":
+		m.bodyPage(e, k, n)
+		return textMoved, true
+	case "ctrl+e", "ctrl+y":
+		by := n
+		if k == "ctrl+y" {
+			by = -n
+		}
+		m.bodyScroll(e, by)
+		return textMoved, true
 	case "o", "O":
 		e.keep()
 		at := lineStart(e.buf, e.caret)
@@ -568,4 +578,61 @@ func (m *Model) bodyFolded(text string, width int) string {
 	}
 	room := max(width-ansi.StringWidth(more), 1)
 	return ansi.Truncate(first, room, "…") + m.colors().dim + more + sgrReset
+}
+
+// bodyRoom is the lines the body has while the caret is in it: the pane's
+// height after its header.
+func (m *Model) bodyRoom() int {
+	_, h := m.paneSize()
+	return max(h-1, 1)
+}
+
+// bodyPage moves the caret half the body's room with Ctrl+D and Ctrl+U, all
+// of it with Ctrl+F and Ctrl+B, by drawn line and staying in the body. The
+// lines drawn scroll as far, so the caret keeps its place on the pane.
+func (m *Model) bodyPage(e *editor, k string, n int) {
+	step := m.bodyRoom()
+	if k == "ctrl+d" || k == "ctrl+u" {
+		step = max(step/2, 1)
+	}
+	l := e.wrapped(m.editWidth(), nil)
+	step *= min(n, len(l.lines)/step+1)
+	if k == "ctrl+u" || k == "ctrl+b" || k == "pgup" {
+		step = -step
+	}
+	p := l.pos[min(e.caret, len(l.pos)-1)]
+	line := max(0, min(p.y+step, len(l.lines)-1))
+	e.top = max(0, min(e.top+line-p.y, len(l.lines)-m.bodyRoom()))
+	e.caret = l.at(line, p.x)
+	e.rest()
+}
+
+// bodyScroll scrolls the body's lines by, down for more, the caret staying
+// on its line until it would leave the pane, as Ctrl+E and Ctrl+Y do.
+func (m *Model) bodyScroll(e *editor, by int) {
+	room := m.bodyRoom()
+	l := e.wrapped(m.editWidth(), nil)
+	e.top = max(0, min(e.top+by, len(l.lines)-room))
+	p := l.pos[min(e.caret, len(l.pos)-1)]
+	if line := max(e.top, min(p.y, e.top+room-1)); line != p.y {
+		e.caret = l.at(line, p.x)
+		e.rest()
+	}
+}
+
+// bodyPlace draws the caret's line at the top, middle or bottom of the body,
+// as zt, zz and zb do among the rows.
+func (m *Model) bodyPlace(e *editor, where string) {
+	room := m.bodyRoom()
+	l := e.wrapped(m.editWidth(), nil)
+	y := l.pos[min(e.caret, len(l.pos)-1)].y
+	switch where {
+	case "t":
+		e.top = y
+	case "z":
+		e.top = y - room/2
+	default:
+		e.top = y - room + 1
+	}
+	e.top = max(0, min(e.top, len(l.lines)-room))
 }
