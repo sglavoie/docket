@@ -1849,9 +1849,13 @@ func (m *Model) sideView(w, h int) ([]string, *tea.Cursor) {
 		}
 		label := ansi.Truncate(e.label, max(room, 1), "…")
 		pad := strings.Repeat(" ", max(w-2-ansi.StringWidth(label)-ansi.StringWidth(info), 0))
-		color := ""
+		color, mark := "", " "
 		if e.kind == kindProject {
 			color = m.projectColor(m.tree.Row(e.id))
+			if m.pinned(e.id) {
+				// The pin takes the blank column, so no name moves or narrows.
+				mark = m.colors().accent + "^" + sgrReset
+			}
 		}
 		switch {
 		case sel:
@@ -1859,7 +1863,7 @@ func (m *Model) sideView(w, h int) ([]string, *tea.Cursor) {
 		case color != "":
 			label = color + label + sgrReset
 		}
-		text := gutter + " " + label + pad + info
+		text := gutter + mark + label + pad + info
 		if sel && m.sideFocus {
 			text = m.tint(text, w, m.colors().cursor)
 		}

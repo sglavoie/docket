@@ -237,3 +237,33 @@ func TestPinnedProjectsLeadTheSidebar(t *testing.T) {
 		t.Fatalf("sidebar:\n%s", side)
 	}
 }
+
+// ^ in the sidebar pins the chosen project: it leads the projects, marked,
+// the selection stays where it was, and again puts the project back.
+func TestPinInTheSidebarFloatsAProject(t *testing.T) {
+	h := places(t)
+	h.press("tab")
+	for i := 0; h.m.sel.label != "Beta"; i++ {
+		if i > 20 {
+			t.Fatal("no Beta in the sidebar")
+		}
+		h.press("j")
+	}
+	order := func() bool { s := h.side(); return strings.Index(s, "Beta") < strings.Index(s, "Alpha") }
+	if order() {
+		t.Fatalf("Beta leads before it is pinned:\n%s", h.side())
+	}
+	h.press("^")
+	// Alpha is now where Beta was, and the selection did not follow Beta up.
+	if !order() || h.m.sel.label != "Alpha" || !h.m.sideFocus || !strings.Contains(h.side(), "^Beta") {
+		t.Fatalf("pinned Beta does not lead, or took the selection (%q):\n%s", h.m.sel.label, h.side())
+	}
+	h.press("k", "^")
+	if order() || h.m.sel.label != "Alpha" || strings.Contains(h.side(), "^") {
+		t.Fatalf("unpinned Beta still leads (%q):\n%s", h.m.sel.label, h.side())
+	}
+	h.press("g", "g", "^")
+	if got := h.status(); !strings.Contains(got, "only a project is pinned here") {
+		t.Fatalf("status: %q", got)
+	}
+}

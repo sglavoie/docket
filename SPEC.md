@@ -541,8 +541,8 @@ entry the keys change nothing and say what works. The status line offers
 `A I cc rename it · dd delete it` on a project's entry. Since a project is a
 top-level row and nothing in the sidebar adds one, the line then says where
 one is added, `o in Projects adds one`, or `o in it adds a project` on
-Projects, wherever the whole line still fits. No other operator, and no
-count, acts in the sidebar.
+Projects, wherever the whole line still fits. `^` pins the project (see
+Pins). No other operator, and no count, acts in the sidebar.
 
 ### Pane
 
@@ -1476,8 +1476,13 @@ its line says; a put or pasted line says for itself, by `^`, and lands as
 near the spot as its group allows. A row keeps its pin when it moves, by
 `m`, `>>`, `<<`, `here` or `:archive`, and is drawn first under its new
 parent. Today, Waiting, Stale, review and a held filter keep their own
-orders: `^` sets the field there and nothing moves. `^` does nothing in the
-sidebar, and no rule is drawn under the pinned rows: the mark says it.
+orders: `^` sets the field there and nothing moves. In the sidebar `^` pins
+the chosen project, or unpins it, as it does on that row in Projects, and
+the selection stays where it is, on the entry now in its place, so several
+are pinned in a row without the sidebar jumping; on any other entry it says `only a project is
+pinned here`. A pinned project's entry has `^` directly before its name, in
+the column otherwise blank, so the names stay aligned. No rule is drawn
+under the pinned rows: the mark says it.
 
 ### Left off
 

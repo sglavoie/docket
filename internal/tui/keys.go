@@ -39,6 +39,20 @@ func (m *Model) sideKey(k string) {
 		} else {
 			m.prefix = "d"
 		}
+	case "^":
+		// The entry is the project's top-level row, pinned as it is in
+		// Projects. The selection stays where it is, on the entry now there,
+		// so pinning one project after another never jumps to the top.
+		if m.sel.kind == kindProject {
+			at := m.sideAt()
+			m.toggle([]string{m.sel.id}, sigil.FieldPin, "1")
+			m.scan() // the entries in their new order
+			if at >= 0 && at < len(m.side) && !m.side[at].same(m.sel) {
+				m.open(m.side[at])
+			}
+		} else {
+			m.msg = "only a project is pinned here"
+		}
 	case "u":
 		m.sideReplay(&m.undo, &m.redo, "undo")
 	case "ctrl+r":
