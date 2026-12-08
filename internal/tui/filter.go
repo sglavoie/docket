@@ -1039,10 +1039,12 @@ func (m *Model) pick(ids []string) {
 			delete(m.at.carried, id)
 		}
 	}
-	before := m.todayMinutes()
+	before, picks := m.todayMinutes(), m.picksLeft()
 	m.toggle(fresh, sigil.FieldToday, day)
 	m.sayDodged(fresh)
-	m.sayFullDay(before)
+	if !m.sayFullDay(before) {
+		m.sayManyPicks(picks)
+	}
 }
 
 // toggle sets a field on every acting row, or clears it when all hold it.

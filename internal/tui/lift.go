@@ -255,7 +255,8 @@ func (m *Model) focusedResume() string {
 
 // startHere names one row to begin with when nothing is in hand: the
 // soonest near delivery, else, after time away, the first /small match,
-// else the first pick in Today's order, else the first /suggest match.
+// else the pick in Today that suits the hour, else the first pick in
+// Today's order, else the first /suggest match.
 // Each candidate must be open and ready.
 func (m *Model) startHere(away bool) string {
 	m.scan()
@@ -273,6 +274,9 @@ func (m *Model) startHere(away bool) string {
 				return "start here: " + m.named(id) + keysIn(", a small one · `/small` lists more")
 			}
 		}
+	}
+	if said := m.startByHour(open); said != "" {
+		return said
 	}
 	for _, id := range m.lists[kindToday] {
 		if open(id) {
@@ -511,3 +515,9 @@ func awayFor(d time.Duration) string {
 // staleHint is what Stale says when nothing else is to be said: a list
 // this long is a weight, and parking it all is one undo away.
 const staleHint = ":all, then $p parks every row here · u brings them back"
+
+// slippingHint is what /slipping says when it is opened holding rows: every
+// row there says something of its own under the cursor, so the way to set
+// the list down is said once, on arriving. An alarm that stands every day
+// is soon not read, and putting the days off is one undo away.
+const slippingHint = "`:all`, then `7 Ctrl+A` puts each day here off a week · `.` again · `u` brings them back"

@@ -78,6 +78,7 @@ func (m *Model) noteTimed(row, field, value string) {
 			r.doingAt = at
 			return
 		case sigil.Done:
+			m.noteLong(row, r, at)
 			m.noteSpan(row, r, at)
 		}
 		r.doingAt = 0
@@ -172,18 +173,40 @@ const dayMinutes = 8 * 60
 
 // sayFullDay says that a pick has made Today more than a day of work, once,
 // on the pick that crosses the line: at the user's pace when there is one.
-func (m *Model) sayFullDay(before float64) {
+// It reports whether it said so.
+func (m *Model) sayFullDay(before float64) bool {
 	if failing(m.msg) {
-		return
+		return false
 	}
 	after := m.todayMinutes()
 	if before > dayMinutes || after <= dayMinutes {
-		return
+		return false
 	}
 	said := "Today holds " + duration(after) + " est, more than a day"
 	if _, ok := m.atYourPace(after); ok {
 		said = "Today holds ≈ " + duration(after) + " at your pace, more than a day"
 	}
+	if m.msg != "" {
+		said = m.msg + " · " + said
+	}
+	m.msg = said
+	return true
+}
+
+// manyPicks is how many usual days of picks Today holds before it says so.
+const manyPicks = 2
+
+// sayManyPicks says that a pick has left Today holding more than twice what
+// a usual day finishes, once, on the pick that crosses the line. Estimates
+// say nothing of picks with none, so a day can be too full by count alone.
+func (m *Model) sayManyPicks(before int) {
+	m.scan()
+	line := manyPicks * m.usualDay
+	after := m.picksLeft()
+	if failing(m.msg) || m.usualDay == 0 || before > line || after <= line {
+		return
+	}
+	said := "Today holds " + strconv.Itoa(after) + " picks, you usually finish " + strconv.Itoa(m.usualDay) + " a day"
 	if m.msg != "" {
 		said = m.msg + " · " + said
 	}

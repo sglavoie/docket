@@ -87,3 +87,20 @@ func hex2(v float64) string {
 	n := int(v)
 	return string([]byte{digits[n/16], digits[n%16]})
 }
+
+// Past its estimate, the title says so in a part of its own, since a title
+// has no colour: Docket.app reads the part to colour the menu bar.
+func TestTheTitleSaysTheRowInHandIsPastItsEstimate(t *testing.T) {
+	h := project(t).wide()
+	h.press("o", `"Write $doing #est=20m"`, "esc")
+	h.clock = h.clock.Add(20 * time.Minute)
+	h.tick()
+	if got := h.m.View().WindowTitle; got != "Docket · doing Write 20m" {
+		t.Fatalf("title at its estimate = %q", got)
+	}
+	h.clock = h.clock.Add(5 * time.Minute)
+	h.tick()
+	if got := h.m.View().WindowTitle; got != "Docket · doing Write 25m · past est 20m" {
+		t.Fatalf("title past its estimate = %q", got)
+	}
+}

@@ -94,6 +94,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private var count: String?
     private var doing: String?
+    private var doingPastEstimate = false
 
     /// The overdue count beside the icon, for when there is no Dock icon to
     /// carry it; nil shows the icon alone. VoiceOver already reads the count
@@ -105,8 +106,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     /// The row in hand beside the icon, as Docket names it in the terminal's
     /// title, so what is being done is seen from any app; nil when nothing is.
-    func showDoing(_ doing: String?) {
+    /// Past its estimate it is drawn in orange, as its row is in the warning
+    /// colour, since that is seen from the app the time is being lost in.
+    func showDoing(_ doing: String?, pastEstimate: Bool = false) {
         self.doing = (doing?.isEmpty ?? true) ? nil : doing
+        doingPastEstimate = pastEstimate && self.doing != nil
         render()
     }
 
@@ -120,7 +124,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         } else {
             statusItem.length = NSStatusItem.variableLength
             button.imagePosition = .imageLeading
-            button.title = parts.joined(separator: " · ")
+            let title = parts.joined(separator: " · ")
+            button.title = title
+            if doingPastEstimate, let doing {
+                // Only the row in hand is coloured: the count keeps the menu
+                // bar's own colour, which an attributed title must name.
+                let text = NSMutableAttributedString(
+                    string: title,
+                    attributes: [.font: NSFont.menuBarFont(ofSize: 0), .foregroundColor: NSColor.labelColor])
+                text.addAttribute(
+                    .foregroundColor, value: NSColor.systemOrange, range: NSRange(location: 0, length: (doing as NSString).length))
+                button.attributedTitle = text
+            }
         }
     }
 
@@ -129,6 +144,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     /// The row in hand shown beside the icon, or nil.
     var shownDoing: String? { doing }
+
+    /// Whether the row in hand is drawn as past its estimate.
+    var shownPastEstimate: Bool { doingPastEstimate }
+
+    /// Whether the terminal's title says the row in hand is past its
+    /// estimate, as `Docket · doing Draft report 45m · past est 30m`.
+    static func pastEstimate(inTitle title: String) -> Bool {
+        title.components(separatedBy: " · ").contains { $0.hasPrefix("past est ") }
+    }
 
     /// The widest the row in hand is drawn in the menu bar, in characters.
     static let doingWidth = 28

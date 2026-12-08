@@ -218,7 +218,9 @@ Draft report 25m · today 3`, or `2 doing` when there are several (SPEC.md's
 Behind other windows). The menu-bar icon shows that row beside it, up to 28
 characters, before any overdue count, and nothing when no row is doing, so what
 is in hand is seen from any app. It follows each title Docket sets, so it
-changes the minute the time does.
+changes the minute the time does. When the title says the row is past its
+estimate, in a part that begins `past est`, the row is drawn in orange and any
+count beside it keeps the menu bar's colour.
 
 ### Notices
 

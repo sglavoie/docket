@@ -135,7 +135,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
         }
         controller.onHiddenFailure = { [weak self] summary in self?.announceHiddenFailure(summary) }
         controller.onTitleChange = { [weak self] title in
-            self?.statusItem?.showDoing(StatusItemController.doing(inTitle: title))
+            self?.statusItem?.showDoing(
+                StatusItemController.doing(inTitle: title),
+                pastEstimate: StatusItemController.pastEstimate(inTitle: title))
         }
         terminal = controller
         controller.show()
@@ -594,7 +596,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
     private func syncStatusItem(to policy: DocketActivationPolicy) {
         guard policy.showsStatusItem != (statusItem != nil) else { return }
         statusItem = policy.showsStatusItem ? StatusItemController(delegate: self) : nil
-        statusItem?.showDoing(StatusItemController.doing(inTitle: terminal?.surfaceView?.title ?? ""))
+        let title = terminal?.surfaceView?.title ?? ""
+        statusItem?.showDoing(
+            StatusItemController.doing(inTitle: title),
+            pastEstimate: StatusItemController.pastEstimate(inTitle: title))
         showBadge()
     }
 

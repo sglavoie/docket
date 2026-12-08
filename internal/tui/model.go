@@ -146,8 +146,14 @@ type Model struct {
 	picksSent bool
 	// runs and spans are what the log says of tasks set doing and done, read
 	// with the picks; ratio is the pace read from spans, while ratioRead.
-	runs        map[string]*timedRun
-	spans       map[string]timedSpan
+	runs  map[string]*timedRun
+	spans map[string]timedSpan
+	// longs are the long runs the log has shown, and hours the clock hours
+	// read from them, while hoursRead.
+	longs       map[string]longRun
+	hours       [24]bool
+	hoursKnown  bool
+	hoursRead   bool
 	ratio       float64
 	ratioRead   bool
 	copyLoud    bool  // the copy was asked for, so its outcome is said

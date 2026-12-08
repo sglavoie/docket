@@ -144,7 +144,7 @@ func (m *Model) sayDodged(ids []string) {
 	said := ""
 	switch {
 	case len(dodged) == 1:
-		said = "picked on " + strconv.Itoa(days) + " days, never started: Enter, then o writes a smaller first step"
+		said = "picked on " + strconv.Itoa(days) + " days, never started: " + smallerStep
 	case len(dodged) > 1:
 		said = strconv.Itoa(len(dodged)) + keysIn(" rows picked on "+strconv.Itoa(dodgeDays)+" days or more, never started: `/dodged` lists them")
 	default:

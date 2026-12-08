@@ -36,7 +36,7 @@ func TestATaskPickedOnThreeDaysAndNeverStartedIsDodged(t *testing.T) {
 	h.clock = h.clock.Add(24 * time.Hour)
 	h.tick()
 	h.press("t", "t")
-	if got := h.msg(); !strings.HasSuffix(got, "picked on 3 days, never started: Enter, then o writes a smaller first step") {
+	if got := h.msg(); !strings.HasSuffix(got, "picked on 3 days, never started: "+smallerStep) {
 		t.Fatalf("msg = %q", got)
 	}
 	// Picking it again on the same day is no fresh day.

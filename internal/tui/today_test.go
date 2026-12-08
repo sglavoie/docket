@@ -98,12 +98,12 @@ func TestCarriedPickNamesASmallerStep(t *testing.T) {
 	h.clock = day.AddDate(0, 0, -2)
 	h.tick()
 	h.press("f", `"Today"`, "enter", "gg")
-	h.wantStatus("picked yesterday: Enter, then o writes a smaller first step")
+	h.wantStatus("picked yesterday: " + smallerStep)
 	// Three days, it names a smaller first step.
 	h.clock = day
 	h.tick()
 	h.press("f", `"Today"`, "enter", "gg")
-	h.wantStatus("picked 3 days ago: Enter, then o writes a smaller first step")
+	h.wantStatus("picked 3 days ago: " + smallerStep)
 	// A pick with a task under it has its first step.
 	h.press("j")
 	if h.on() != "Split" || h.status() != "" {
@@ -115,8 +115,9 @@ func TestCarriedPickNamesASmallerStep(t *testing.T) {
 		t.Fatalf("the outline's %q said %q", h.on(), h.status())
 	}
 	// Where its work was left off is said first.
+	h.m.Update(tea.WindowSizeMsg{Width: 140, Height: 16})
 	h.press("R", `"Next: call them"`, "enter", "f", `"Today"`, "enter", "gg")
-	h.wantStatus("left off: Next: call them · picked 3 days ago: Enter, then o writes a smaller first step")
+	h.wantStatus("left off: Next: call them · picked 3 days ago: " + smallerStep)
 }
 
 func TestTaskTooBigNamesASmallerStep(t *testing.T) {
@@ -125,13 +126,13 @@ func TestTaskTooBigNamesASmallerStep(t *testing.T) {
 	// Neither picked nor in hand, it says nothing.
 	h.wantStatus("")
 	h.press("t", "k", "t", "j", "k", "j")
-	h.wantStatus("est 4h and no step under it: Enter, then o writes a smaller first step")
+	h.wantStatus("est 4h and no step under it: " + smallerStep)
 	// Two hours is a block.
 	h.press("k")
 	h.wantStatus("")
 	// A row in hand is told the same, picked or not.
 	h.press("j", "t", "$", `"doing"`, "enter", "k", "j")
-	h.wantStatus("est 4h and no step under it: Enter, then o writes a smaller first step")
+	h.wantStatus("est 4h and no step under it: " + smallerStep)
 	// With a task under it, it has its first step.
 	h.press("o", "tab", `"A step"`, "esc", "k")
 	h.wantStatus("")

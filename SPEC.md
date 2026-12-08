@@ -425,7 +425,11 @@ parked work; a count of none is left out, so a quiet day reads `Docket`.
 The row in hand comes first, with how long it has been in hand as its row
 says it, as `Docket · doing Draft report 25m · today 3`, its text cut at 32
 characters, or how many rows are doing, as `2 doing`; Docket.app shows it
-beside its menu-bar icon. With `DOCKET_TINT=1`, which Docket.app sets, the
+beside its menu-bar icon. Once that row is past its estimate, as its row
+reads it, the title says so in a part of its own after it, as `Docket ·
+doing Draft report 45m · past est 30m · today 3`, since a title has no
+colour to say it in; Docket.app then draws the row in hand in orange, so
+an overrun is seen from the app the time is being lost in. With `DOCKET_TINT=1`, which Docket.app sets, the
 pane also sets palette entry 255 (OSC 4) to the colour of the project it is
 in, or to its own background outside one, each time that changes, and
 resets it on quitting, so Docket.app tints its title bar; Docket draws in
@@ -722,7 +726,9 @@ the cursor is on a pick still to do, or on a `doing` row, whose `#est` is
 past 2 hours with no task under it, the line says `est 4h and no step
 under it: Enter, then o writes a smaller first step`. With a pace (see Your
 pace), the size is read at it, and said too, as `est 1h30m, ≈ 3h at your
-pace, and no step under it: …`. Whatever else the
+pace, and no step under it: …`. Each cue that names a smaller first step
+ends with the form that says when the step starts, as `Enter, then o writes
+a smaller first step, as after lunch:: call Ana` (see Triggers). Whatever else the
 row has to say comes before it, each part set off by a dot: its left-off
 note, then its check (see Deliveries). Nothing moves and nothing is
 stored.
@@ -913,13 +919,44 @@ was hoped to take. No key is added and nothing is asked.
   (see Today) is read at it. The pick that takes Today past a day of
   estimate, 8 hours as `#est=1d` reads one, says so once, after anything
   else the key says: `Today holds ≈ 10h at your pace, more than a day`, or
-  `Today holds 9h est, more than a day` with no pace.
+  `Today holds 9h est, more than a day` with no pace. The row in hand is
+  past its estimate at it too (see On the row).
+- **By count.** Estimates say nothing of picks with none, so a day can be
+  too full with no hour counted. The pick that takes Today's picks not yet
+  closed past twice the usual day (see Header) says so, once, when the
+  estimate has not: `Today holds 7 picks, you usually finish 3 a day`. With
+  no usual day yet, it says nothing.
 - **When kept.** The pairs are read from the log with the picks dodged
   reads: once at launch and when the outline is read again after another
   window or a sync pass wrote to it, away from the keys (rule 5). Each
   change saved adds to them. A pair is known once, by its row and the
   moment it was done. The pace is worked out again only when a pair is
   added. Nothing is stored. A backend with no log has no pace.
+
+### Your hours
+
+Long work is not finished at every hour alike: a day has hours in which it
+gets done, and they are each person's own. Every start and finish is in the
+log, so the outline knows them, and "start here" reads them, so that those
+hours are not spent on small work nor the others on work that will not
+move. No key is added, nothing is asked and nothing is stored.
+
+- **A long run.** A task set `doing` and then `done` on the same day,
+  taking 30 minutes or more, estimated or not. The time is from the last
+  time it went doing, as a pair's is (see Your pace).
+- **The hours.** Each of the newest 30 long runs, once there are 10, counts
+  once in every clock hour it ran through. The hours counted at least half
+  as often as the busiest are the user's hours. When they cover more than
+  12 hours of the day, the day is worked evenly and has none to name.
+- **Where they are read.** "Start here" alone (see Coming back). In those
+  hours it names the first open, ready pick in Today whose `#est` is 30
+  minutes or more at the user's pace, as `start here: Draft report, long
+  work at an hour you finish it`. Outside them it names the first that
+  `/small` finds, as `start here: Email Ana, a small one outside the hours
+  you finish long work`. With no pick that suits the hour, Today's first is
+  named as before. Nothing is reordered (rule 2).
+- **When kept.** The runs are read from the log with the pairs, and the
+  hours worked out again only when a run is added (rule 5).
 
 ### Getting back
 
@@ -1496,7 +1533,8 @@ the next key; nothing is stored in the outline and no key is added.
   after time away (a launch after two days or more, or coming back to the window
   after a day or more), the first open, ready row `/small` finds, as `start here: Email
   Ana, a small one · /small lists more`, since a cold start stalls least
-  on a small step, else the first open, ready pick in Today's order, as `start here: Draft report,
+  on a small step, else the pick in Today that suits the hour (see Your
+  hours), else the first open, ready pick in Today's order, as `start here: Draft report,
   first in Today`, else the first open, ready row `/suggest` finds, as `start here:
   Call the bank · /suggest lists more`. A row waiting on someone else is
   never the one named, nor, with a context named, a row of another
@@ -1772,6 +1810,13 @@ and in the sidebar, and `:forget name` brings the built-in one back; a
 built-in one cannot be forgotten and says so, naming `:save`. They are
 not rows, so a new outline's `/next`, `/week` and `/done` are still saved
 beside them.
+
+`/slipping` is an alarm, and one that stands every day is soon not read.
+Every row in it says something of its own under the cursor, so the way to
+set the list down is said once, as the message of opening it with a row in
+it: `:all, then 7 Ctrl+A puts each day here off a week · . again · u brings
+them back`. It is a hint, not a second route: the keys are the ordinary
+ones, and a row with no day is passed over as `Ctrl+A` passes it.
 
 `:review` is a list of the active projects, the longest untouched first,
 each with how many tasks are left to do, or `∅`, and its age, in two
@@ -2386,6 +2431,28 @@ number means hours. Unreadable or negative values add nothing. The header
 sums estimates only for tasks left to do, writing hours and minutes, never
 days, rounded to the nearest minute after adding.
 
+### Triggers
+
+A step is begun more often when it says what sets it off: `after lunch::
+call Ana` is started by lunch ending, where `call Ana` waits to be
+remembered. So a title may lead with its trigger, ended by `::`.
+
+- **Read.** The trigger is the words up to and including the first that
+  ends in `::` after other characters, when a word follows it. One colon is
+  a title's own, so `Bug: crash on save` and `Re: invoice` have none, and a
+  heading still ends in its colon. A `::` standing alone, or ending the
+  title, is text.
+- **Drawn.** The trigger is in italic, in the row's own colours, and its
+  `::` is drawn as one colon: `after lunch: call Ana`. Every row reads it,
+  a task and a note alike, in outlines, lists and filters.
+- **Kept.** It is part of `text`, not a field: the edit line, `:export`,
+  `docket ls` and the pickers show `::` as typed, and the filter finds its
+  words as any others. Where a title is quoted, in a cue, a link, the
+  header, the window's title or the menu bar, it reads as its row does, with one colon.
+- **Not formatting.** `::` marks what a row is waiting for, as a colon marks
+  a heading; nothing else in a title is styled (see Not planned). It sets
+  no reminder and no time of day: the trigger is for the reader.
+
 Typed in a row, sigils become fields when the edit ends and may sit anywhere
 in the line; a repeated `@` or `$` takes the last. `A` opens a row showing its
 canonical line: text, `!`, `^`, `@YYYY-MM-DD`, tags, context, state. Deleting a sigil from
@@ -2474,7 +2541,9 @@ A `doing` row says how long it has been doing after its fields, dimmed and
 led by a dot as an age is in a list: `· 1h40m` when it went doing today,
 from one minute up, and `· doing since Nov 18` when it went doing on an earlier
 day, so a row left overnight is not read as worked on for 19 hours. With a
-readable `#est`, a duration past it takes the warning colour. It is read
+readable `#est`, a duration past it takes the warning colour: past what the
+estimate comes to at the user's pace, when there is one (see Your pace),
+since that is when the work has truly run over. It is read
 from `changed` and the clock when drawn, redrawn each minute, and said in
 the outline, lists and filters; a row closed or parked says none.
 A row with a body shows a dimmed `≡` right after its text, before any count

@@ -738,6 +738,31 @@ final class StatusItemTests: XCTestCase {
         XCTAssertEqual(controller.statusItem.length, NSStatusItem.squareLength)
     }
 
+    /// Past its estimate, as the title says in a part of its own, the row in
+    /// hand is drawn in orange and the count beside it is not.
+    func testTheRowInHandPastItsEstimateIsOrange() throws {
+        let past = "Docket · doing Draft report 45m · past est 30m · today 3"
+        XCTAssertTrue(StatusItemController.pastEstimate(inTitle: past))
+        XCTAssertEqual(StatusItemController.doing(inTitle: past), "Draft report 45m")
+        XCTAssertFalse(StatusItemController.pastEstimate(inTitle: "Docket · doing Draft report 25m · today 3"))
+        XCTAssertFalse(StatusItemController.pastEstimate(inTitle: "Docket · doing Go past est 30m"))
+
+        let controller = StatusItemController(delegate: FakeStatusDelegate())
+        controller.showDoing("Draft report 45m", pastEstimate: true)
+        controller.showCount("3")
+        let title = try XCTUnwrap(controller.statusItem.button?.attributedTitle)
+        XCTAssertEqual(title.string, "Draft report 45m · 3")
+        XCTAssertEqual(title.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor, .systemOrange)
+        XCTAssertEqual(title.attribute(.foregroundColor, at: title.length - 1, effectiveRange: nil) as? NSColor, .labelColor)
+        controller.showDoing("Draft report 5m")
+        XCTAssertFalse(controller.shownPastEstimate)
+        XCTAssertNotEqual(
+            controller.statusItem.button?.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor,
+            .systemOrange)
+        controller.showDoing(nil, pastEstimate: true)
+        XCTAssertFalse(controller.shownPastEstimate)
+    }
+
     /// The title bar takes a share of the project's colour, and none
     /// without one.
     func testTheTitleBarTakesTheProjectsTint() throws {

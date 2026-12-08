@@ -185,6 +185,31 @@ func (d *rowDraw) textStyle() string {
 	return ""
 }
 
+// triggerWords is how many of a title's words are its trigger: those up to
+// and including the first that ends in :: after other characters, when a
+// word follows it. `after lunch:: open the form` has two; a title with no
+// such word, or ending in it, has none.
+func triggerWords(words []string) int {
+	for i, w := range words[:max(len(words)-1, 0)] {
+		if len(w) > 2 && strings.HasSuffix(w, "::") {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// shownText is a title as it reads wherever it is quoted: a trigger's ::
+// as the one colon its row draws.
+func shownText(text string) string {
+	words := strings.Fields(text)
+	n := triggerWords(words)
+	if n == 0 {
+		return text
+	}
+	words[n-1] = strings.TrimSuffix(words[n-1], ":")
+	return strings.Join(words, " ")
+}
+
 // addText is the context, the text and the mark of a body. A match is drawn
 // with what the filter found in it.
 func (d *rowDraw) addText() {
@@ -202,12 +227,21 @@ func (d *rowDraw) addText() {
 		}
 		d.add(style, "["+d.l.Context+"]")
 	}
-	for i, w := range strings.Fields(d.l.Text) {
+	words := strings.Fields(d.l.Text)
+	trigger := triggerWords(words)
+	for i, w := range words {
+		style := d.tone(body)
 		if marked[i] {
-			d.add(mark+body, w)
-			continue
+			style = mark + body
 		}
-		d.add(d.tone(body), w)
+		if i < trigger {
+			// The trigger is set apart in italic, its :: drawn as one colon.
+			style += sgrItalic
+			if i == trigger-1 {
+				w = strings.TrimSuffix(w, ":")
+			}
+		}
+		d.add(style, w)
 	}
 	if text := d.r.Fields[fieldBody]; text != "" {
 		// A row with a body says so; a match found only there is drawn on it.
@@ -290,7 +324,7 @@ func (d *rowDraw) addBorrowed() {
 	if !ok {
 		return
 	}
-	via := ansi.Truncate(d.tree.Row(b.via).Text(), 20, "…")
+	via := ansi.Truncate(shownText(d.tree.Row(b.via).Text()), 20, "…")
 	if b.due < d.day {
 		d.add(d.tone(d.colors().warn), "· can't land "+via)
 		return
@@ -337,7 +371,7 @@ func (d *rowDraw) addLinks() {
 		// A link names the row it points at as that row reads now.
 		name := "gone"
 		if d.live(to) {
-			name = ansi.Truncate(d.tree.Row(to).Text(), 28, "…")
+			name = ansi.Truncate(shownText(d.tree.Row(to).Text()), 28, "…")
 		}
 		d.add(d.colors().dim, "→ "+name)
 	}
@@ -346,7 +380,7 @@ func (d *rowDraw) addLinks() {
 	switch from := d.pointers[d.r.ID]; len(from) {
 	case 0:
 	case 1:
-		d.add(d.colors().dim, "← "+ansi.Truncate(d.tree.Row(from[0]).Text(), 28, "…"))
+		d.add(d.colors().dim, "← "+ansi.Truncate(shownText(d.tree.Row(from[0]).Text()), 28, "…"))
 	default:
 		d.add(d.colors().dim, "← "+strconv.Itoa(len(from)))
 	}
@@ -394,7 +428,11 @@ func (d *rowDraw) addPlace() {
 func (d *rowDraw) dim() {
 	if d.at.query != "" && !d.at.matched[d.r.ID] {
 		for i := range d.words {
+			italic := strings.HasSuffix(d.words[i].style, sgrItalic)
 			d.words[i].style = d.colors().dim
+			if italic {
+				d.words[i].style += sgrItalic
+			}
 		}
 	}
 	if fade := d.closedFade(d.r); fade != "" && !d.onCursor && !d.picked[d.r.ID] {
@@ -701,7 +739,7 @@ func (m *Model) placeParts(p place) []string {
 		if r == nil {
 			break
 		}
-		name := r.Text()
+		name := shownText(r.Text())
 		if short := strings.TrimSuffix(name, ":"); short != "" {
 			name = short
 		}
@@ -2242,7 +2280,9 @@ func (m *Model) pulse() (string, *tea.ProgressBar) {
 
 // doingTitle names the row in hand for the terminal's title: `doing Draft
 // report 25m`, or `doing Draft report since Nov 20`, or how many rows are
-// doing when there are several; "" with none.
+// doing when there are several; "" with none. Past its estimate it adds a
+// part of its own, `· past est 30m`, which Docket.app reads to colour the
+// menu bar: a title has no colour to say it in.
 func (m *Model) doingTitle() string {
 	switch {
 	case m.doing == 0:
@@ -2255,9 +2295,13 @@ func (m *Model) doingTitle() string {
 		return ""
 	}
 	l := sigil.FromFields(r.Fields)
-	title := "doing " + ansi.Truncate(l.Text, 32, "…")
+	title := "doing " + ansi.Truncate(shownText(l.Text), 32, "…")
 	if age, ok := m.doingAge(m.doingRow, l); ok {
 		title += " " + strings.TrimPrefix(strings.TrimPrefix(age.text, "· "), "doing ")
+	}
+	if m.pastEst(m.doingRow, l) {
+		est, _ := estimateOf(l)
+		title += " · past est " + duration(est)
 	}
 	return title
 }

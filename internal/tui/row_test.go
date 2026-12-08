@@ -581,3 +581,34 @@ func TestHeadingProgressBarLightsAsARowCloses(t *testing.T) {
 		t.Fatalf("a finished heading's bar is not full:\n%s", h.rows())
 	}
 }
+
+// A title's words up to and including the first that ends in :: are its
+// trigger: drawn in italic, the :: as one colon, on a task and a note alike.
+func TestATriggerIsDrawnInItalicWithOneColon(t *testing.T) {
+	h := project(t).wide()
+	h.press("o", `"after lunch:: call Ana"`, "enter", `"a note:: of it $note"`, "enter", `"Bug: crash on save"`, "enter", `"no words after::"`, "esc")
+	if got := h.rowLine("call Ana"); !strings.HasSuffix(got, "○ after lunch: call Ana") {
+		t.Fatalf("trigger row = %q", got)
+	}
+	raw := h.m.View().Content
+	for _, w := range []string{"after", "lunch:", "note:"} {
+		if !strings.Contains(raw, sgrItalic+w+sgrReset) {
+			t.Fatalf("%q is not in italic:\n%q", w, raw)
+		}
+	}
+	// One colon is a title's own, and a :: with nothing after it is text.
+	if strings.Count(raw, sgrItalic) != 4 {
+		t.Fatalf("italic words = %d, want 4:\n%q", strings.Count(raw, sgrItalic), raw)
+	}
+	if got := h.rowLine("no words"); !strings.HasSuffix(got, "no words after::") {
+		t.Fatalf("a row ending in :: = %q", got)
+	}
+	// The text keeps what was typed, and a cue names it as its row reads.
+	h.press("k", "k", "k")
+	if got := h.m.tree.Row(h.m.current()).Text(); got != "after lunch:: call Ana" {
+		t.Fatalf("text = %q", got)
+	}
+	if got := h.m.named(h.m.current()); got != "after lunch: call Ana" {
+		t.Fatalf("named = %q", got)
+	}
+}

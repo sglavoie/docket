@@ -239,3 +239,24 @@ func TestSmallFindsWhatCanBeStartedCold(t *testing.T) {
 		"  ○ Call back #quick · Project",
 	)
 }
+
+// Every row in /slipping says something of its own under the cursor, so the
+// way to set the list down is said once, on arriving, and is the ordinary
+// keys.
+func TestSlippingNamesTheWayToSetItDown(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Alpha\n\tLate @2026-11-12\n\tLater")
+	h.press("F", `"/slipping"`, "enter")
+	if got := h.msg(); got != ":all, then 7 Ctrl+A puts each day here off a week · . again · u brings them back" {
+		t.Fatalf("msg = %q", got)
+	}
+	h.press(":", `"all"`, "enter", "7", "ctrl+a")
+	h.press("esc", "F", `"/slipping"`, "enter")
+	if got := h.rows(); strings.Contains(got, "Late") {
+		t.Fatalf("a deadline put off a week still slips:\n%s", got)
+	}
+	// With nothing slipping there is nothing to set down.
+	if got := h.msg(); strings.Contains(got, "Ctrl+A") {
+		t.Fatalf("an empty /slipping said %q", got)
+	}
+}

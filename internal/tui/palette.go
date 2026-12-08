@@ -20,6 +20,7 @@ const (
 	sgrReset     = "\x1b[0m"
 	sgrBold      = "\x1b[1m"
 	sgrReverse   = "\x1b[7m"
+	sgrItalic    = "\x1b[3m"
 	sgrUnderline = "\x1b[4m"
 )
 

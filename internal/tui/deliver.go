@@ -41,7 +41,7 @@ func (m *Model) named(id string) string {
 	if r == nil {
 		return ""
 	}
-	return ansi.Truncate(sigil.FromFields(r.Fields).Text, nameCells, "…")
+	return ansi.Truncate(shownText(sigil.FromFields(r.Fields).Text), nameCells, "…")
 }
 
 // byDay is a deadline as a cue says it: today, tomorrow, Fri or Nov 23, and
@@ -71,6 +71,11 @@ func (m *Model) colliding() string {
 	}
 	return strconv.Itoa(len(m.near)) + " due by " + m.nearBy() + " · first: " + m.named(m.near[0])
 }
+
+// smallerStep names the way to a first step small enough to start, and
+// the form that says when it starts: a step with a trigger is begun more
+// often than one without.
+const smallerStep = "Enter, then o writes a smaller first step, as after lunch:: call Ana"
 
 // rowSays is what the status line says of the cursor's row when nothing
 // else is to be said: where its work was left off, what to check before it
@@ -122,16 +127,16 @@ func (m *Model) rowSays(includeResume bool) string {
 		if paced {
 			big += ", ≈ " + duration(size) + " at your pace,"
 		}
-		said = append(said, big+" and no step under it: Enter, then o writes a smaller first step")
+		said = append(said, big+" and no step under it: "+smallerStep)
 	case whole && near && l.State != sigil.Doing:
 		said = append(said, due+"first step not written: Enter, then o")
 		due = ""
 	case whole && m.dodgedDays(r, l) > 0:
-		said = append(said, "picked on "+strconv.Itoa(m.dodgedDays(r, l))+" days, never started: Enter, then o writes a smaller first step")
+		said = append(said, "picked on "+strconv.Itoa(m.dodgedDays(r, l))+" days, never started: "+smallerStep)
 	case m.stuckPick() == 1:
-		said = append(said, "picked yesterday: Enter, then o writes a smaller first step")
+		said = append(said, "picked yesterday: "+smallerStep)
 	case m.stuckPick() > 1:
-		said = append(said, "picked "+strconv.Itoa(m.stuckPick())+" days ago: Enter, then o writes a smaller first step")
+		said = append(said, "picked "+strconv.Itoa(m.stuckPick())+" days ago: "+smallerStep)
 	}
 	if lends && due != "" {
 		said = append(said, strings.TrimSuffix(due, ", "))

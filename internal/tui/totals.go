@@ -106,8 +106,9 @@ func duration(minutes float64) string {
 
 // doingAge is what a doing row says of how long it has been doing: `· 1h40m`
 // when it went doing today, from one minute up, in the warning colour once
-// past a readable #est, and `· doing since Nov 18` when it went doing on an
-// earlier day. It is read from changed and the clock when drawn.
+// past a readable #est, read at the user's pace when there is one, and
+// `· doing since Nov 18` when it went doing on an earlier day. It is read
+// from changed and the clock when drawn.
 func (m *Model) doingAge(id string, l sigil.Line) (word, bool) {
 	since := m.changedAt(id)
 	if day := m.dayOf(since); day != m.dayOf(m.now()) {
@@ -118,10 +119,22 @@ func (m *Model) doingAge(id string, l sigil.Line) (word, bool) {
 		return word{}, false
 	}
 	style := m.colors().dim
-	if est, ok := estimateOf(l); ok && minutes > est {
+	if m.pastEst(id, l) {
 		style = m.colors().warn
 	}
 	return word{style, "· " + duration(minutes)}, true
+}
+
+// pastEst reports a row that went doing today and has been in hand longer
+// than its readable #est comes to at the user's pace.
+func (m *Model) pastEst(id string, l sigil.Line) bool {
+	since := m.changedAt(id)
+	est, ok := estimateOf(l)
+	if !ok || m.dayOf(since) != m.dayOf(m.now()) {
+		return false
+	}
+	size, _ := m.atYourPace(est)
+	return math.Floor(float64(m.now()-since)/60000) > size
 }
 
 // completionTime reports how long a finished row was marked doing:

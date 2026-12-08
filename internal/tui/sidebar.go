@@ -713,7 +713,7 @@ func (s *scanning) entries(projects []entry) []entry {
 
 // open shows a sidebar destination in the outline pane.
 func (m *Model) open(e entry) {
-	here := m.current()
+	here, slipping := m.current(), false
 	m.leave()
 	m.sel = e
 	m.zoom = nil
@@ -764,6 +764,7 @@ func (m *Model) open(e entry) {
 			}
 		}
 		m.refilter()
+		slipping = m.builtin(e.id) && e.id == "slipping"
 	case kindUnlocked:
 		m.sel.id = ""
 		m.at = place{list: kindUnlocked}
@@ -780,6 +781,9 @@ func (m *Model) open(e entry) {
 	m.arrive()
 	if e.kind == kindRow {
 		m.seek(e.id)
+	}
+	if slipping && len(m.vis) > 0 && !failing(m.msg) {
+		m.msg = keysIn(slippingHint)
 	}
 }
 
