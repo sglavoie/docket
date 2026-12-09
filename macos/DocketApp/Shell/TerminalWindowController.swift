@@ -40,31 +40,8 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
     /// returns to it.
     private(set) var restoresFullScreen = false
     private let container = NSStackView()
-    private(set) var notice: NSTextField?
-    private var noticeGeneration = 0
     var terminalBackground: NSColor?
     var tint: NSColor?
-
-    /// A refused desktop navigation remains visible beside the intact TUI.
-    /// This does not take keyboard focus or require dismissal.
-    func showNotice(_ message: String) {
-        noticeGeneration += 1
-        let generation = noticeGeneration
-        if notice == nil {
-            let label = NSTextField(wrappingLabelWithString: "")
-            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-            label.textColor = .secondaryLabelColor
-            container.addArrangedSubview(label)
-            notice = label
-        }
-        notice?.stringValue = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
-            guard let self, self.noticeGeneration == generation, let notice = self.notice else { return }
-            self.container.removeArrangedSubview(notice)
-            notice.removeFromSuperview()
-            self.notice = nil
-        }
-    }
 
     private(set) var failureBanner: NSView?
     /// While the banner shows, Return relaunches even with the dead surface

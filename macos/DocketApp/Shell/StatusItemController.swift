@@ -142,9 +142,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// The count shown beside the icon, or nil.
     var shownCount: String? { count }
 
-    /// The row in hand shown beside the icon, or nil.
-    var shownDoing: String? { doing }
-
     /// Whether the row in hand is drawn as past its estimate.
     var shownPastEstimate: Bool { doingPastEstimate }
 

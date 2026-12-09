@@ -43,7 +43,7 @@ final class PreferencesModel: ObservableObject {
     @Published var hotKey: HotKeyCombo? {
         didSet {
             guard hotKey != oldValue else { return }
-            DocketHotKeyPreference.save(hotKey, to: defaults)
+            HotKeyPreference.docket.save(hotKey, to: defaults)
             onHotKeyChange?(hotKey)
         }
     }
@@ -52,7 +52,7 @@ final class PreferencesModel: ObservableObject {
     @Published var captureHotKey: HotKeyCombo? {
         didSet {
             guard captureHotKey != oldValue else { return }
-            DocketCaptureHotKeyPreference.save(captureHotKey, to: defaults)
+            HotKeyPreference.capture.save(captureHotKey, to: defaults)
             onCaptureHotKeyChange?(captureHotKey)
         }
     }
@@ -295,8 +295,8 @@ final class PreferencesModel: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         activationPolicy = .load(from: defaults)
-        hotKey = DocketHotKeyPreference.load(from: defaults)
-        captureHotKey = DocketCaptureHotKeyPreference.load(from: defaults)
+        hotKey = HotKeyPreference.docket.load(from: defaults)
+        captureHotKey = HotKeyPreference.capture.load(from: defaults)
         defaultFontSize = DocketDefaultFontSize.load(from: defaults)
         terminalTheme = DocketTerminalThemePreference.load(from: defaults)
         availableThemes = TerminalTheme.available()

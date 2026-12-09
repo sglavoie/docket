@@ -86,7 +86,7 @@ struct PreferencesView: View {
         tabForm {
             Section {
                 LabeledContent("Show and hide Docket") {
-                    HotKeyRecorderView(combo: $model.hotKey, defaultCombo: DocketHotKeyPreference.default,
+                    HotKeyRecorderView(combo: $model.hotKey, defaultCombo: HotKeyPreference.docket.default,
                                        model: model, recorder: recorder, others: [captureRecorder])
                 }
                 if let problem = model.hotKeyProblem {
@@ -95,7 +95,7 @@ struct PreferencesView: View {
                 note("Works from any app. Pressing it while Docket is in front hides Docket. "
                     + "A Karabiner rule can send this same shortcut.")
                 LabeledContent("Quick capture") {
-                    HotKeyRecorderView(combo: $model.captureHotKey, defaultCombo: DocketCaptureHotKeyPreference.default,
+                    HotKeyRecorderView(combo: $model.captureHotKey, defaultCombo: HotKeyPreference.capture.default,
                                        model: model, recorder: captureRecorder, others: [recorder])
                 }
                 if let problem = model.captureHotKeyProblem {

@@ -190,16 +190,6 @@ extension TerminalWindowControllerTests {
         XCTAssertEqual(small.size, NSSize(width: 800, height: 600))
     }
 
-    func testNavigationNoticeKeepsTheSessionAndFocus() throws {
-        try start()
-        let surface = controller.surfaceView
-        let responder = controller.window.firstResponder
-        controller.showNotice("Close search in Docket, then try opening Today again.")
-        XCTAssertEqual(controller.notice?.stringValue, "Close search in Docket, then try opening Today again.")
-        XCTAssertTrue(controller.surfaceView === surface)
-        XCTAssertTrue(controller.window.firstResponder === responder)
-    }
-
     func testOnlyAPlainReturnOrEnterRelaunches() {
         XCTAssertTrue(TerminalWindowController.isRelaunchKey("\r", []))
         XCTAssertTrue(TerminalWindowController.isRelaunchKey("\u{3}", [.numericPad, .function]))

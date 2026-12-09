@@ -149,33 +149,6 @@ extension Ghostty {
             self.get("background", as: ghostty_config_color_s.self, initial: ghostty_config_color_s()).map(Ghostty.color)
         }
 
-        /// Ghostty has already resolved the named theme and any user config
-        /// into these effective colors. The first 16 palette entries are ANSI.
-        func themePalette(name: String) -> TerminalThemePalette? {
-            func color(_ key: String) -> String? {
-                get(key, as: ghostty_config_color_s.self, initial: .init()).map(Self.hex)
-            }
-            guard let background = color("background"), let foreground = color("foreground"),
-                  var ansi = get("palette", as: ghostty_config_palette_s.self, initial: .init()) else { return nil }
-            let colors = withUnsafePointer(to: &ansi.colors) { pointer in
-                pointer.withMemoryRebound(to: ghostty_config_color_s.self, capacity: 256) { entries in
-                    (0..<16).map { Self.hex(entries[$0]) }
-                }
-            }
-            return TerminalThemePalette(
-                name: name, background: background, foreground: foreground,
-                cursor: color("cursor-color") ?? foreground,
-                cursorText: color("cursor-text") ?? background,
-                selectionBackground: color("selection-background") ?? foreground,
-                selectionForeground: color("selection-foreground") ?? background,
-                palette: colors
-            )
-        }
-
-        private static func hex(_ color: ghostty_config_color_s) -> String {
-            String(format: "#%02x%02x%02x", color.r, color.g, color.b)
-        }
-
         private static func load(userConfig: URL?, overrides: ConfigOverrides) -> ghostty_config_t? {
             // A new config already holds Ghostty's built-in defaults.
             guard let cfg = ghostty_config_new() else {

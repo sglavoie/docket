@@ -82,7 +82,7 @@ final class StatusItemTests: XCTestCase {
         let capture = try XCTUnwrap(controller.menu.item(withTitle: "Quick Capture…"))
         XCTAssertEqual([toggle.keyEquivalent, capture.keyEquivalent], ["", ""])
 
-        delegate.toggleHotKey = DocketHotKeyPreference.default
+        delegate.toggleHotKey = HotKeyPreference.docket.default
         delegate.captureHotKey = HotKeyCombo(string: "opt+space")
         controller.refreshMenu()
         XCTAssertEqual(toggle.keyEquivalent, "t")

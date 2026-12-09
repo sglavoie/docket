@@ -283,12 +283,6 @@ final class GhosttyConfigTests: XCTestCase {
         XCTAssertEqual([background.r, background.g, background.b], [0x1E, 0x1E, 0x2E])
         let foreground = try XCTUnwrap(config.get("foreground", as: ghostty_config_color_s.self, initial: .init()))
         XCTAssertEqual([foreground.r, foreground.g, foreground.b], [0xCD, 0xD6, 0xF4])
-
-        let palette = try XCTUnwrap(config.themePalette(name: "Catppuccin Mocha"))
-        XCTAssertEqual(palette.background, "#1e1e2e")
-        XCTAssertEqual(palette.foreground, "#cdd6f4")
-        XCTAssertEqual(palette.palette.count, 16)
-        XCTAssertEqual(palette.palette[1], "#f38ba8")
     }
 
     func testAppCreatesGhosttyAppObject() {

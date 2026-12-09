@@ -64,25 +64,6 @@ struct TerminalTheme: Equatable {
     }
 }
 
-/// The colors Docket uses to repaint its own interface to match Ghostty.
-struct TerminalThemePalette: Encodable, Equatable {
-    let name: String
-    let background: String
-    let foreground: String
-    let cursor: String
-    let cursorText: String
-    let selectionBackground: String
-    let selectionForeground: String
-    let palette: [String]
-
-    enum CodingKeys: String, CodingKey {
-        case name, background, foreground, cursor, palette
-        case cursorText = "cursor_text"
-        case selectionBackground = "selection_background"
-        case selectionForeground = "selection_foreground"
-    }
-}
-
 enum DocketTerminalThemePreference {
     static let defaultsKey = "docketTerminalTheme"
 

@@ -17,14 +17,14 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
     }
 
     func testHotKeyDefaultsOnCanBeTurnedOffAndRoundTrips() {
-        XCTAssertEqual(DocketHotKeyPreference.load(from: defaults)?.string, "ctrl+opt+cmd+t")
-        DocketHotKeyPreference.save(nil, to: defaults)
-        XCTAssertNil(DocketHotKeyPreference.load(from: defaults))
-        DocketHotKeyPreference.save(HotKeyCombo(string: "shift+cmd+space"), to: defaults)
-        XCTAssertEqual(defaults.string(forKey: DocketHotKeyPreference.defaultsKey), "shift+cmd+space")
-        XCTAssertEqual(DocketHotKeyPreference.load(from: defaults)?.string, "shift+cmd+space")
-        defaults.set("shift+t", forKey: DocketHotKeyPreference.defaultsKey)
-        XCTAssertEqual(DocketHotKeyPreference.load(from: defaults), DocketHotKeyPreference.default)
+        XCTAssertEqual(HotKeyPreference.docket.load(from: defaults)?.string, "ctrl+opt+cmd+t")
+        HotKeyPreference.docket.save(nil, to: defaults)
+        XCTAssertNil(HotKeyPreference.docket.load(from: defaults))
+        HotKeyPreference.docket.save(HotKeyCombo(string: "shift+cmd+space"), to: defaults)
+        XCTAssertEqual(defaults.string(forKey: HotKeyPreference.docket.defaultsKey), "shift+cmd+space")
+        XCTAssertEqual(HotKeyPreference.docket.load(from: defaults)?.string, "shift+cmd+space")
+        defaults.set("shift+t", forKey: HotKeyPreference.docket.defaultsKey)
+        XCTAssertEqual(HotKeyPreference.docket.load(from: defaults), HotKeyPreference.docket.default)
     }
 
     func testActivationPolicyDefaultsToTheDockAndRoundTrips() {
@@ -272,7 +272,7 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
     func testTheModelStartsFromTheDefaultsAndSavesEachChange() {
         let model = PreferencesModel(defaults: defaults)
         XCTAssertEqual(model.activationPolicy, .dockAndMenuBar)
-        XCTAssertEqual(model.hotKey, DocketHotKeyPreference.default)
+        XCTAssertEqual(model.hotKey, HotKeyPreference.docket.default)
         XCTAssertEqual(model.binaryOverride, "")
         XCTAssertNil(model.binaryOverrideProblem)
         XCTAssertNil(model.defaultFontSize)
@@ -300,7 +300,7 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
         XCTAssertEqual(policies, [.menuBarOnly], "an unchanged value applies nothing")
         XCTAssertEqual(hotKeys, [nil])
         XCTAssertEqual(DocketActivationPolicy.load(from: defaults), .menuBarOnly)
-        XCTAssertNil(DocketHotKeyPreference.load(from: defaults))
+        XCTAssertNil(HotKeyPreference.docket.load(from: defaults))
         XCTAssertEqual(defaults.string(forKey: DocketBinaryResolver.overrideDefaultsKey), "/no/such/docket")
         XCTAssertNotNil(model.binaryOverrideProblem)
 
@@ -313,7 +313,7 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
     /// Restore Default shows while a shortcut is another combo or off, and
     /// never while recording.
     func testRestoreDefaultIsOfferedOnlyAwayFromTheDefault() throws {
-        for preset in [DocketHotKeyPreference.default, DocketCaptureHotKeyPreference.default] {
+        for preset in [HotKeyPreference.docket.default, HotKeyPreference.capture.default] {
             XCTAssertFalse(HotKeyRecorderView.offersRestoreDefault(combo: preset, default: preset, recording: false))
             XCTAssertTrue(HotKeyRecorderView.offersRestoreDefault(combo: nil, default: preset, recording: false))
             let other = try XCTUnwrap(HotKeyCombo(string: "ctrl+opt+f5"))

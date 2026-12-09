@@ -159,38 +159,25 @@ struct HotKeyCombo: Equatable, Hashable {
         Dictionary(uniqueKeysWithValues: keys.map { ($0.value.name, $0.key) })
 }
 
-/// The global shortcut preference, `UserDefaults` key `docketHotKey`. Absent
-/// means the default combo; an empty string means turned off; anything
-/// unparseable reads as the default.
-/// The quick-capture shortcut: `ctrl+opt+cmd+a` by default, after Docket's own
-/// `a`. Persisted in `UserDefaults` key `docketCaptureHotKey`, spelled and
-/// cleared like `docketHotKey`.
-enum DocketCaptureHotKeyPreference {
-    static let defaultsKey = "docketCaptureHotKey"
-    static let `default` = HotKeyCombo(string: "ctrl+opt+cmd+a")!
+/// A global shortcut preference in `UserDefaults`. Absent means the default
+/// combo; an empty string means turned off; anything unparseable reads as the
+/// default.
+struct HotKeyPreference {
+    let defaultsKey: String
+    let `default`: HotKeyCombo
 
-    static func load(from defaults: UserDefaults = .standard) -> HotKeyCombo? {
-        guard let stored = defaults.string(forKey: defaultsKey) else { return Self.default }
+    /// Docket's own window, `docketHotKey`.
+    static let docket = HotKeyPreference(defaultsKey: "docketHotKey", default: HotKeyCombo(string: "ctrl+opt+cmd+t")!)
+    /// Quick capture, `docketCaptureHotKey`: `a`, after Docket's own add key.
+    static let capture = HotKeyPreference(defaultsKey: "docketCaptureHotKey", default: HotKeyCombo(string: "ctrl+opt+cmd+a")!)
+
+    func load(from defaults: UserDefaults = .standard) -> HotKeyCombo? {
+        guard let stored = defaults.string(forKey: defaultsKey) else { return self.default }
         if stored.isEmpty { return nil }
-        return HotKeyCombo(string: stored) ?? Self.default
+        return HotKeyCombo(string: stored) ?? self.default
     }
 
-    static func save(_ combo: HotKeyCombo?, to defaults: UserDefaults = .standard) {
-        defaults.set(combo?.string ?? "", forKey: defaultsKey)
-    }
-}
-
-enum DocketHotKeyPreference {
-    static let defaultsKey = "docketHotKey"
-    static let `default` = HotKeyCombo(string: "ctrl+opt+cmd+t")!
-
-    static func load(from defaults: UserDefaults = .standard) -> HotKeyCombo? {
-        guard let stored = defaults.string(forKey: defaultsKey) else { return Self.default }
-        if stored.isEmpty { return nil }
-        return HotKeyCombo(string: stored) ?? Self.default
-    }
-
-    static func save(_ combo: HotKeyCombo?, to defaults: UserDefaults = .standard) {
+    func save(_ combo: HotKeyCombo?, to defaults: UserDefaults = .standard) {
         defaults.set(combo?.string ?? "", forKey: defaultsKey)
     }
 }
