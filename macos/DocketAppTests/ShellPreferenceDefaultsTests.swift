@@ -208,7 +208,6 @@ final class ShellPreferenceDefaultsTests: XCTestCase {
         let versions = [bundled.path: new, local.path: old]
 
         let model = PreferencesModel(defaults: defaults)
-        model.bundledBinaryPath = bundled.path
         model.localBinaryPath = local.path
         model.readVersion = { versions[$0].flatMap(DocketVersion.parse) }
         model.refreshBinaryStatus()

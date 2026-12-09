@@ -264,8 +264,7 @@ final class PreferencesModel: ObservableObject {
     @Published private(set) var runningBinaryNote: String?
     /// A second copy that disagrees with the running one, and what to do.
     @Published private(set) var binarySkewNote: String?
-    /// Where the bundled and `~/.local/bin` copies live; the app's own by default.
-    var bundledBinaryPath = Bundle.main.resourceURL?.appendingPathComponent("bin/docket").path
+    /// Where the `~/.local/bin` copy lives, to compare with the bundled one.
     var localBinaryPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/docket").path
     var readVersion: (String) -> DocketVersion? = { DocketVersion.read(binary: $0) }
 
