@@ -2,39 +2,40 @@ import AppKit
 import GhosttyKit
 import UserNotifications
 
-final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, StatusItemDelegate,
-    UNUserNotificationCenterDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     /// The launch-error window, when Docket could not start.
-    private(set) var launchErrorWindow: NSWindow?
+    var launchErrorWindow: NSWindow?
     /// The terminal whose first session found no Docket, kept for Try Again; nil
     /// once one has started.
-    private var stalledTerminal: TerminalWindowController?
-    private(set) var ghostty: Ghostty.App?
-    private(set) var terminal: TerminalWindowController?
+    var stalledTerminal: TerminalWindowController?
+    var ghostty: Ghostty.App?
+    var terminal: TerminalWindowController?
     let preferencesModel = PreferencesModel()
-    private var preferencesController: PreferencesWindowController?
-    private var preferences: NSWindow? { preferencesController?.window }
-    private(set) var statusItem: StatusItemController?
-    private(set) var hotKeys: HotKeyCenter?
-    private(set) var captureHotKeys: HotKeyCenter?
+    var preferencesController: PreferencesWindowController?
+    var preferences: NSWindow? { preferencesController?.window }
+    var statusItem: StatusItemController?
+    var hotKeys: HotKeyCenter?
+    var captureHotKeys: HotKeyCenter?
     let quickCapture = QuickCapturePanel()
     /// Reads `docket ls '@overdue'` for the badge.
     let overdue = DocketOverdueMonitor()
     /// Plan the day and Check in, each once a day.
     let notices = DocketNoticeMonitor()
     /// Which Docket the next session runs, asked again before each one.
-    private let sessionBinaries = DocketSessionBinaryStore()
+    let sessionBinaries = DocketSessionBinaryStore()
     /// The running Docket's `--version` line, for About.
-    private var docketVersionLine: String?
+    var docketVersionLine: String?
     /// Watches macOS's appearance for the terminal's colors.
-    private var appearanceObserver: NSKeyValueObservation?
-    private var appliedAppearance: DocketAppearanceScheme?
+    var appearanceObserver: NSKeyValueObservation?
+    var appliedAppearance: DocketAppearanceScheme?
     /// The appearance whose theme of a pair stays while following is off: the
     /// one at launch, or when following was turned off.
-    private var pinnedAppearance: DocketAppearanceScheme?
+    var pinnedAppearance: DocketAppearanceScheme?
+    /// The pending debounced reload of the environment overrides.
+    var pendingEnvironmentReload: DispatchWorkItem?
 
     /// A hosted test bundle launches this app too; it must not spawn Docket.
-    private static var isRunningTests: Bool {
+    static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
@@ -272,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
 
     /// Docket failed while its window was hidden: the window stays hidden with the
     /// banner waiting, and the Dock icon bounces once when there is one.
-    private func announceHiddenFailure(_ summary: String) {
+    func announceHiddenFailure(_ summary: String) {
         NSLog("Docket: %@", summary)
         if NSApp.activationPolicy() == .regular {
             NSApp.requestUserAttention(.informationalRequest)
@@ -286,7 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
     /// longer be found leaves the last one running; only a launch that never
     /// found one has nothing to show but the error, whose Try Again runs this
     /// again for the same start.
-    private func prepareSession(then ready: @escaping () -> Void) {
+    func prepareSession(then ready: @escaping () -> Void) {
         let searchPath = preferencesModel.effectiveEnvironment?.path ?? ""
         sessionBinaries.refresh(searchPath: searchPath) { [weak self] notFound in
             guard let self else { return }
@@ -325,7 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
     }
 
     /// Takes the Docket the next session runs: Preferences and About name it.
-    private func adopt(_ binary: DocketSessionBinary) {
+    func adopt(_ binary: DocketSessionBinary) {
         docketVersionLine = binary.version?.line
         preferencesModel.runningVersion = binary.version
         preferencesModel.runningFingerprint = binary.fingerprint
@@ -340,14 +341,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
 
     /// Reads again what Docket.app shows of the outline: the badge and the
     /// notices. Each reads only when it is on.
-    private func refreshReadings() {
+    func refreshReadings() {
         overdue.refresh()
         notices.refresh()
     }
 
     /// What `docket add` and `docket ls` run with: the session's Docket and the
     /// environment the next session would get. Nil before any Docket resolved.
-    private var commandTarget: DocketCommandTarget? {
+    var commandTarget: DocketCommandTarget? {
         guard let binary = sessionBinaries.current else { return nil }
         let environment = preferencesModel.effectiveEnvironment?.commandEnvironment ?? [:]
         return DocketCommandTarget(binary: binary.path, environment: environment)
@@ -385,7 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
 
     // MARK: Quick capture
 
-    private func capture(_ line: String, done: @escaping (DocketCaptureOutcome) -> Void) {
+    func capture(_ line: String, done: @escaping (DocketCaptureOutcome) -> Void) {
         guard let target = commandTarget else {
             done(.failed("Docket could not be found. Check Settings › Advanced."))
             return
@@ -406,14 +407,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
 
     /// Applies a changed theme or appearance setting: a reload recolors the open
     /// terminal without changing its zoom, and Docket is told to look again.
-    private func applyColors() {
+    func applyColors() {
         ghostty?.reloadConfig()
         DispatchQueue.main.async { [weak self] in self?.terminal?.surfaceView?.reportFocusAgain() }
     }
 
     /// macOS turned light or dark. A theme pair follows on its own through the
     /// surface's color scheme; the colors Docket.app names are reloaded.
-    private func appearanceChanged() {
+    func appearanceChanged() {
         // The surface's scheme first: it swaps a theme pair and tells Docket.
         terminal?.surfaceView?.syncColorScheme()
         let now = DocketAppearanceLaunch.scheme(
@@ -424,373 +425,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, St
             ghostty?.reloadConfig()
         }
         DispatchQueue.main.async { [weak self] in self?.terminal?.surfaceView?.reportFocusAgain() }
-    }
-
-    // MARK: Shell: status item, global shortcuts, preferences, badge
-
-    /// The pieces that work even when Docket itself could not start.
-    private func setUpShell() {
-        let model = preferencesModel
-        model.onActivationPolicyChange = { [weak self] in self?.applyActivationPolicy($0) }
-        model.onHotKeyChange = { [weak self] in self?.registerHotKey($0) }
-        model.onCaptureHotKeyChange = { [weak self] in self?.registerCaptureHotKey($0) }
-        model.onRecordingChange = { [weak self] recording in
-            guard let self else { return }
-            if recording {
-                self.hotKeys?.unregister()
-                self.captureHotKeys?.unregister()
-                self.refreshMenuShortcuts()
-            } else {
-                self.registerHotKeys()
-            }
-        }
-        model.onOpenGhosttyConfig = { Ghostty.App.openConfig() }
-        model.onReloadGhosttyConfig = { [weak self, weak model] in
-            let applied = self?.ghostty?.reloadConfig() ?? false
-            self?.refreshConfigFontSize()
-            model?.ghosttyConfigReport = GhosttyConfigReport(
-                applied: applied, diagnostics: applied ? self?.ghostty?.config.diagnostics ?? [] : []
-            )
-        }
-        model.onDockBadgeChange = { [weak self] _ in self?.overdue.refresh() }
-
-        quickCapture.submit = { [weak self] line, done in self?.capture(line, done: done) }
-        quickCapture.unavailableReason = { [weak self] in
-            guard let self, self.sessionBinaries.current == nil, self.terminal?.hasSession != true else { return nil }
-            return "Docket could not be found. Check Settings › Advanced."
-        }
-        quickCapture.onCaptured = { [weak self] in self?.refreshReadings() }
-        quickCapture.readPreview = { [weak self] line, done in
-            guard let target = self?.commandTarget else { return done(nil) }
-            DocketCommand.run(target, arguments: ["--capture-preview", line], timeout: 3) { result in
-                let preview = result.succeeded
-                    ? try? JSONDecoder().decode(DocketCapturePreview.self, from: Data(result.stdout.utf8))
-                    : nil
-                done(preview)
-            }
-        }
-        quickCapture.readVocabulary = { [weak self] done in
-            guard let target = self?.commandTarget else { return done(nil) }
-            DocketCommand.run(target, arguments: ["--capture-vocabulary"], timeout: 20) { result in
-                done(result.succeeded
-                    ? try? JSONDecoder().decode(DocketVocabulary.self, from: Data(result.stdout.utf8))
-                    : nil)
-            }
-        }
-        overdue.isEnabled = { [weak model] in model?.dockBadge ?? false }
-        overdue.target = { [weak self] in self?.commandTarget }
-        overdue.onChange = { [weak self] _ in self?.showBadge() }
-        overdue.start()
-
-        UNUserNotificationCenter.current().delegate = self
-        notices.target = { [weak self] in self?.commandTarget }
-        notices.preference = { [weak model] notice in
-            model?.notice(notice) ?? DocketNoticePreference(enabled: false, time: notice.defaultTime)
-        }
-        notices.onPermission = { [weak model] in model?.noticePermission = $0 }
-        notices.start()
-        model.onNoticeChange = { [weak self] in self?.notices.refresh() }
-
-        syncStatusItem(to: model.activationPolicy)
-        let hotKeys = HotKeyCenter()
-        hotKeys.onPress = { [weak self] in self?.toggleTerminal() }
-        self.hotKeys = hotKeys
-
-        let captureHotKeys = HotKeyCenter()
-        captureHotKeys.onPress = { [weak self] in self?.quickCapture.toggle() }
-        self.captureHotKeys = captureHotKeys
-        registerHotKeys()
-    }
-
-    /// The overdue count on the Dock icon, or beside the menu-bar icon when
-    /// there is no Dock icon.
-    private func showBadge() {
-        let placement = DocketBadgePlacement(
-            policy: preferencesModel.activationPolicy, enabled: preferencesModel.dockBadge, count: overdue.count
-        )
-        NSApp.dockTile.badgeLabel = placement.dock
-        statusItem?.showCount(placement.statusItem)
-        statusItem?.refreshSummary()
-    }
-
-    static let toggleHotKeyUse = "shows and hides Docket"
-    static let captureHotKeyUse = "opens quick capture"
-
-    /// Both shortcuts, the show/hide one first, so at launch it keeps a combo
-    /// they share.
-    private func registerHotKeys() {
-        applyHotKey(preferencesModel.hotKey)
-        applyCaptureHotKey(preferencesModel.captureHotKey)
-    }
-
-    /// A changed shortcut registers first and then the other again, so a
-    /// warning the old combo caused clears.
-    private func registerHotKey(_ combo: HotKeyCombo?) {
-        applyHotKey(combo)
-        applyCaptureHotKey(preferencesModel.captureHotKey)
-    }
-
-    private func registerCaptureHotKey(_ combo: HotKeyCombo?) {
-        applyCaptureHotKey(combo)
-        applyHotKey(preferencesModel.hotKey)
-    }
-
-    private func applyHotKey(_ combo: HotKeyCombo?) {
-        guard let hotKeys else { return }
-        preferencesModel.hotKeyProblem = Self.register(
-            combo, on: hotKeys, beside: captureHotKeys, otherUse: Self.captureHotKeyUse, menu: NSApp.mainMenu
-        )
-    }
-
-    private func applyCaptureHotKey(_ combo: HotKeyCombo?) {
-        guard let captureHotKeys else { return }
-        preferencesModel.captureHotKeyProblem = Self.register(
-            combo, on: captureHotKeys, beside: hotKeys, otherUse: Self.toggleHotKeyUse, menu: NSApp.mainMenu
-        )
-        refreshMenuShortcuts()
-    }
-
-    /// The status menu reads its shortcuts as it opens; the main menu is told.
-    private func refreshMenuShortcuts() {
-        MainMenu.showCaptureHotKey(captureHotKey, in: NSApp.mainMenu)
-    }
-
-    /// `register(_:on:beside:menu:)` beside one other shortcut.
-    static func register(
-        _ combo: HotKeyCombo?, on center: HotKeyCenter,
-        beside other: HotKeyCenter?, otherUse: String, menu: NSMenu?
-    ) -> String? {
-        register(combo, on: center, beside: [(other, otherUse)], menu: menu)
-    }
-
-    /// Registers `combo` on `center` and returns what Settings should say
-    /// about it. A combo another of Docket's shortcuts holds live, whose use
-    /// names it, or one Docket's `menu` or every app needs, is refused and left
-    /// unregistered.
-    static func register(
-        _ combo: HotKeyCombo?, on center: HotKeyCenter,
-        beside others: [(center: HotKeyCenter?, use: String)], menu: NSMenu?
-    ) -> String? {
-        var problem: String?
-        if let combo, let holder = others.first(where: { $0.center?.registeredCombo == combo }) {
-            problem = "\(combo.displayString) already \(holder.use). Choose another shortcut."
-        } else if let combo, let reserved = ReservedHotKeys.problem(for: combo, menu: menu) {
-            problem = reserved
-        }
-        if problem != nil {
-            center.unregister()
-        } else {
-            problem = center.register(combo).problem
-        }
-        if problem == nil, let combo, SystemHotKeys.conflicts(with: combo) {
-            problem = "macOS also uses \(combo.displayString) (System Settings › Keyboard › Keyboard Shortcuts); "
-                + "turn it off there, or choose another shortcut."
-        }
-        if let problem {
-            NSLog("Docket: hotkey: %@", problem)
-        }
-        return problem
-    }
-
-    /// Creates or removes the menu-bar icon.
-    private func syncStatusItem(to policy: DocketActivationPolicy) {
-        guard policy.showsStatusItem != (statusItem != nil) else { return }
-        statusItem = policy.showsStatusItem ? StatusItemController(delegate: self) : nil
-        let title = terminal?.surfaceView?.title ?? ""
-        statusItem?.showDoing(
-            StatusItemController.doing(inTitle: title),
-            pastEstimate: StatusItemController.pastEstimate(inTitle: title))
-        showBadge()
-    }
-
-    /// Switched live. Changing the policy can drop the app's activation, so
-    /// the window the change was made from is brought back.
-    private func applyActivationPolicy(_ policy: DocketActivationPolicy) {
-        NSApp.setActivationPolicy(policy.appKitPolicy)
-        syncStatusItem(to: policy)
-        // The count moves between the Dock icon and the menu-bar icon.
-        showBadge()
-        let front = [preferences, terminal?.window, launchErrorWindow].compactMap { $0 }.first { $0.isVisible }
-        DispatchQueue.main.async {
-            NSApp.activate(ignoringOtherApps: true)
-            front?.makeKeyAndOrderFront(nil)
-        }
-    }
-
-    /// Applies a changed default zoom now: the reload makes it the size Cmd+0
-    /// returns to, and resetting moves the running terminal there even when
-    /// it was zoomed, which a reload alone would preserve.
-    private func applyDefaultFontSize() {
-        guard let ghostty, ghostty.reloadConfig() else { return }
-        terminal?.surfaceView?.performBindingAction("reset_font_size")
-        refreshConfigFontSize()
-    }
-
-    private var pendingEnvironmentReload: DispatchWorkItem?
-
-    /// Each keystroke in an environment field changes the overrides; the
-    /// config is reloaded once typing pauses rather than per key.
-    private func scheduleEnvironmentReload() {
-        pendingEnvironmentReload?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.flushEnvironmentReload() }
-        pendingEnvironmentReload = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
-    }
-
-    private func flushEnvironmentReload() {
-        guard let pending = pendingEnvironmentReload else { return }
-        pending.cancel()
-        pendingEnvironmentReload = nil
-        ghostty?.reloadConfig()
-        refreshReadings()
-    }
-
-    /// What Preferences shows while no default zoom is set. With one set the
-    /// loaded config carries it, so the last config-only value is kept.
-    private func refreshConfigFontSize() {
-        guard preferencesModel.defaultFontSize == nil,
-              let size = ghostty?.config.get("font-size", as: Float.self, initial: 0), size > 0 else { return }
-        preferencesModel.configFontSize = size
-    }
-
-    // MARK: StatusItemDelegate
-
-    var isTerminalFrontmost: Bool {
-        guard let terminal else { return false }
-        return TerminalToggle.action(
-            appIsActive: NSApp.isActive,
-            windowIsVisible: terminal.window.isVisible,
-            windowIsKey: terminal.window.isKeyWindow
-        ) == .hide
-    }
-
-    var canRelaunchTerminal: Bool { terminal != nil }
-
-    var isLaunchAtLoginEnabled: Bool { LoginItem.isEnabled }
-
-    var overdueSummary: String? {
-        preferencesModel.dockBadge ? DocketOverdue.summary(overdue.count) : nil
-    }
-
-    var toggleHotKey: HotKeyCombo? { hotKeys?.registeredCombo }
-
-    var captureHotKey: HotKeyCombo? { captureHotKeys?.registeredCombo }
-
-    /// The global shortcut and a left click on the status item: show and
-    /// focus Docket, or hide it when it is already in front.
-    func toggleTerminal() {
-        guard let terminal else {
-            // Docket could not start; its launch error is what there is to show.
-            showLaunchErrorAgain()
-            return
-        }
-        if isTerminalFrontmost {
-            terminal.hide()
-        } else {
-            terminal.show()
-        }
-    }
-
-    func relaunchTerminal() {
-        terminal?.relaunch()
-    }
-
-    func toggleLaunchAtLogin() {
-        guard let failure = preferencesModel.setLaunchAtLogin(!LoginItem.isEnabled) else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Couldn't change Launch at Login"
-        alert.informativeText = failure
-        alert.runModal()
-    }
-
-    /// Replaces any launch error showing. Open Settings… is always offered,
-    /// since a binary override or the environment may be what is wrong; Try
-    /// Again only when `tryAgain` can start what failed.
-    func showLaunchError(title: String, message: String, tryAgain: (() -> Void)? = nil) {
-        closeLaunchError()
-        let window = LaunchErrorWindow.make(
-            title: title,
-            message: message,
-            openSettings: { [weak self] in self?.showPreferences(nil) },
-            tryAgain: tryAgain
-        )
-        window.makeKeyAndOrderFront(nil)
-        launchErrorWindow = window
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    /// With no terminal, the launch error is what there is to show.
-    private func showLaunchErrorAgain() {
-        NSApp.activate(ignoringOtherApps: true)
-        launchErrorWindow?.makeKeyAndOrderFront(nil)
-    }
-
-    private func closeLaunchError() {
-        launchErrorWindow?.orderOut(nil)
-        launchErrorWindow = nil
-    }
-
-    // MARK: GhosttyAppDelegate
-
-    func ghosttyApp(_ app: Ghostty.App, perform action: ghostty_action_s, target: ghostty_target_s) -> Bool {
-        switch action.tag {
-        case GHOSTTY_ACTION_SET_TITLE:
-            guard let ptr = action.action.set_title.title else { return false }
-            let title = String(cString: ptr)
-            // The callback may run off the main thread; AppKit may not.
-            DispatchQueue.main.async { [weak self] in self?.terminal?.surfaceView?.setTitle(title) }
-            return true
-        case GHOSTTY_ACTION_MOUSE_SHAPE:
-            let shape = action.action.mouse_shape
-            onMain { [weak self] in self?.terminal?.surfaceView?.setCursorShape(shape) }
-            return true
-        case GHOSTTY_ACTION_MOUSE_VISIBILITY:
-            let visible = action.action.mouse_visibility == GHOSTTY_MOUSE_VISIBLE
-            onMain { [weak self] in self?.terminal?.surfaceView?.setCursorVisibility(visible) }
-            return true
-        case GHOSTTY_ACTION_CONFIG_CHANGE:
-            guard let background = TerminalWindowController.background(of: action.action.config_change) else { return true }
-            onMain { [weak self] in self?.terminal?.setTerminalBackground(background) }
-            return true
-        case GHOSTTY_ACTION_COLOR_CHANGE:
-            let change = action.action.color_change
-            onMain { [weak self] in self?.terminal?.colorChanged(change) }
-            return true
-        case GHOSTTY_ACTION_CELL_SIZE:
-            onMain { [weak self] in self?.terminal?.cellSizeChanged() }
-            return true
-        case GHOSTTY_ACTION_RENDERER_HEALTH:
-            if action.action.renderer_health != GHOSTTY_RENDERER_HEALTH_HEALTHY {
-                NSLog("Docket: renderer reported unhealthy")
-            }
-            return true
-        case GHOSTTY_ACTION_CLOSE_WINDOW:
-            onMain { [weak self] in self?.terminal?.hide() }
-            return true
-        case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
-            // Handled even with the window hidden: returning true tells Ghostty
-            // the host shows the exit, so it writes nothing into the terminal.
-            let surface = target.tag == GHOSTTY_TARGET_SURFACE ? target.target.surface : nil
-            onMain { [weak self] in self?.terminal?.childExited(surface: surface) }
-            return true
-        default:
-            // The surface view owns the rest once it exists.
-            return false
-        }
-    }
-
-    /// Actions arrive from `ghostty_app_tick` on the main thread; anything
-    /// else is hopped there, since AppKit is main-thread only.
-    private func onMain(_ work: @escaping () -> Void) {
-        if Thread.isMainThread {
-            work()
-        } else {
-            DispatchQueue.main.async(execute: work)
-        }
-    }
-
-    func ghosttyApp(_ app: Ghostty.App, closeSurface host: GhosttySurfaceHost?, needsConfirm: Bool) {
-        onMain { [weak self] in self?.terminal?.closeRequested(host: host) }
     }
 }

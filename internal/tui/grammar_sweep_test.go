@@ -1,0 +1,369 @@
+package tui
+
+import (
+	tea "charm.land/bubbletea/v2"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestVSweepsASelection(t *testing.T) {
+	picks := func(h *harness, indices ...int) {
+		t.Helper()
+		want := make([]string, 0, len(indices))
+		for _, i := range indices {
+			want = append(want, h.m.vis[i].id)
+		}
+		if len(h.m.picked) != len(want) {
+			t.Fatalf("picks = %v, want rows %v", h.m.picked, indices)
+		}
+		for _, id := range want {
+			if !h.m.picked[id] {
+				t.Fatalf("missing pick %s in %v", id, h.m.picked)
+			}
+		}
+	}
+
+	t.Run("grows shrinks crosses anchor and ends", func(t *testing.T) {
+		h := countOutline(t, 5)
+		h.press("j", "V", "j", "j")
+		picks(h, 1, 2, 3)
+		h.want("  ○ Task 00", " ┃○ Task 01", " ┃○ Task 02", "▌┃○ Task 03", "  ○ Task 04")
+		h.press("k")
+		picks(h, 1, 2)
+		h.press("3", "k")
+		picks(h, 0, 1)
+		h.press("j", "j", "V", "j")
+		picks(h, 1, 2)
+		if h.m.sweep != "" || h.m.cursor != 3 {
+			t.Fatal("V did not end the sweep")
+		}
+		h.press("esc")
+		picks(h)
+	})
+
+	t.Run("delete to end is one undo step", func(t *testing.T) {
+		h := countOutline(t, 5)
+		h.press("j", "V", "G")
+		picks(h, 1, 2, 3, 4)
+		before := len(h.m.undo)
+		h.press("d")
+		if h.m.sweep != "" {
+			t.Fatal("operator prefix left the sweep live")
+		}
+		h.press("d")
+		h.want("▌ ○ Task 00")
+		if len(h.m.undo) != before+1 {
+			t.Fatal("swept delete was not one undo step")
+		}
+		h.press("u")
+		h.want("  ○ Task 00", "▌ ○ Task 01", "  ○ Task 02", "  ○ Task 03", "  ○ Task 04")
+	})
+
+	t.Run("counted motion closes three rows", func(t *testing.T) {
+		h := countOutline(t, 4)
+		h.press("V", "2", "j", "x")
+		h.want(" ┃✓ Task 00", " ┃✓ Task 01", "▌┃✓ Task 02", "  ○ Task 03")
+		h.press("j")
+		picks(h, 0, 1, 2)
+		h.press("u", "esc")
+		h.want("▌ ○ Task 00", "  ○ Task 01", "  ○ Task 02", "  ○ Task 03")
+	})
+
+	t.Run("earlier picks survive shrinking and v still toggles", func(t *testing.T) {
+		h := countOutline(t, 5)
+		h.press("v", "j", "v", "k", "k", "V", "3", "j", "3", "k")
+		picks(h, 0, 1, 2)
+		h.press("v", "j")
+		picks(h, 0, 2)
+		if h.m.cursor != 3 || h.m.sweep != "" {
+			t.Fatal("v did not toggle, advance and end the sweep")
+		}
+		h.press("V", "g", "esc", "j")
+		picks(h)
+		if h.m.sweep != "" {
+			t.Fatal("Esc left a sweep live")
+		}
+	})
+
+	t.Run("all motions and aliases", func(t *testing.T) {
+		h := countOutline(t, 12)
+		h.press("V")
+		for _, step := range []struct {
+			keys []string
+			code rune
+			last int
+		}{
+			{keys: []string{"2", "ctrl+d"}, last: 10},
+			{keys: []string{"ctrl+u"}, last: 5},
+			{keys: []string{"ctrl+f"}, last: 11},
+			{keys: []string{"ctrl+b"}, last: 1},
+			{keys: []string{"2", "down"}, last: 3},
+			{keys: []string{"up"}, last: 2},
+			{keys: []string{"2", "g", "g"}, last: 1},
+			{keys: []string{"g", "g"}, last: 0},
+			{keys: []string{"G"}, last: 11},
+			{code: tea.KeyHome, last: 0},
+			{code: tea.KeyEnd, last: 11},
+			{code: tea.KeyPgUp, last: 1},
+			{code: tea.KeyPgDown, last: 11},
+		} {
+			h.press(step.keys...)
+			if step.code != 0 {
+				h.m.Update(tea.KeyPressMsg{Code: step.code})
+			}
+			indices := make([]int, step.last+1)
+			for i := range indices {
+				indices[i] = i
+			}
+			picks(h, indices...)
+		}
+	})
+
+	t.Run("filter leaves dimmed ancestors unselected", func(t *testing.T) {
+		h := start(t)
+		h.press("o", `"First #hit"`, "esc", "o", `"Heading:"`, "esc", "o", `"Second #hit"`, "esc", ">", ">")
+		h.press("/", `"#hit"`, "enter", "V", "G")
+		picks(h, 0, 2)
+		h.press("k")
+		picks(h, 0)
+		h.press("esc", "V") // Starting on a dimmed ancestor also skips it.
+		picks(h)
+		h.press("j")
+		picks(h, 2)
+	})
+
+	t.Run("lists flat filters and destination resets", func(t *testing.T) {
+		h := countOutline(t, 4)
+		h.press("4", "t", "f", `"Today"`, "enter", "V", "2", "j")
+		picks(h, 0, 1, 2)
+		h.press("/", `"Task"`, "ctrl+t", "enter", "V", "j")
+		picks(h, 0, 1)
+		h.press("f", "enter", "j") // Back to the project.
+		picks(h)
+		h.press("V", "f", `"Today"`, "enter", "j")
+		picks(h)
+		h.press("V", "/")
+		h.m.Update(tea.PasteMsg{Content: "Task"})
+		h.press("enter", "j")
+		picks(h)
+		if h.m.sweep != "" {
+			t.Fatal("filter paste retained a sweep")
+		}
+	})
+
+	t.Run("non motions end sweep and count cancellation keeps picks", func(t *testing.T) {
+		for _, k := range []string{"h", "l", "q", "A", "tab", "#"} {
+			h := countOutline(t, 4)
+			h.press("V", "j", k)
+			if h.m.sweep != "" {
+				t.Fatalf("%s left a live sweep", k)
+			}
+			picks(h, 0, 1)
+		}
+		h := countOutline(t, 4)
+		h.press("V", "j", "3", "esc", "j")
+		picks(h, 0, 1)
+		h.press("esc")
+		picks(h)
+	})
+
+	t.Run("empty pane and cached visible rows", func(t *testing.T) {
+		h := start(t)
+		h.press("V", "j", "G")
+		picks(h)
+		if h.m.sweep != "" {
+			t.Fatal("empty pane started a sweep")
+		}
+		h = countOutline(t, 12)
+		h.m.vis[11].depth = 99
+		before := len(h.m.undo)
+		for _, tok := range []string{"V", "2", "j", "k", "G", "g", "g", "V", "j"} {
+			h.m.Update(key(tok))
+			if h.m.vis[11].depth != 99 || len(h.m.undo) != before {
+				t.Fatalf("%s rebuilt the outline or changed history", tok)
+			}
+		}
+	})
+}
+
+func TestDeleteAndCopyTakeMotions(t *testing.T) {
+	for _, tc := range []struct {
+		name, finish, text string
+		child              bool
+		remaining          int
+	}{
+		{"dd captures subtree before deleting", "d", "Task 00\n\tTask 01\n", true, 2},
+		{"dj captures range before deleting", "j", "Task 00\nTask 01\n", false, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := countOutline(t, 4)
+			if tc.child {
+				h.press("j", ">", ">", "g", "g")
+			}
+			ids := []string{h.m.vis[0].id, h.m.vis[1].id}
+			before, undo := h.rows(), len(h.m.undo)
+			for i, tok := range []string{"d", tc.finish} {
+				_, cmd := h.m.Update(key(tok))
+				if got := clipboardMessages(t, cmd, tc.text); got != i {
+					t.Fatalf("key %d (%s) emitted %d clipboard messages, want %d", i, tok, got, i)
+				}
+				if i == 0 && (h.m.register != "" || h.rows() != before || len(h.m.undo) != undo) {
+					t.Fatal("pending d changed rows, history or register")
+				}
+			}
+			if h.m.register != tc.text || len(h.m.undo) != undo+1 || len(h.m.vis) != tc.remaining {
+				t.Fatalf("delete: register %q, history %d, visible %d", h.m.register, len(h.m.undo), len(h.m.vis))
+			}
+			for _, id := range ids {
+				if h.m.live(id) {
+					t.Fatalf("deleted row %s is still live", id)
+				}
+			}
+			h.want("▌ ○ Task 02", "  ○ Task 03")
+			_, cmd := h.m.Update(tea.WindowSizeMsg{Width: h.m.width, Height: h.m.height})
+			if clipboardMessages(t, cmd, tc.text) != 0 {
+				t.Fatal("resize delivered a duplicate clipboard command")
+			}
+			_, cmd = h.m.Update(key("u"))
+			if clipboardMessages(t, cmd, tc.text) != 0 || h.rows() != before || h.m.register != tc.text || len(h.m.undo) != undo {
+				t.Fatal("one undo did not restore both rows while keeping the register")
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		keys               string
+		start, first, last int
+	}{
+		{"dG", 2, 2, 6}, {"dgg", 3, 0, 3}, {"d2j", 0, 0, 2},
+		{"2dj", 0, 0, 2}, {"2d2j", 0, 0, 4}, {"3dd", 0, 0, 2},
+		{"d3j", 0, 0, 3}, {"3dj", 0, 0, 3}, {"2d2k", 5, 1, 5},
+	} {
+		t.Run(tc.keys, func(t *testing.T) {
+			h := countOutline(t, 7)
+			h.m.cursor = tc.start
+			before := len(h.m.undo)
+			var expected strings.Builder
+			for i := tc.first; i <= tc.last; i++ {
+				fmt.Fprintf(&expected, "Task %02d\n", i)
+			}
+			h.press(`"` + tc.keys + `"`)
+			if len(h.m.vis) != 7-(tc.last-tc.first+1) || h.m.register != expected.String() || len(h.m.undo) != before+1 {
+				t.Fatalf("wrong delete range: %s, register %q", h.rows(), h.m.register)
+			}
+			h.press("u")
+			if len(h.m.vis) != 7 || h.m.register != expected.String() {
+				t.Fatal("undo did not restore range and retain register")
+			}
+		})
+	}
+
+	t.Run("copy waits keeps cursor and has no undo", func(t *testing.T) {
+		h := countOutline(t, 4)
+		copyThroughUpdate(t, h, "Task 00\n", 1)
+		before, undo := h.rows(), len(h.m.undo)
+		for i, tok := range []string{"y", "j"} {
+			_, cmd := h.m.Update(key(tok))
+			if clipboardMessages(t, cmd, "Task 00\nTask 01\n") != i {
+				t.Fatal("yj clipboard delivery")
+			}
+		}
+		if h.msg() != "copied 2 rows" || h.rows() != before || len(h.m.undo) != undo || h.m.register != "Task 00\nTask 01\n" {
+			t.Fatal("yj changed rows/cursor/history or failed to copy")
+		}
+		for _, cancel := range []string{"esc", "x", "tab", "d", "h", "V"} {
+			for _, tok := range []string{"y", cancel} {
+				_, cmd := h.m.Update(key(tok))
+				if clipboardMessages(t, cmd, "") != 0 {
+					t.Fatal("cancelled copy emitted a command")
+				}
+			}
+			if h.rows() != before || len(h.m.undo) != undo || h.m.register != "Task 00\nTask 01\n" || h.m.operator != "" || h.m.sideFocus || h.m.sweep != "" {
+				t.Fatalf("%s did not cancel only the operator", cancel)
+			}
+		}
+	})
+
+	t.Run("selection refuses motions and accepts doubled operators", func(t *testing.T) {
+		h := countOutline(t, 4)
+		h.press("V", "j")
+		before, undo := h.rows(), len(h.m.undo)
+		for _, op := range []string{"d", "y"} {
+			for _, tok := range []string{op, "j"} {
+				_, cmd := h.m.Update(key(tok))
+				if clipboardMessages(t, cmd, "") != 0 {
+					t.Fatal("refused operator copied")
+				}
+			}
+			if !strings.Contains(h.msg(), "a motion cannot act on a selection") || h.rows() != before || len(h.m.undo) != undo || h.m.sweep != "" {
+				t.Fatal("operator motion was not refused or sweep stayed live")
+			}
+		}
+		copyThroughUpdate(t, h, "Task 00\nTask 01\n", 2)
+		h.press("d", "d", "u")
+		if len(h.m.vis) != 4 || h.m.register != "Task 00\nTask 01\n" {
+			t.Fatal("selection delete/undo")
+		}
+	})
+
+	t.Run("motion aliases and counted copy", func(t *testing.T) {
+		for _, tc := range []struct {
+			motion      string
+			code        rune
+			first, last int
+		}{
+			{"down", 0, 6, 7}, {"up", 0, 5, 6},
+			{"ctrl+d", 0, 6, 11}, {"ctrl+u", 0, 1, 6},
+			{"ctrl+f", 0, 6, 11}, {"ctrl+b", 0, 0, 6},
+			{"", tea.KeyPgDown, 6, 11}, {"", tea.KeyPgUp, 0, 6},
+			{"", tea.KeyHome, 0, 6}, {"", tea.KeyEnd, 6, 11},
+		} {
+			h := countOutline(t, 12)
+			h.m.cursor = 6
+			h.press("y")
+			msg := tea.KeyPressMsg{Code: tc.code}
+			if tc.motion != "" {
+				msg = key(tc.motion)
+			}
+			_, cmd := h.m.Update(msg)
+			var expected strings.Builder
+			for i := tc.first; i <= tc.last; i++ {
+				fmt.Fprintf(&expected, "Task %02d\n", i)
+			}
+			if clipboardMessages(t, cmd, expected.String()) != 1 || h.m.cursor != 6 || h.m.register != expected.String() {
+				t.Fatalf("motion %s/%d failed", tc.motion, tc.code)
+			}
+		}
+		h := countOutline(t, 7)
+		h.press("3", "y", "y")
+		if h.msg() != "copied 3 rows" {
+			t.Fatal(h.msg())
+		}
+		h.press("2", "y")
+		if h.m.pending() != "2y" {
+			t.Fatal(h.m.pending())
+		}
+		h.press("2", "j")
+		if h.msg() != "copied 5 rows" || h.m.cursor != 0 {
+			t.Fatal(h.msg())
+		}
+		h.press(`"999999999999999999999d999999999999999999999j"`)
+		if len(h.m.vis) != 0 {
+			t.Fatal("multiplied count overflowed")
+		}
+	})
+
+	t.Run("filter leaves dimmed ancestors out", func(t *testing.T) {
+		h := start(t)
+		h.press("o", `"First #hit"`, "esc", "o", `"Heading:"`, "esc", "o", `"Second #hit"`, "esc", ">", ">")
+		h.press("/", `"#hit"`, "enter", "d", "G")
+		if h.m.register != "First #hit\n// Second #hit\n" {
+			t.Fatal(h.m.register)
+		}
+		h.press("esc")
+		h.want("▌ · Heading:")
+		h.press("u")
+		h.want("▌ · First #hit", "  ▾ Heading:", "    · Second #hit")
+	})
+}
