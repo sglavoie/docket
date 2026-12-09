@@ -260,35 +260,50 @@ func (m *Model) focusedResume() string {
 // Each candidate must be open and ready.
 func (m *Model) startHere(away bool) string {
 	m.scan()
-	open := func(id string) bool {
-		return m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open && !m.elsewhere(id)
+	m.startRow = ""
+	say := func(id, reason string) string {
+		m.startRow = id
+		return keysIn("start here (`gs`): ") + m.named(id) + reason
 	}
 	for _, id := range m.near {
-		if open(id) {
-			return "start here: " + m.named(id) + ", " + m.dueSays(id)
+		if m.canStart(id) {
+			return say(id, ", "+m.dueSays(id))
 		}
 	}
 	if away {
 		for _, id := range m.found(builtinQuery("small")) {
-			if open(id) {
-				return "start here: " + m.named(id) + keysIn(", a small one · `/small` lists more")
+			if m.canStart(id) {
+				return say(id, keysIn(", a small one · `/small` lists more"))
 			}
 		}
 	}
-	if said := m.startByHour(open); said != "" {
-		return said
+	if id, reason := m.startByHour(); id != "" {
+		return say(id, reason)
 	}
 	for _, id := range m.lists[kindToday] {
-		if open(id) {
-			return "start here: " + m.named(id) + ", first in Today"
+		if m.canStart(id) {
+			return say(id, ", first in Today")
 		}
 	}
 	for _, id := range m.found(builtinQuery("suggest")) {
-		if open(id) {
-			return "start here: " + m.named(id) + keysIn(" · `/suggest` lists more")
+		if m.canStart(id) {
+			return say(id, keysIn(" · `/suggest` lists more"))
 		}
 	}
 	return ""
+}
+
+func (m *Model) canStart(id string) bool {
+	return m.ready[id] && m.tree.Row(id).Fields[sigil.FieldState] == sigil.Open && !m.elsewhere(id)
+}
+
+func (m *Model) goStart() {
+	m.scan()
+	if !m.canStart(m.startRow) {
+		m.msg = keysIn("no ready Start here task · `/suggest` lists options")
+		return
+	}
+	m.jump(entry{kind: kindRow, id: m.startRow})
 }
 
 // builtinQuery is the query a built-in filter reads.
@@ -407,6 +422,7 @@ func (m *Model) welcomeBack() {
 		return
 	}
 	m.blurred = 0
+	m.startRow = ""
 	back := "back after " + awayFor(away)
 	week := m.lookBack()
 	if note := m.focusedResume(); note != "" {

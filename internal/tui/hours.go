@@ -82,32 +82,31 @@ func (m *Model) yourHours() (hours [24]bool, known bool) {
 	return m.hours, m.hoursKnown
 }
 
-// startByHour names the pick in Today that suits the hour: in the user's
+// startByHour finds the pick in Today that suits the hour: in the user's
 // hours the first sized as long work, at their pace, and outside them the
-// first small one, as /small reads small. It is "" when the hours are not
-// known or no pick suits, and the first pick in Today's order is then named.
-func (m *Model) startByHour(open func(id string) bool) string {
+// first small one, as /small reads small.
+func (m *Model) startByHour() (id, reason string) {
 	hours, ok := m.yourHours()
 	if !ok {
-		return ""
+		return "", ""
 	}
 	if hours[m.today().Hour()] {
 		for _, id := range m.lists[kindToday] {
-			if !open(id) {
+			if !m.canStart(id) {
 				continue
 			}
 			est, sized := estimateOf(sigil.FromFields(m.tree.Row(id).Fields))
 			if size, _ := m.atYourPace(est); sized && size >= longMinutes {
-				return "start here: " + m.named(id) + ", long work at an hour you finish it"
+				return id, ", long work at an hour you finish it"
 			}
 		}
-		return ""
+		return "", ""
 	}
 	small := m.found(builtinQuery("small"))
 	for _, id := range m.lists[kindToday] {
-		if open(id) && slices.Contains(small, id) {
-			return "start here: " + m.named(id) + ", a small one outside the hours you finish long work"
+		if m.canStart(id) && slices.Contains(small, id) {
+			return id, ", a small one outside the hours you finish long work"
 		}
 	}
-	return ""
+	return "", ""
 }

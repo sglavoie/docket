@@ -79,6 +79,10 @@ func (m *Model) sideKey(k string) {
 		} else {
 			m.prefix = "g"
 		}
+	case "s":
+		if g {
+			m.goStart()
+		}
 	case "z":
 		m.prefix = "z"
 	case "ctrl+e":
@@ -596,6 +600,8 @@ func (m *Model) placeAct(k, cur string, count int) bool {
 		m.ask = &prompt{kind: askJump}
 	case "F":
 		m.ask = &prompt{kind: askFilters}
+	case "gs":
+		m.goStart()
 	case "g;", "g,":
 		m.walkChanges(k == "g;", count)
 		return true

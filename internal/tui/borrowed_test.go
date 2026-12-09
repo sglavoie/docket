@@ -62,7 +62,7 @@ func TestADeadlineIsBorrowedBackAlongTheWorkThatWaitsOnIt(t *testing.T) {
 	if got := List(h.m.tree, h.st, "$near", h.now); len(got) != 1 || got[0] != "Sign the lease $open\tMove" {
 		t.Fatalf("docket ls $near = %q", got)
 	}
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Sign the lease, due "+h.inDays(3)+" via Book movers" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Sign the lease, due "+h.inDays(3)+" via Book movers" {
 		t.Fatalf("start here = %q", got)
 	}
 }

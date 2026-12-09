@@ -5,12 +5,15 @@ Welcome
 		Press A on this row, add a word, then Esc; I starts typing at the beginning instead.
 		Press x to close this task and x again to reopen it; the heading counts your progress.
 		Press \! to flag this row, then t to pick it for Today, where it shows ★; press each again to clear it.
+		Press $ then doing and Enter on this row. Press R, type Check the price in paragraph three, then Enter. Move down with j and back with k to read where you left off. Press $ then open and Enter to put it down. Press R, Ctrl+U and Enter to clear the practice note.
 		Press dd on this row, u to bring it back and Ctrl+R to take it again; u once more keeps it. Nothing ever asks for confirmation.
 		Press / then practice and Enter to keep a filter of the rows holding that word; Esc shows the outline again. #practice
 		Press Enter on this row to zoom into it: its body heads the pane, and k steps into it. Esc twice brings you back.
 			> A body holds what does not fit on a row's line: notes, a draft, what was agreed.
 		Press a, type a task, then Enter to capture it in the Inbox; another line opens, and Esc or a blank Enter ends capture.
+		// In Today, a also picks what you capture. On macOS, press Ctrl+Option+Cmd+A by default, type a stray thought and press Enter to save it to Inbox without picking it.
 		Press f, type Inbox and Enter to visit it; Ctrl+O returns here.
+		// When Start here names a task on return, gs jumps to it and Ctrl+O brings you back.
 		Type :help and Enter for the reference; ] and [ walk its sections, and Esc returns here.
 		// Ctrl+C or :q quits. Every change is saved as it is made, and u undoes it even after a restart.
 	Add and type:
@@ -81,9 +84,8 @@ Welcome
 		// The status line speaks up by itself: a pick carried from an earlier day says how long ago, a large estimate with no step under it asks for a smaller first step, and a near deadline names its check.
 		This row was picked on three earlier days and never started, so it is dodged: press F, type dodged and Enter, and the line asks for a smaller first step. t picks it once more and says so too.
 		Press $ then doing and Enter: the row shows how long it has been doing, and x later says what it took.
-		Press R, write where this row's work stands, then Enter: the line reads it back while the cursor rests here. R and a blank line takes it off.
 		// When Today opens at launch and holds the only doing row, the cursor lands there and its left-off note leads.
-		Press $ then doing and Enter on this row too: the line says how many rows are doing and which has no left-off note.
+		Press $ then doing and Enter on this row too. If the line names another row without a left-off note, select that row before pressing R.
 		Press $ then doing and Enter, then $ then open and Enter: work put down without a left-off note says so.
 		Press @ then tomorrow and Enter, then C, write what to check before delivering, and Enter: the line reads both back as the deadline nears.
 		Press F, type now and Enter for each doing row with the steps still open under it; Ctrl+O returns, and $ then open puts the rows above down.

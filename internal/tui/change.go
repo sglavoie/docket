@@ -120,9 +120,9 @@ func (m *Model) sayDoing() {
 	// The work put down for it is named when nothing says where it stands.
 	// One such row is named in place of the way to list them all.
 	if bare := m.bareBut(m.closing.starts); len(bare) == 1 {
-		said = strconv.Itoa(m.doing) + " rows doing · " + m.named(bare[0]) + keysIn(" has no left-off note: `R` writes one")
+		said = strconv.Itoa(m.doing) + " rows doing · " + m.named(bare[0]) + keysIn(" has no left-off note · select it, then `R`")
 	} else if len(bare) > 1 {
-		said += " · " + strconv.Itoa(len(bare)) + keysIn(" have no left-off note: `R` writes one")
+		said += " · " + strconv.Itoa(len(bare)) + keysIn(" have no left-off note · `R` on each")
 	}
 	if m.msg != "" {
 		said = m.msg + " · " + said

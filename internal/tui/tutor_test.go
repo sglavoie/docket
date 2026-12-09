@@ -104,6 +104,19 @@ func TestTutorStepsHold(t *testing.T) {
 			t.Fatalf("join should insert a space at the split: %q", got)
 		}
 	})
+	t.Run("read where work was left off", func(t *testing.T) {
+		h := step(t, "Press $ then doing and Enter on this row.")
+		row := h.m.current()
+		h.press("$", `"doing"`, "enter", "R", `"Check the price in paragraph three"`, "enter", "j", "k")
+		if h.m.current() != row || !strings.Contains(h.status(), "Check the price in paragraph three") {
+			t.Fatalf("return to exercise did not show its note: %q", h.status())
+		}
+		h.press("$", `"open"`, "enter", "R", "ctrl+u", "enter")
+		fields := h.m.tree.Row(row).Fields
+		if fields["state"] != "open" || fields[fieldResume] != "" {
+			t.Fatalf("exercise cleanup left fields %v", fields)
+		}
+	})
 	t.Run("add a project", func(t *testing.T) {
 		h := step(t, "Press f, type Projects and Enter, then H until")
 		welcome := h.m.at.root

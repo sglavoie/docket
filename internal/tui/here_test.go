@@ -152,15 +152,15 @@ func TestContextNamesOnlyWorkDoneHere(t *testing.T) {
 	h.m.Update(tea.WindowSizeMsg{Width: 160, Height: 16})
 	// Each in a project of its own, so each is its project's next step.
 	h.pasteText("Calls\n\tCall Ann ##phone $open\nHouse\n\tFix the shelf ##home $open\nWork\n\tRead the brief ##office $open")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Call Ann · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Call Ann · /suggest lists more" {
 		t.Fatalf("with no context: %q", got)
 	}
 	h.command("context home")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Fix the shelf · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Fix the shelf · /suggest lists more" {
 		t.Fatalf("at home: %q", got)
 	}
 	h.command("context office")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Read the brief · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Read the brief · /suggest lists more" {
 		t.Fatalf("at the office: %q", got)
 	}
 	h.m.scan()

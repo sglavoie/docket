@@ -950,9 +950,9 @@ move. No key is added, nothing is asked and nothing is stored.
   12 hours of the day, the day is worked evenly and has none to name.
 - **Where they are read.** "Start here" alone (see Coming back). In those
   hours it names the first open, ready pick in Today whose `#est` is 30
-  minutes or more at the user's pace, as `start here: Draft report, long
+  minutes or more at the user's pace, as `start here (gs): Draft report, long
   work at an hour you finish it`. Outside them it names the first that
-  `/small` finds, as `start here: Email Ana, a small one outside the hours
+  `/small` finds, as `start here (gs): Email Ana, a small one outside the hours
   you finish long work`. With no pick that suits the hour, Today's first is
   named as before. Nothing is reordered (rule 2).
 - **When kept.** The runs are read from the log with the pairs, and the
@@ -982,7 +982,8 @@ neither repeats the other (rule 3), and marks are still not needed.
 
 **The trail.** `Ctrl+O` goes back to the place the last jump left, and
 `Ctrl+I` forward again; a count goes that many places. A jump is a picker
-destination opened with `f` or `F` `Enter`, a project reached with `gf`, a link
+destination opened with `f` or `F` `Enter`, a project reached with `gf`, a Start
+here task reached with `gs`, a link
 followed with `gl` or taken back with `gL`, a change
 reached with `g;` or `g,` in another place, or a sidebar
 visit ending in a different place; walking several sidebar entries counts
@@ -1509,9 +1510,9 @@ only worth what is written at the moment of the interruption, so each way
 of putting work down says which row has none, and names `R`:
 
 - Setting a row `doing` while others are says, of the others, `2 rows
-  doing · Draft report has no left-off note: R writes one` when one has no
-  note, and `3 rows doing: /$doing lists them · 2 have no left-off note: R
-  writes one` when several do.
+  doing · Draft report has no left-off note · select it, then R` when one has no
+  note, and `3 rows doing: /$doing lists them · 2 have no left-off note · R on
+  each` when several do.
 - A change that takes a row from `doing` to `open`, `waiting` or `parked`
   with no note says `put down with no left-off note: R writes one`, or how
   many rows were. Finishing or canceling a row puts nothing down.
@@ -1530,21 +1531,23 @@ sync pass says none.
 Work is lost less at the interruption than at the return, so the outline
 takes the user back in when they come back to it, and when nothing is in
 hand it names one row to start on. Each is said on the status line until
-the next key; nothing is stored in the outline and no key is added.
+the next key, and nothing is stored in the outline.
 
 - **Start here.** With no row doing, one row is named: the soonest near
-  delivery that is open and ready, as `start here: Tax report, due Wed`, or
+  delivery that is open and ready, as `start here (gs): Tax report, due Wed`, or
   `due Wed via Book movers` for a borrowed deadline, else,
   after time away (a launch after two days or more, or coming back to the window
-  after a day or more), the first open, ready row `/small` finds, as `start here: Email
+  after a day or more), the first open, ready row `/small` finds, as `start here (gs): Email
   Ana, a small one · /small lists more`, since a cold start stalls least
   on a small step, else the pick in Today that suits the hour (see Your
-  hours), else the first open, ready pick in Today's order, as `start here: Draft report,
-  first in Today`, else the first open, ready row `/suggest` finds, as `start here:
+  hours), else the first open, ready pick in Today's order, as `start here (gs): Draft report,
+  first in Today`, else the first open, ready row `/suggest` finds, as `start here (gs):
   Call the bank · /suggest lists more`. A row waiting on someone else is
   never the one named, nor, with a context named, a row of another
-  context. Choosing among many is where a start stalls, so it
-  names one; it moves nothing (rule 2).
+  context. Press `gs` to jump to the named row among its siblings and
+  `Ctrl+O` to come back. The jump works after the cue fades while the task
+  stays open, ready and in context. The next qualifying return refreshes
+  the target. The jump leaves the task's state and Today picks alone.
 - **Opening the outline** says what was left doing, as Left off has it,
   or, with nothing doing, where to start. If there is exactly one doing
   row and the opening Today list holds it, the cursor lands there and any
@@ -1693,7 +1696,7 @@ nothing (rule 1).
   time, and the row says `· can't land Book movers` in the warning colour.
 - **What it feeds.** A task borrowed near is a near delivery, so Today's
   header, `/deliveries` and Start here read it by that day, as `start
-  here: Sign the lease, due Thu via Book movers`. The cursor's line says
+  here (gs): Sign the lease, due Thu via Book movers`. The cursor's line says
   the day where a near delivery says its own, as `due Thu via Book movers,
   first step not written: Enter, then o`, or alone after the row's other
   cues; a borrowed deadline is kept by starting, so it asks for no check.

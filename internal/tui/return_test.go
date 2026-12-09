@@ -23,7 +23,7 @@ func TestLaunchSaysWhatWasLeftDoing(t *testing.T) {
 		return h.status()
 	}
 	// Nothing in hand names where to start instead.
-	if got := launch(); got != "start here: First · /suggest lists more" {
+	if got := launch(); got != "start here (gs): First · /suggest lists more" {
 		t.Fatalf("nothing doing said %q", got)
 	}
 	h.press("G", "$", `"doing"`, "enter")
@@ -50,7 +50,7 @@ func TestComingBackReadsTheWorkInHand(t *testing.T) {
 		return h.status()
 	}
 	// Nothing in hand names where to start.
-	if got := away(25 * time.Minute); got != "back after 25m · start here: First · /suggest lists more" {
+	if got := away(25 * time.Minute); got != "back after 25m · start here (gs): First · /suggest lists more" {
 		t.Fatalf("nothing doing: %q", got)
 	}
 	h.press("$", `"doing"`, "enter", "R", `"Next: the tests"`, "enter")
@@ -88,21 +88,62 @@ func TestStartHereNamesOneRow(t *testing.T) {
 	h.pasteText("Project\n\tLater $open\n\tAsked $waiting @+1d\n\tPicked $open\n\tTax report $open @+2d")
 	// The soonest near delivery still open comes first; one waiting on
 	// someone else is passed over.
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Tax report, due Tue" {
 		t.Fatalf("a delivery: %q", got)
 	}
 	h.press("G", "x")
 	h.press("k", "t")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Picked, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Picked, first in Today" {
 		t.Fatalf("a pick: %q", got)
 	}
 	h.press("x")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Later · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Later · /suggest lists more" {
 		t.Fatalf("a suggestion: %q", got)
 	}
 	h.press("gg", "j", "x")
 	if got := plainKeys(h.m.startHere(false)); got != "" {
 		t.Fatalf("nothing open named %q", got)
+	}
+}
+
+func TestStartHereJumpsToTheNamedRowAfterTheCueFades(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Home\n\tReview\nWork\n\tHeading:\n\t\tReview @+2d")
+	h.press("f", `"Home"`, "enter", "t")
+	tree, err := h.st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := tree.Children("")[len(tree.Children(""))-1]
+	heading := tree.Children(work)[0]
+	target := tree.Children(heading)[0]
+	h.m = Launch(tree, h.st, nil, h.now)
+	h.wide()
+	pick := h.m.current()
+	if h.m.at.list != kindToday || h.on() != "Review" || pick == target {
+		t.Fatal("launch did not open Today on the other Review")
+	}
+	h.wantStatus("start here (gs): Review, due Tue")
+	h.press("j")
+	if strings.Contains(h.status(), "start here") {
+		t.Fatal("the cue survived a key")
+	}
+	h.press("g", "s")
+	if h.m.at.root != heading || h.m.current() != target {
+		t.Fatal("gs did not jump to the exact suggested row outside Today")
+	}
+	row := h.m.tree.Row(target)
+	if row.Fields[sigil.FieldState] != sigil.Open || row.Fields[sigil.FieldToday] != "" {
+		t.Fatal("jump changed the task's state or picked it for Today")
+	}
+	h.press("ctrl+o")
+	if h.m.at.list != kindToday || h.m.current() != pick {
+		t.Fatal("Ctrl+O did not restore the original Today row")
+	}
+	h.press("ctrl+i", "x", "ctrl+o", "g", "s")
+	h.wantStatus("no ready Start here task · /suggest lists options")
+	if h.m.at.list != kindToday || h.m.current() != pick {
+		t.Fatal("gs traveled when its target was closed")
 	}
 }
 
@@ -118,7 +159,7 @@ func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
 		return h.status()
 	}
 	h.press("gg", "j", "t")
-	if got := launch(); got != "start here: First, first in Today" {
+	if got := launch(); got != "start here (gs): First, first in Today" {
 		t.Fatalf("first launch: %q", got)
 	}
 	// The next day is not time away, however late in it.
@@ -128,7 +169,7 @@ func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
 		t.Fatalf("the next day said %q", got)
 	}
 	h.clock = h.clock.AddDate(0, 0, 6)
-	if got := launch(); got != "away 6 days · 1 pick carried · 1 slipping: /slipping lists them · start here: First, first in Today" {
+	if got := launch(); got != "away 6 days · 1 pick carried · 1 slipping: /slipping lists them · start here (gs): First, first in Today" {
 		t.Fatalf("after six days: %q", got)
 	}
 	// Opened again the same day, it has been seen.
@@ -212,9 +253,9 @@ func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
 // The opening's welcome is read before a notice, and an alarm leads alone.
 func TestANoticeFollowsTheWelcome(t *testing.T) {
 	h := start(t)
-	h.m.msg = "start here: Draft report, first in Today"
+	h.m.msg = "start here (gs): Draft report, first in Today"
 	h.m.Notice("this database was copied from another place: it now syncs under a name of its own")
-	if !strings.HasPrefix(h.msg(), "start here: Draft report, first in Today · this database was copied") {
+	if !strings.HasPrefix(h.msg(), "start here (gs): Draft report, first in Today · this database was copied") {
 		t.Fatalf("msg = %q", h.msg())
 	}
 	h.m.Notice("no backup today: disk full")
@@ -232,14 +273,14 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 	h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
 	h.pasteText("Project\n\tPicked $open #est=1h\n\tEmail Ana $open #quick\n\tTax report $open @+2d")
 	h.press("gg", "j", "t")
-	if got := plainKeys(h.m.startHere(true)); got != "start here: Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(true)); got != "start here (gs): Tax report, due Tue" {
 		t.Fatalf("a delivery still comes first: %q", got)
 	}
 	h.press("G", "x")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Picked, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Picked, first in Today" {
 		t.Fatalf("a day in: %q", got)
 	}
-	if got := plainKeys(h.m.startHere(true)); got != "start here: Email Ana, a small one · /small lists more" {
+	if got := plainKeys(h.m.startHere(true)); got != "start here (gs): Email Ana, a small one · /small lists more" {
 		t.Fatalf("after time away: %q", got)
 	}
 
@@ -254,7 +295,7 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 	}
 	launch()
 	h.clock = h.clock.AddDate(0, 0, 4)
-	if got := launch(); !strings.HasSuffix(got, "start here: Email Ana, a small one · /small lists more") {
+	if got := launch(); !strings.HasSuffix(got, "start here (gs): Email Ana, a small one · /small lists more") {
 		t.Fatalf("a launch after days away: %q", got)
 	}
 	// Coming back to the window after a day reads the same way, and after
@@ -265,11 +306,15 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 		h.m.Update(tea.FocusMsg{})
 		return h.status()
 	}
-	if got := away(time.Hour); got != "back after 1h · start here: Picked, first in Today" {
+	if got := away(time.Hour); got != "back after 1h · start here (gs): Picked, first in Today" {
 		t.Fatalf("an hour away: %q", got)
 	}
-	if got := away(25 * time.Hour); got != "back after 1d · start here: Email Ana, a small one · /small lists more" {
+	if got := away(25 * time.Hour); got != "back after 1d · start here (gs): Email Ana, a small one · /small lists more" {
 		t.Fatalf("a day away: %q", got)
+	}
+	h.press("g", "s")
+	if h.on() != "Email Ana" {
+		t.Fatalf("gs after a day away landed on %q", h.on())
 	}
 }
 

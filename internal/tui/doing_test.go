@@ -122,7 +122,7 @@ func TestSecondDoingRowIsCounted(t *testing.T) {
 	}
 	// A second one says how many are.
 	h.press("j", "$", `"doing"`, "enter")
-	h.wantStatus("2 rows doing · First has no left-off note: R writes one")
+	h.wantStatus("2 rows doing · First has no left-off note · select it, then R")
 	if got := h.rows(); !strings.Contains(got, "Second") || !strings.Contains(got, "Third") {
 		t.Fatalf("a row moved:\n%s", got)
 	}
@@ -133,9 +133,9 @@ func TestSecondDoingRowIsCounted(t *testing.T) {
 	}
 	// After a left-off note, and from an edited line too.
 	h.press("R", `"Next: the tests"`, "enter", "$", `"doing"`, "enter")
-	h.wantStatus("left off: Next: the tests · 2 rows doing · First has no left-off note: R writes one")
+	h.wantStatus("left off: Next: the tests · 2 rows doing · First has no left-off note · select it, then R")
 	h.press("j", "A", `" $doing"`, "esc")
-	h.wantStatus("3 rows doing · First has no left-off note: R writes one")
+	h.wantStatus("3 rows doing · First has no left-off note · select it, then R")
 	// A change that sets no row doing says nothing of the rows in hand.
 	h.press("k", "#", `"home"`, "enter")
 	if got := h.status(); strings.Contains(got, "rows doing") {
@@ -147,13 +147,13 @@ func TestWorkPutDownWithNoNoteIsNamed(t *testing.T) {
 	h := project(t).wide()
 	h.press("o", `"Third"`, "esc")
 	h.press("gg", "j", "$", `"doing"`, "enter", "j", "$", `"doing"`, "enter")
-	h.wantStatus("2 rows doing · First has no left-off note: R writes one")
+	h.wantStatus("2 rows doing · First has no left-off note · select it, then R")
 	// The quit line names what is left doing with nothing noted.
 	if got := h.m.Farewell(); got != "2 left doing without a note" {
 		t.Fatalf("farewell = %q", got)
 	}
 	h.press("j", "$", `"doing"`, "enter")
-	h.wantStatus("3 rows doing: /$doing lists them · 2 have no left-off note: R writes one")
+	h.wantStatus("3 rows doing: /$doing lists them · 2 have no left-off note · R on each")
 	// A row put down to wait or for later says it has no note.
 	h.press("$", `"waiting"`, "enter")
 	h.wantStatus("put down with no left-off note: R writes one")

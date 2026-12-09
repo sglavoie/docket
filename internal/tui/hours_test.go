@@ -18,21 +18,21 @@ func TestStartHereNamesThePickThatSuitsTheHour(t *testing.T) {
 		h.timed("40m", 40*time.Minute)
 	}
 	h.press("o", `"Email Ana #quick"`, "esc", "t", "o", `"Draft report #est=1h"`, "esc", "t")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Email Ana, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Email Ana, first in Today" {
 		t.Fatalf("nine long runs named hours: %q", got)
 	}
 	h.timed("40m", 40*time.Minute)
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Draft report, long work at an hour you finish it" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Draft report, long work at an hour you finish it" {
 		t.Fatalf("at twenty to ten: %q", got)
 	}
 	h.clock = h.clock.Add(5 * time.Hour)
 	h.tick()
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Email Ana, a small one outside the hours you finish long work" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Email Ana, a small one outside the hours you finish long work" {
 		t.Fatalf("in the afternoon: %q", got)
 	}
 	// With no pick that suits the hour, the first in Today's order is named.
 	h.press("f", `"Today"`, "enter", "gg", "x")
-	if got := plainKeys(h.m.startHere(false)); got != "start here: Draft report, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Draft report, first in Today" {
 		t.Fatalf("no small pick left: %q", got)
 	}
 }
