@@ -695,3 +695,27 @@ func TestStartHereRefitAfterTheDeadlineIsClearedSaysNoDeadline(t *testing.T) {
 		t.Errorf("after clearing: %q", line)
 	}
 }
+
+// A near delivery stepped to with gS, behind a nearer deadline, says its
+// own deadline as of the new day when its cue refits after midnight.
+func TestStartHereRefitAfterMidnightSaysASteppedDeliveryAsOfToday(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Work\n\tReport @+1d\n\tInvoice @+2d")
+	tree, err := h.st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m = Launch(tree, h.st, nil, h.now)
+	h.m.Update(tea.WindowSizeMsg{Width: 120, Height: 16})
+	h.press("j", "k", "g", "S")
+	stale := "Invoice, due " + h.inDays(2)
+	if line := h.status(); !strings.Contains(line, stale+" · Report due tomorrow") {
+		t.Fatalf("before midnight: %q", line)
+	}
+	h.clock = h.clock.Add(24 * time.Hour)
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
+	line := h.status()
+	if !strings.Contains(line, "Invoice, due tomorrow · Report due today") || strings.Contains(line, stale) {
+		t.Errorf("after midnight: %q", line)
+	}
+}
