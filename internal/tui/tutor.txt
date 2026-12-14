@@ -13,7 +13,7 @@ Welcome
 		Press a, type a task, then Enter to capture it in the Inbox; another line opens, and Esc or a blank Enter ends capture.
 		// In Today, a also picks what you capture. On macOS, press Ctrl+Option+Cmd+A by default, type a stray thought and press Enter to save it to Inbox without picking it.
 		Press f, type Inbox and Enter to visit it; Ctrl+O returns here.
-		// When Start here names a task on return, gs jumps to it and Ctrl+O brings you back.
+		// When Start here names a task on return, gs jumps to it and Ctrl+O brings you back; gS names another one instead.
 		Type :help and Enter for the reference; ] and [ walk its sections, and Esc returns here.
 		// Ctrl+C or :q quits. Every change is saved as it is made, and u undoes it even after a restart.
 	Add and type:

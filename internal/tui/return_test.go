@@ -23,7 +23,7 @@ func TestLaunchSaysWhatWasLeftDoing(t *testing.T) {
 		return h.status()
 	}
 	// Nothing in hand names where to start instead.
-	if got := launch(); got != "start here (gs): First · /suggest lists more" {
+	if got := launch(); got != "start here (gs, gS): First · /suggest lists more" {
 		t.Fatalf("nothing doing said %q", got)
 	}
 	h.press("G", "$", `"doing"`, "enter")
@@ -50,7 +50,7 @@ func TestComingBackReadsTheWorkInHand(t *testing.T) {
 		return h.status()
 	}
 	// Nothing in hand names where to start.
-	if got := away(25 * time.Minute); got != "back after 25m · start here (gs): First · /suggest lists more" {
+	if got := away(25 * time.Minute); got != "back after 25m · start here (gs, gS): First · /suggest lists more" {
 		t.Fatalf("nothing doing: %q", got)
 	}
 	h.press("$", `"doing"`, "enter", "R", `"Next: the tests"`, "enter")
@@ -88,16 +88,16 @@ func TestStartHereNamesOneRow(t *testing.T) {
 	h.pasteText("Project\n\tLater $open\n\tAsked $waiting @+1d\n\tPicked $open\n\tTax report $open @+2d")
 	// The soonest near delivery still open comes first; one waiting on
 	// someone else is passed over.
-	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs, gS): Tax report, due Tue" {
 		t.Fatalf("a delivery: %q", got)
 	}
 	h.press("G", "x")
 	h.press("k", "t")
-	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Picked, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs, gS): Picked, first in Today" {
 		t.Fatalf("a pick: %q", got)
 	}
 	h.press("x")
-	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Later · /suggest lists more" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs, gS): Later · /suggest lists more" {
 		t.Fatalf("a suggestion: %q", got)
 	}
 	h.press("gg", "j", "x")
@@ -123,7 +123,7 @@ func TestStartHereJumpsToTheNamedRowAfterTheCueFades(t *testing.T) {
 	if h.m.at.list != kindToday || h.on() != "Review" || pick == target {
 		t.Fatal("launch did not open Today on the other Review")
 	}
-	h.wantStatus("start here (gs): Review, due Tue")
+	h.wantStatus("start here (gs, gS): Review, due Tue")
 	h.press("j")
 	if strings.Contains(h.status(), "start here") {
 		t.Fatal("the cue survived a key")
@@ -159,7 +159,7 @@ func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
 		return h.status()
 	}
 	h.press("gg", "j", "t")
-	if got := launch(); got != "start here (gs): First, first in Today" {
+	if got := launch(); got != "start here (gs, gS): First, first in Today" {
 		t.Fatalf("first launch: %q", got)
 	}
 	// The next day is not time away, however late in it.
@@ -169,7 +169,7 @@ func TestLaunchAfterDaysAwaySaysWhatSlipped(t *testing.T) {
 		t.Fatalf("the next day said %q", got)
 	}
 	h.clock = h.clock.AddDate(0, 0, 6)
-	if got := launch(); got != "away 6 days · 1 pick carried · 1 slipping: /slipping lists them · start here (gs): First, first in Today" {
+	if got := launch(); got != "away 6 days · 1 pick carried · 1 slipping: /slipping lists them · start here (gs, gS): First, first in Today" {
 		t.Fatalf("after six days: %q", got)
 	}
 	// Opened again the same day, it has been seen.
@@ -253,9 +253,9 @@ func TestLaunchIntoTodayResumesTheOnlyDoingRow(t *testing.T) {
 // The opening's welcome is read before a notice, and an alarm leads alone.
 func TestANoticeFollowsTheWelcome(t *testing.T) {
 	h := start(t)
-	h.m.msg = "start here (gs): Draft report, first in Today"
+	h.m.msg = "start here (gs, gS): Draft report, first in Today"
 	h.m.Notice("this database was copied from another place: it now syncs under a name of its own")
-	if !strings.HasPrefix(h.msg(), "start here (gs): Draft report, first in Today · this database was copied") {
+	if !strings.HasPrefix(h.msg(), "start here (gs, gS): Draft report, first in Today · this database was copied") {
 		t.Fatalf("msg = %q", h.msg())
 	}
 	h.m.Notice("no backup today: disk full")
@@ -273,14 +273,14 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 	h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
 	h.pasteText("Project\n\tPicked $open #est=1h\n\tEmail Ana $open #quick\n\tTax report $open @+2d")
 	h.press("gg", "j", "t")
-	if got := plainKeys(h.m.startHere(true)); got != "start here (gs): Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(true)); got != "start here (gs, gS): Tax report, due Tue" {
 		t.Fatalf("a delivery still comes first: %q", got)
 	}
 	h.press("G", "x")
-	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Picked, first in Today" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs, gS): Picked, first in Today" {
 		t.Fatalf("a day in: %q", got)
 	}
-	if got := plainKeys(h.m.startHere(true)); got != "start here (gs): Email Ana, a small one · /small lists more" {
+	if got := plainKeys(h.m.startHere(true)); got != "start here (gs, gS): Email Ana, a small one · /small lists more" {
 		t.Fatalf("after time away: %q", got)
 	}
 
@@ -295,7 +295,7 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 	}
 	launch()
 	h.clock = h.clock.AddDate(0, 0, 4)
-	if got := launch(); !strings.HasSuffix(got, "start here (gs): Email Ana, a small one · /small lists more") {
+	if got := launch(); !strings.HasSuffix(got, "start here (gs, gS): Email Ana, a small one · /small lists more") {
 		t.Fatalf("a launch after days away: %q", got)
 	}
 	// Coming back to the window after a day reads the same way, and after
@@ -306,10 +306,10 @@ func TestAfterTimeAwayStartHereNamesASmallOne(t *testing.T) {
 		h.m.Update(tea.FocusMsg{})
 		return h.status()
 	}
-	if got := away(time.Hour); got != "back after 1h · start here (gs): Picked, first in Today" {
+	if got := away(time.Hour); got != "back after 1h · start here (gs, gS): Picked, first in Today" {
 		t.Fatalf("an hour away: %q", got)
 	}
-	if got := away(25 * time.Hour); got != "back after 1d · start here (gs): Email Ana, a small one · /small lists more" {
+	if got := away(25 * time.Hour); got != "back after 1d · start here (gs, gS): Email Ana, a small one · /small lists more" {
 		t.Fatalf("a day away: %q", got)
 	}
 	h.press("g", "s")
@@ -402,7 +402,7 @@ func TestStartPicksListEachRowOnceWithItsFirstReason(t *testing.T) {
 	if got := picksSay(h.m, false); !slices.Equal(got, want) {
 		t.Fatalf("candidates:\n%q\nwant\n%q", got, want)
 	}
-	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Tax report, due Tue" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs, gS): Tax report, due Tue" {
 		t.Fatalf("the first candidate: %q", got)
 	}
 	// One candidate left is still listed, and none leaves the cue empty.
@@ -426,11 +426,95 @@ func TestStartPicksAfterTimeAwayLeadWithTheSmallOne(t *testing.T) {
 	h.press("gg", "j", "t", "G", "x")
 	for _, away := range []bool{false, true} {
 		said := plainKeys(h.m.startHere(away))
-		if got := picksSay(h.m, away); len(got) == 0 || "start here (gs): "+got[0] != said {
+		if got := picksSay(h.m, away); len(got) == 0 || "start here (gs, gS): "+got[0] != said {
 			t.Fatalf("away %v: first of %q, cue %q", away, got, said)
 		}
 	}
 	if got := picksSay(h.m, true); !slices.Contains(got, "Picked, first in Today") || got[0] != "Email Ana, a small one · /small lists more" {
 		t.Fatalf("after time away: %q", got)
 	}
+}
+
+func TestGSStepsStartHereAndGsJumpsToTheLastNamed(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Project\n\tLater ##home $open\n\tAsked $waiting @+1d\n\tPicked $open\n\tTax report $open @+2d")
+	// Tax report is due and in Today; it is named once, as a delivery.
+	h.press("G", "t", "k", "t")
+	launch := func() {
+		tree, err := h.st.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.m = Launch(tree, h.st, nil, h.now)
+		h.m.Update(tea.WindowSizeMsg{Width: 220, Height: 16})
+	}
+	launch()
+	h.wantStatus("start here (gs, gS): Tax report, due Tue")
+	finish := func(name string) {
+		h.press("f", `"`+name+`"`, "enter", "x", "ctrl+o")
+	}
+	at, row, undo, today, older := h.m.at, h.m.current(), len(h.m.undo), slices.Clone(h.m.lists[kindToday]), len(h.m.older)
+	// It steps on after the cue fades, keeping the deadline in sight.
+	h.press("j", "k", "g", "S")
+	h.wantStatus("start here (gs, gS): Picked, next in Today · Tax report due Tue")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Later · /suggest lists more · Tax report due Tue")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Tax report, due Tue")
+	h.press("2", "g", "S")
+	h.wantStatus("start here (gs, gS): Later · /suggest lists more · Tax report due Tue")
+	if h.m.at.list != at.list || h.m.current() != row || len(h.m.undo) != undo || !slices.Equal(h.m.lists[kindToday], today) || len(h.m.older) != older {
+		t.Fatal("stepping moved the cursor, the jumps, Today or the undo history")
+	}
+	h.press("g", "s")
+	if h.on() != "Later" {
+		t.Fatalf("gs landed on %q", h.on())
+	}
+	h.press("ctrl+o")
+	if h.m.at.list != at.list || h.m.current() != row {
+		t.Fatal("Ctrl+O did not come back to where stepping began")
+	}
+	// Out of context, gs refuses the named row, and gS finds none here.
+	h.command("context office")
+	h.press("g", "s")
+	h.wantStatus("no ready Start here task · /suggest lists options")
+	if h.m.current() == h.id("Later") {
+		t.Fatal("gs traveled to a row of another context")
+	}
+	h.press("g", "S")
+	h.wantStatus("no ready Start here task · /suggest lists options")
+	h.command("context")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Tax report, due Tue")
+	// A named row that is finished gives way to the one in its place.
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Picked, next in Today · Tax report due Tue")
+	finish("Picked")
+	h.press("g", "s")
+	h.wantStatus("no ready Start here task · /suggest lists options")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Later · /suggest lists more · Tax report due Tue")
+	// Coming back names the first choice again, and gs still goes there.
+	h.m.Update(tea.BlurMsg{})
+	h.clock = h.clock.Add(3 * time.Hour)
+	h.m.Update(tea.FocusMsg{})
+	h.wantStatus("back after 3h · start here (gs, gS): Tax report, due Tue")
+	h.press("g", "s")
+	if h.on() != "Tax report" {
+		t.Fatalf("gs after coming back landed on %q", h.on())
+	}
+	// A fresh session starts the list over.
+	launch()
+	h.wantStatus("start here (gs, gS): Tax report, due Tue")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Later · /suggest lists more · Tax report due Tue")
+	// One candidate stays named; none says so.
+	finish("Later")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Tax report, due Tue")
+	h.press("g", "S")
+	h.wantStatus("start here (gs, gS): Tax report, due Tue")
+	finish("Tax report")
+	h.press("g", "S")
+	h.wantStatus("no ready Start here task · /suggest lists options")
 }

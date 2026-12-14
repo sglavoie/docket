@@ -179,6 +179,8 @@ func (m *Model) placeAct(k, cur string, count int) bool {
 		m.ask = &prompt{kind: askFilters}
 	case "gs":
 		m.goStart()
+	case "gS":
+		m.nextStart(max(count, 1))
 	case "g;", "g,":
 		m.walkChanges(k == "g;", count)
 		return true

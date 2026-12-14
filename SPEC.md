@@ -31,7 +31,8 @@ a rule here changes this file first.
    `Ctrl+F` `Ctrl+B`, `PgDn` `PgUp` and `Home` `End`. `zt` `zz` `zb` say
    where in the pane the cursor's row is drawn and change nothing else;
    `Ctrl+E` `Ctrl+Y` scroll the pane under the cursor, moving it only to
-   keep it on the pane.
+   keep it on the pane, and `gS` steps the row Start here names, changing
+   nothing else.
 5. **Every keystroke paints within one frame.** The tree lives in memory;
    SQLite is written when a change is committed, never while typing. What
    the sidebar states is derived again only when a row has changed or the
@@ -950,9 +951,9 @@ move. No key is added, nothing is asked and nothing is stored.
   12 hours of the day, the day is worked evenly and has none to name.
 - **Where they are read.** "Start here" alone (see Coming back). In those
   hours it names the first open, ready pick in Today whose `#est` is 30
-  minutes or more at the user's pace, as `start here (gs): Draft report, long
+  minutes or more at the user's pace, as `start here (gs, gS): Draft report, long
   work at an hour you finish it`. Outside them it names the first that
-  `/small` finds, as `start here (gs): Email Ana, a small one outside the hours
+  `/small` finds, as `start here (gs, gS): Email Ana, a small one outside the hours
   you finish long work`. With no pick that suits the hour, Today's first is
   named as before. Nothing is reordered (rule 2).
 - **When kept.** The runs are read from the log with the pairs, and the
@@ -1534,20 +1535,30 @@ hand it names one row to start on. Each is said on the status line until
 the next key, and nothing is stored in the outline.
 
 - **Start here.** With no row doing, one row is named: the soonest near
-  delivery that is open and ready, as `start here (gs): Tax report, due Wed`, or
+  delivery that is open and ready, as `start here (gs, gS): Tax report, due Wed`, or
   `due Wed via Book movers` for a borrowed deadline, else,
   after time away (a launch after two days or more, or coming back to the window
-  after a day or more), the first open, ready row `/small` finds, as `start here (gs): Email
+  after a day or more), the first open, ready row `/small` finds, as `start here (gs, gS): Email
   Ana, a small one · /small lists more`, since a cold start stalls least
   on a small step, else the pick in Today that suits the hour (see Your
-  hours), else the first open, ready pick in Today's order, as `start here (gs): Draft report,
-  first in Today`, else the first open, ready row `/suggest` finds, as `start here (gs):
+  hours), else the first open, ready pick in Today's order, as `start here (gs, gS): Draft report,
+  first in Today`, else the first open, ready row `/suggest` finds, as `start here (gs, gS):
   Call the bank · /suggest lists more`. A row waiting on someone else is
   never the one named, nor, with a context named, a row of another
   context. Press `gs` to jump to the named row among its siblings and
   `Ctrl+O` to come back. The jump works after the cue fades while the task
   stays open, ready and in context. The next qualifying return refreshes
   the target. The jump leaves the task's state and Today picks alone.
+  Not this one: `gS`, before or after the cue fades, names the next row in
+  the same order on the status line, each row once with the first reason it
+  qualifies, wrapping after the last, and `gs` then jumps to the row named
+  last. Away from the nearest near delivery it keeps that deadline in
+  sight, as `start here (gs, gS): Email Ana, next in Today · Tax report due
+  Wed`. A count steps that many. A named row that no longer qualifies gives
+  way to the one now in its place; with none, `gS` says `no ready Start
+  here task`. Where it stands is held for the session only: a return that
+  names a row, or a new session, starts again at the first. Stepping moves
+  no cursor, pane or jump, and changes no row, Today pick or undo history.
 - **Opening the outline** says what was left doing, as Left off has it,
   or, with nothing doing, where to start. If there is exactly one doing
   row and the opening Today list holds it, the cursor lands there and any

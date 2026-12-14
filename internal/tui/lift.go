@@ -14,7 +14,8 @@ import (
 
 // The outline rewards what is finished, takes the user back in after time
 // away, and names one row to start on when nothing is in hand. Nothing here
-// is stored in the outline, and no key is added.
+// is stored in the outline; gs goes to the row named and gS names
+// another.
 
 // metaSeen is the last day the outline was open on this machine, so a
 // launch after days away is told from one the morning after.
@@ -307,13 +308,47 @@ func (m *Model) startPicks(away bool) []startPick {
 // startHere names the first row startPicks lists, or says nothing when
 // there is none.
 func (m *Model) startHere(away bool) string {
-	m.startRow = ""
+	m.startRow, m.startAway, m.startAt = "", away, 0
 	picks := m.startPicks(away)
 	if len(picks) == 0 {
 		return ""
 	}
-	m.startRow = picks[0].id
-	return keysIn("start here (`gs`): ") + m.named(picks[0].id) + picks[0].reason
+	return m.startSays(picks[0], 0)
+}
+
+// startSays names pick, the at'th Start here can name, as the cue gs jumps
+// to, with the nearest deadline after it when the pick is another row.
+func (m *Model) startSays(pick startPick, at int) string {
+	m.startRow, m.startAt = pick.id, at
+	said := keysIn("start here (`gs`, `gS`): ") + m.named(pick.id) + pick.reason
+	if pick.due != "" && pick.due != pick.id {
+		said += " · " + m.named(pick.due) + " " + m.dueSays(pick.due)
+	}
+	return said
+}
+
+// nextStart names the row count steps past the last one Start here named,
+// wrapping after the last; a fresh session starts at the first. A named row
+// that no longer qualifies gives way to the one now in its place. Nothing
+// but what gs jumps to changes.
+func (m *Model) nextStart(count int) {
+	picks := m.startPicks(m.startAway)
+	if len(picks) == 0 {
+		m.startRow = ""
+		m.msg = keysIn("no ready Start here task · `/suggest` lists options")
+		return
+	}
+	at := slices.IndexFunc(picks, func(p startPick) bool { return p.id == m.startRow })
+	switch {
+	case m.startRow == "":
+		at = count - 1
+	case at < 0:
+		at = m.startAt + count - 1
+	default:
+		at += count
+	}
+	at %= len(picks)
+	m.msg = m.startSays(picks[at], at)
 }
 
 func (m *Model) canStart(id string) bool {

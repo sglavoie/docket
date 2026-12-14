@@ -80,6 +80,10 @@ func (m *Model) sideKey(k string) {
 		if g {
 			m.goStart()
 		}
+	case "S":
+		if g {
+			m.nextStart(1)
+		}
 	case "z":
 		m.prefix = "z"
 	case "ctrl+e":

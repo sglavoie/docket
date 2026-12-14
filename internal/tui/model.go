@@ -219,6 +219,8 @@ type Model struct {
 	tinted       string              // the tint last told, so each is told once
 	blurred      int64               // when the window last lost focus, 0 while it has it
 	startRow     string              // the row named by the last Start here cue
+	startAway    bool                // the last Start here cue weighed time away, so gS steps the same list
+	startAt      int                 // where in that list the row named last stands
 	pulsing      bool                // a frame of the doing row's pulse is due
 	riseFrame    int                 // how far the week's bars have risen once the day is done, from 1; 0 when still
 	riseGen      int                 // which rise a frame belongs to

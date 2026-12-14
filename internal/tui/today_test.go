@@ -234,7 +234,7 @@ func TestReadinessFollowsACompletedPrerequisiteAndUndo(t *testing.T) {
 	wantList("@today", "Install the build")
 	// The build waits on nothing, but the install due today waits on it, so
 	// it borrows that deadline and leads.
-	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Build the release, due today via Install the build" {
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs, gS): Build the release, due today via Install the build" {
 		t.Fatalf("start before completion = %q", got)
 	}
 
@@ -242,7 +242,7 @@ func TestReadinessFollowsACompletedPrerequisiteAndUndo(t *testing.T) {
 	wantList("$next", "Install the build")
 	wantList("$first", "Install the build")
 	wantList(planFilter, "Install the build")
-	if got := plainKeys(h.m.startHere(false)); !strings.HasPrefix(got, "start here (gs): Install the build, due ") {
+	if got := plainKeys(h.m.startHere(false)); !strings.HasPrefix(got, "start here (gs, gS): Install the build, due ") {
 		t.Fatalf("start after completion = %q", got)
 	}
 	h.press("u")
