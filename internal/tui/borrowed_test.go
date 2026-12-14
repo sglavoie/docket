@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sglavoie/docket/internal/outline"
+	"github.com/sglavoie/docket/internal/sigil"
 )
 
 // movers is an outline where the movers are due in four days and wait on
@@ -164,5 +167,70 @@ func TestStartHereKeepsTiedBorrowedOrderAcrossMinutes(t *testing.T) {
 			t.Fatalf("step %d: gs went to %q, want %q", i, got, want[i%3])
 		}
 		h.press("ctrl+o")
+	}
+}
+
+// setStart writes a row's start day, days from the harness's.
+func (h *harness) setStart(text string, days int) {
+	h.t.Helper()
+	day := h.m.today().AddDate(0, 0, days).Format("2006-01-02")
+	h.m.do(outline.Op{Kind: outline.Set, Row: h.id(text), Field: sigil.FieldStart, Value: day})
+	h.m.scan()
+}
+
+func TestATaskThatStartsAfterTheDayItBorrowsSaysSoAhead(t *testing.T) {
+	h := movers(t)
+	// The movers ten days off, the lease is needed in nine: well out of
+	// the near window, and still a schedule that cannot be kept.
+	h.press("f", `"Book movers"`, "enter", "@", `"+10d"`, "enter")
+	h.setStart("Sign the lease", 10)
+	h.press("f", `"Move"`, "enter")
+	cue := "· starts " + h.inDays(10) + ", needed " + h.inDays(9) + " for Book movers"
+	if got := h.rowLine("○ Sign the lease"); !strings.Contains(got, cue) {
+		t.Fatalf("lease row = %q", got)
+	}
+	h.press("f", `"Sign the lease"`, "enter")
+	want := "starts " + h.inDays(10) + ", needed " + h.inDays(9) + " so Book movers lands by " + h.inDays(10)
+	if got := h.m.rowSays(false); got != want {
+		t.Fatalf("status = %q, want %q", got, want)
+	}
+	// Starting on the day it is needed is in time.
+	h.setStart("Sign the lease", 9)
+	if got := h.m.rowSays(false); got != "" {
+		t.Fatalf("status = %q", got)
+	}
+	h.press("f", `"Move"`, "enter")
+	if got := h.rowLine("○ Sign the lease"); strings.Contains(got, "starts") || !strings.Contains(got, "· due "+h.inDays(9)+" via Book movers") {
+		t.Fatalf("lease row = %q", got)
+	}
+}
+
+func TestADeadlineAlreadyPastOutranksALateStart(t *testing.T) {
+	h := movers(t)
+	h.press("f", `"Book movers"`, "enter", "@", `"today"`, "enter")
+	h.setStart("Sign the lease", 2)
+	h.press("f", `"Move"`, "enter")
+	if got := h.rowLine("○ Sign the lease"); !strings.Contains(got, "· can't land Book movers") || strings.Contains(got, "needed") {
+		t.Fatalf("lease row = %q", got)
+	}
+	h.press("f", `"Sign the lease"`, "enter")
+	if got := h.m.rowSays(false); !strings.HasPrefix(got, "can't land Book movers by today") {
+		t.Fatalf("status = %q", got)
+	}
+}
+
+func TestAFollowUpsStartIsNoLateStart(t *testing.T) {
+	h := movers(t)
+	h.press("f", `"Sign the lease"`, "enter", "$", `"w"`, "enter")
+	h.m.do(outline.Op{Kind: outline.Set, Row: h.id("Sign the lease"), Field: sigil.FieldRepeat, Value: "1w"})
+	h.setStart("Sign the lease", 5)
+	if !sigil.FromFields(h.m.tree.Row(h.id("Sign the lease")).Fields).FollowsUp() {
+		t.Fatal("the lease is no follow-up")
+	}
+	if _, ok := h.lends("Sign the lease"); !ok {
+		t.Fatal("the follow-up borrows nothing")
+	}
+	if got := h.m.startsAfter(h.id("Sign the lease")); got != "" {
+		t.Fatalf("a follow-up starts late: %q", got)
 	}
 }

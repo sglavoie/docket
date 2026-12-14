@@ -1775,6 +1775,11 @@ nothing (rule 1).
   naming the task whose deadline it is, so it is not read as one typed.
   When the day is already past, the work behind can no longer land in
   time, and the row says `· can't land Book movers` in the warning colour.
+  When the task may not start until after that day (`@@`), and the day is
+  still to come, the row says `· starts Fri, needed Thu for Book movers`
+  in the warning colour, near or not, and clears once the start is moved
+  to the day or before it, or the day moves. A follow-up's start is a day
+  to check in, not a day before which nothing can be done, so it says none.
 - **What it feeds.** A task borrowed near is a near delivery, so Today's
   header, `/deliveries` and Start here read it by that day, as `start
   here (gs): Sign the lease, due Thu via Book movers`. The cursor's line says
@@ -1782,7 +1787,9 @@ nothing (rule 1).
   first step not written: Enter, then o`, or alone after the row's other
   cues; a borrowed deadline is kept by starting, so it asks for no check.
   Past, it says `can't land Book movers by Fri at your pace` instead, or
-  without `at your pace` when the log has none.
+  without `at your pace` when the log has none. A task that starts after the
+  day it borrows says `starts Fri, needed Thu so Book movers lands by Fri`,
+  near or not, `at your pace` as before.
 - **Where it is listed.** `$borrowed` holds for one, and `$near` for every
   near delivery, borrowed or its own (see Filter).
 

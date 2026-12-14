@@ -313,8 +313,8 @@ func (d *rowDraw) addDates() {
 }
 
 // addBorrowed says the deadline a task borrows from the work waiting on it,
-// dim, so it is not read as one typed; past, in the warning colour, what can
-// no longer land.
+// dim, so it is not read as one typed; past, or after the day the task may
+// start, in the warning colour, what can no longer land.
 func (d *rowDraw) addBorrowed() {
 	b, ok := d.borrowed[d.r.ID]
 	if !ok {
@@ -323,6 +323,10 @@ func (d *rowDraw) addBorrowed() {
 	via := ansi.Truncate(shownText(d.tree.Row(b.via).Text()), 20, "…")
 	if b.due < d.day {
 		d.add(d.tone(d.colors().warn), "· can't land "+via)
+		return
+	}
+	if start := d.startsAfter(d.r.ID); start != "" {
+		d.add(d.tone(d.colors().warn), "· starts "+byDay(start, d.today())+", needed "+byDay(b.due, d.today())+" for "+via)
 		return
 	}
 	d.add(d.colors().dim, "· due "+byDay(b.due, d.today())+" via "+via)

@@ -123,3 +123,32 @@ func (m *Model) late(id string) string {
 	}
 	return said
 }
+
+// startsAfter is the start day of a task that may not start until after
+// the day it borrows, still to come: it cannot be done in time, and says so
+// while there is time to move either day. A follow-up's start is a day to
+// check in, not a day before which nothing can be done, so it says none.
+func (m *Model) startsAfter(id string) string {
+	b, ok := m.borrowed[id]
+	l := sigil.FromFields(m.tree.Row(id).Fields)
+	if !ok || l.FollowsUp() || l.Start <= b.due || b.due < m.today().Format("2006-01-02") {
+		return ""
+	}
+	return l.Start
+}
+
+// startsLate is what the cursor's line says of a task that starts after the
+// day it borrows: when it starts, when it is needed, and what it holds up.
+func (m *Model) startsLate(id string) string {
+	start := m.startsAfter(id)
+	if start == "" {
+		return ""
+	}
+	b := m.borrowed[id]
+	today := m.today()
+	said := "starts " + byDay(start, today) + ", needed " + byDay(b.due, today) + " so " + m.named(b.via) + " lands by " + byDay(m.tree.Row(b.via).Fields[sigil.FieldDue], today)
+	if m.yourPace() != 0 {
+		said += " at your pace"
+	}
+	return said
+}

@@ -222,7 +222,7 @@ $missed	carried into Today from an earlier day, still open
 $blocked	a task still to do whose link points at a task still to do
 $keystone	a ready task that 3 tasks or more still to do wait behind, most first
 $loop	a task in a dependency loop: its links lead back to it
-$borrowed	a task due before its own deadline, by the work linked to it
+$borrowed	a task due before its own deadline, by the work linked to it; warned if it starts later
 $near	a near delivery: due within 3 days or overdue, own or borrowed
 $unlocked	an open, ready task with an unacknowledged prerequisite completion
 $ready	an open or doing task that can be worked on today

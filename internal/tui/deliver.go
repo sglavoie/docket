@@ -101,15 +101,19 @@ func (m *Model) rowSays(includeResume bool) string {
 	}
 	near, due := m.isNear(id, l), ""
 	_, lends := m.borrowed[id]
+	// A borrowed deadline past, or before the task may start, is said
+	// near or not, while there is still time to move either day.
+	conflict := m.late(id)
+	if conflict == "" {
+		conflict = m.startsLate(id)
+	}
 	switch {
+	case conflict != "":
+		said = append(said, conflict)
 	case near && lends:
 		// A borrowed deadline is kept by starting, not by delivering, so
-		// it asks for no check; past, it says what can no longer land.
-		if late := m.late(id); late != "" {
-			said = append(said, late)
-		} else {
-			due = m.dueSays(id) + ", "
-		}
+		// it asks for no check.
+		due = m.dueSays(id) + ", "
 	case near:
 		// The day is said once, before the first thing the delivery lacks.
 		due = m.dueSays(id) + ", "
