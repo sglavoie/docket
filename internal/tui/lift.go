@@ -260,7 +260,10 @@ func (m *Model) focusedResume() string {
 // startPick is one row Start here can name: the first reason it qualifies
 // and the nearest eligible deadline, as the row ID of the pick due soonest
 // by its own or a borrowed deadline, near or not, or "" when none has one.
-type startPick struct{ id, reason, due string }
+type startPick struct {
+	id, reason, due string
+	near            bool // a near delivery, whose reason is its deadline
+}
 
 // startPicks lists each open, ready row Start here can name, once, in the
 // order it weighs them: near deliveries soonest first, after time away the
@@ -269,21 +272,21 @@ type startPick struct{ id, reason, due string }
 func (m *Model) startPicks(away bool) []startPick {
 	m.scan()
 	var picks []startPick
-	add := func(reason string, ids ...string) {
+	add := func(near bool, reason string, ids ...string) {
 		for _, id := range ids {
 			if m.canStart(id) && !slices.ContainsFunc(picks, func(p startPick) bool { return p.id == id }) {
-				picks = append(picks, startPick{id: id, reason: reason})
+				picks = append(picks, startPick{id: id, reason: reason, near: near})
 			}
 		}
 	}
 	for _, id := range m.near {
-		add(", "+m.dueSays(id), id)
+		add(true, ", "+m.dueSays(id), id)
 	}
 	if away {
-		add(keysIn(", a small one · `/small` lists more"), m.found(builtinQuery("small"))...)
+		add(false, keysIn(", a small one · `/small` lists more"), m.found(builtinQuery("small"))...)
 	}
 	ids, reason := m.startByHour()
-	add(reason, ids...)
+	add(false, reason, ids...)
 	first := true
 	for _, id := range m.lists[kindToday] {
 		if !m.canStart(id) {
@@ -294,9 +297,9 @@ func (m *Model) startPicks(away bool) []startPick {
 		if first {
 			reason, first = ", first in Today", false
 		}
-		add(reason, id)
+		add(false, reason, id)
 	}
-	add(keysIn(" · `/suggest` lists more"), m.found(builtinQuery("suggest"))...)
+	add(false, keysIn(" · `/suggest` lists more"), m.found(builtinQuery("suggest"))...)
 	// Ties go to the pick weighed first.
 	due, day := "", ""
 	for _, p := range picks {
@@ -337,8 +340,12 @@ func (m *Model) startSays(pick startPick, at int) string {
 func (m *Model) fitStart(pick startPick, at int) string {
 	m.startRow, m.startAt = pick.id, at
 	name, dueName, day, via := m.named(pick.id), "", "", ""
-	// A near delivery's reason is its deadline; any other pick keeps its reason.
-	self := pick.due == pick.id && pick.reason == ", "+m.dueSays(pick.id)
+	// A near delivery's reason is its deadline, said against today so a refit
+	// after midnight does not repeat it; any other pick keeps its reason.
+	if pick.near {
+		pick.reason = ", " + m.dueSays(pick.id)
+	}
+	self := pick.due == pick.id && pick.near
 	if pick.due != "" {
 		day, via, _ = strings.Cut(m.dueSays(pick.due), " via ")
 		if via != "" {

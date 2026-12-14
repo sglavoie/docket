@@ -629,3 +629,47 @@ func TestStartHereRefitsAtLaunchReturnAndResize(t *testing.T) {
 		t.Errorf("gs after return landed on %q", h.on())
 	}
 }
+
+// A notice said after the launch cue does not stop a resize refitting the
+// cue, so the borrowed due day still shows on a narrow line.
+func TestStartHereRefitsBeforeANoticeSaidAfterIt(t *testing.T) {
+	h := movers(t)
+	tree, err := h.st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m = Launch(tree, h.st, nil, h.now)
+	h.m.Notice("synced as a new copy")
+	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
+	line := h.status()
+	for _, part := range []string{"Sign the lease", h.inDays(3), "gs", "gS"} {
+		if !strings.Contains(line, part) {
+			t.Errorf("missing %q in %q", part, line)
+		}
+	}
+	if !strings.Contains(h.m.msg, "synced as a new copy") {
+		t.Errorf("the notice was dropped: %q", h.m.msg)
+	}
+}
+
+// A near delivery's cue refitted after midnight says its deadline once, as
+// of the new day.
+func TestStartHereRefitAfterMidnightSaysTheDeadlineOnce(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Work\n\tReport @+1d")
+	tree, err := h.st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m = Launch(tree, h.st, nil, h.now)
+	h.m.Update(tea.WindowSizeMsg{Width: 120, Height: 16})
+	if line := h.status(); !strings.Contains(line, "Report, due tomorrow") {
+		t.Fatalf("before midnight: %q", line)
+	}
+	h.clock = h.clock.Add(24 * time.Hour)
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
+	line := h.status()
+	if !strings.Contains(line, "Report, due today") || strings.Contains(line, "tomorrow") {
+		t.Errorf("after midnight: %q", line)
+	}
+}

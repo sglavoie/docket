@@ -4,6 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -286,9 +287,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rebuild()
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		// A Start here cue still on the status line refits to the new width.
-		if m.startSaid != "" && m.msg == m.startSaid {
-			m.msg = m.startPre + m.startSays(m.startPick, m.startAt)
+		// A Start here cue still on the status line refits to the new width,
+		// keeping any notice said after it.
+		if rest, ok := strings.CutPrefix(m.msg, m.startSaid); m.startSaid != "" && ok && (rest == "" || strings.HasPrefix(rest, " · ")) {
+			m.msg = m.startPre + m.startSays(m.startPick, m.startAt) + rest
 		}
 	case tea.PasteMsg:
 		m.msg = ""
