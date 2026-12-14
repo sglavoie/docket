@@ -341,9 +341,16 @@ func (m *Model) fitStart(pick startPick, at int) string {
 	m.startRow, m.startAt = pick.id, at
 	name, dueName, day, via := m.named(pick.id), "", "", ""
 	// A near delivery's reason is its deadline, said against today so a refit
-	// after midnight does not repeat it; any other pick keeps its reason.
+	// after midnight does not repeat it, and dropped once the deadline is gone;
+	// any other pick keeps its reason.
 	if pick.near {
-		pick.reason = ", " + m.dueSays(pick.id)
+		pick.reason, pick.near = "", m.dueOf(pick.id) != ""
+		if pick.near {
+			pick.reason = ", " + m.dueSays(pick.id)
+		}
+	}
+	if pick.due != "" && m.dueOf(pick.due) == "" {
+		pick.due = ""
 	}
 	self := pick.due == pick.id && pick.near
 	if pick.due != "" {

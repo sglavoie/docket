@@ -673,3 +673,25 @@ func TestStartHereRefitAfterMidnightSaysTheDeadlineOnce(t *testing.T) {
 		t.Errorf("after midnight: %q", line)
 	}
 }
+
+// A near delivery whose deadline is cleared elsewhere is not given one back
+// when its cue refits.
+func TestStartHereRefitAfterTheDeadlineIsClearedSaysNoDeadline(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Work\n\tReport @+1d")
+	tree, err := h.st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m = Launch(tree, h.st, nil, h.now)
+	h.m.Update(tea.WindowSizeMsg{Width: 120, Height: 16})
+	if line := h.status(); !strings.Contains(line, "Report, due tomorrow") {
+		t.Fatalf("before: %q", line)
+	}
+	delete(h.m.tree.Row(h.id("Report")).Fields, sigil.FieldDue)
+	h.m.scan()
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
+	if line := h.status(); !strings.Contains(line, "Report") || strings.Contains(line, "due") {
+		t.Errorf("after clearing: %q", line)
+	}
+}
