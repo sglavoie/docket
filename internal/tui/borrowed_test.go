@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // movers is an outline where the movers are due in four days and wait on
@@ -139,5 +140,29 @@ func TestALoopOfLinksBorrowsOnceRound(t *testing.T) {
 	}
 	if _, ok := h.lends("Three"); ok {
 		t.Fatal("Three borrows its own deadline")
+	}
+}
+
+// Rows borrowing the same day keep their outline order from scan to scan,
+// so a pass of gS names each once before it wraps, minute after minute.
+func TestStartHereKeepsTiedBorrowedOrderAcrossMinutes(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Project\n\tAlpha $open\n\tBravo $open\n\tCharlie $open\n\tShip red $open @+2d\n\tShip green $open @+2d\n\tShip blue $open @+2d")
+	h.link("Ship red", "Alpha")
+	h.link("Ship green", "Bravo")
+	h.link("Ship blue", "Charlie")
+	h.m.startHere(false)
+	want := []string{"Alpha", "Bravo", "Charlie"}
+	for i := range 12 {
+		if i > 0 {
+			h.clock = h.clock.Add(time.Minute)
+			h.tick()
+			h.press("g", "S")
+		}
+		h.press("g", "s")
+		if got := h.on(); got != want[i%3] {
+			t.Fatalf("step %d: gs went to %q, want %q", i, got, want[i%3])
+		}
+		h.press("ctrl+o")
 	}
 }

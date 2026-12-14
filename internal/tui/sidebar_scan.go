@@ -188,7 +188,10 @@ func (s *scanning) sortLists() {
 	// The soonest delivery leads, by its own deadline or the one it
 	// borrows, ties in outline order.
 	sort.SliceStable(s.near, func(i, j int) bool {
-		return s.dueOf(s.near[i]) < s.dueOf(s.near[j])
+		if a, b := s.dueOf(s.near[i]), s.dueOf(s.near[j]); a != b {
+			return a < b
+		}
+		return s.outlineOrder[s.near[i]] < s.outlineOrder[s.near[j]]
 	})
 	// Longest waiting and longest untouched first: the top is what to chase.
 	sort.SliceStable(waiting, func(i, j int) bool {
