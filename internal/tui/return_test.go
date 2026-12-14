@@ -372,3 +372,65 @@ func TestTheFirstLaunchOfAWeekLooksBack(t *testing.T) {
 		t.Fatalf("an empty week said %q", got)
 	}
 }
+
+// picksSay is each Start here candidate as its cue would name it, with the
+// nearest deadline it carries.
+func picksSay(m *Model, away bool) []string {
+	var said []string
+	for _, p := range m.startPicks(away) {
+		due := ""
+		if p.due != "" {
+			due = " [" + m.named(p.due) + "]"
+		}
+		said = append(said, plainKeys(m.named(p.id)+p.reason)+due)
+	}
+	return said
+}
+
+func TestStartPicksListEachRowOnceWithItsFirstReason(t *testing.T) {
+	h := start(t).wide()
+	h.m.Update(tea.WindowSizeMsg{Width: 160, Height: 16})
+	h.pasteText("Project\n\tLater $open\n\tAsked $waiting @+1d\n\tPicked $open\n\tTax report $open @+2d")
+	// Tax report is both a near delivery and in Today: it is listed once,
+	// as a delivery, and every candidate carries its deadline.
+	h.press("G", "t", "k", "t")
+	want := []string{
+		"Tax report, due Tue [Tax report]",
+		"Picked, next in Today [Tax report]",
+		"Later · /suggest lists more [Tax report]",
+	}
+	if got := picksSay(h.m, false); !slices.Equal(got, want) {
+		t.Fatalf("candidates:\n%q\nwant\n%q", got, want)
+	}
+	if got := plainKeys(h.m.startHere(false)); got != "start here (gs): Tax report, due Tue" {
+		t.Fatalf("the first candidate: %q", got)
+	}
+	// One candidate left is still listed, and none leaves the cue empty.
+	h.press("x", "gg", "j", "x")
+	if got := picksSay(h.m, false); !slices.Equal(got, []string{"Tax report, due Tue [Tax report]"}) {
+		t.Fatalf("one candidate: %q", got)
+	}
+	h.press("G", "x")
+	if got := picksSay(h.m, false); len(got) != 0 {
+		t.Fatalf("no candidates: %q", got)
+	}
+	if got := h.m.startHere(false); got != "" || h.m.startRow != "" {
+		t.Fatalf("no candidate named %q, row %q", got, h.m.startRow)
+	}
+}
+
+func TestStartPicksAfterTimeAwayLeadWithTheSmallOne(t *testing.T) {
+	h := start(t).wide()
+	h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
+	h.pasteText("Project\n\tPicked $open #est=1h\n\tEmail Ana $open #quick\n\tTax report $open @+2d")
+	h.press("gg", "j", "t", "G", "x")
+	for _, away := range []bool{false, true} {
+		said := plainKeys(h.m.startHere(away))
+		if got := picksSay(h.m, away); len(got) == 0 || "start here (gs): "+got[0] != said {
+			t.Fatalf("away %v: first of %q, cue %q", away, got, said)
+		}
+	}
+	if got := picksSay(h.m, true); !slices.Contains(got, "Picked, first in Today") || got[0] != "Email Ana, a small one · /small lists more" {
+		t.Fatalf("after time away: %q", got)
+	}
+}

@@ -82,13 +82,13 @@ func (m *Model) yourHours() (hours [24]bool, known bool) {
 	return m.hours, m.hoursKnown
 }
 
-// startByHour finds the pick in Today that suits the hour: in the user's
-// hours the first sized as long work, at their pace, and outside them the
-// first small one, as /small reads small.
-func (m *Model) startByHour() (id, reason string) {
+// startByHour finds the picks in Today that suit the hour, in Today's
+// order: in the user's hours those sized as long work, at their pace, and
+// outside them the small ones, as /small reads small.
+func (m *Model) startByHour() (ids []string, reason string) {
 	hours, ok := m.yourHours()
 	if !ok {
-		return "", ""
+		return nil, ""
 	}
 	if hours[m.today().Hour()] {
 		for _, id := range m.lists[kindToday] {
@@ -97,16 +97,16 @@ func (m *Model) startByHour() (id, reason string) {
 			}
 			est, sized := estimateOf(sigil.FromFields(m.tree.Row(id).Fields))
 			if size, _ := m.atYourPace(est); sized && size >= longMinutes {
-				return id, ", long work at an hour you finish it"
+				ids = append(ids, id)
 			}
 		}
-		return "", ""
+		return ids, ", long work at an hour you finish it"
 	}
 	small := m.found(builtinQuery("small"))
 	for _, id := range m.lists[kindToday] {
 		if m.canStart(id) && slices.Contains(small, id) {
-			return id, ", a small one outside the hours you finish long work"
+			ids = append(ids, id)
 		}
 	}
-	return "", ""
+	return ids, ", a small one outside the hours you finish long work"
 }

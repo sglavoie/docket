@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -253,44 +254,66 @@ func (m *Model) focusedResume() string {
 	return ""
 }
 
-// startHere names one row to begin with when nothing is in hand: the
-// soonest near delivery, else, after time away, the first /small match,
-// else the pick in Today that suits the hour, else the first pick in
-// Today's order, else the first /suggest match.
-// Each candidate must be open and ready.
-func (m *Model) startHere(away bool) string {
+// startPick is one row Start here can name: the first reason it qualifies
+// and the nearest eligible deadline, as the near delivery's row ID, or ""
+// when no near delivery is ready.
+type startPick struct{ id, reason, due string }
+
+// startPicks lists each open, ready row Start here can name, once, in the
+// order it weighs them: near deliveries soonest first, after time away the
+// /small matches, the picks in Today that suit the hour, the rest of
+// Today's order, then the /suggest matches.
+func (m *Model) startPicks(away bool) []startPick {
 	m.scan()
-	m.startRow = ""
-	say := func(id, reason string) string {
-		m.startRow = id
-		return keysIn("start here (`gs`): ") + m.named(id) + reason
-	}
+	var picks []startPick
+	due := ""
 	for _, id := range m.near {
 		if m.canStart(id) {
-			return say(id, ", "+m.dueSays(id))
+			due = id
+			break
 		}
 	}
-	if away {
-		for _, id := range m.found(builtinQuery("small")) {
-			if m.canStart(id) {
-				return say(id, keysIn(", a small one · `/small` lists more"))
+	add := func(reason string, ids ...string) {
+		for _, id := range ids {
+			if m.canStart(id) && !slices.ContainsFunc(picks, func(p startPick) bool { return p.id == id }) {
+				picks = append(picks, startPick{id: id, reason: reason, due: due})
 			}
 		}
 	}
-	if id, reason := m.startByHour(); id != "" {
-		return say(id, reason)
+	for _, id := range m.near {
+		add(", "+m.dueSays(id), id)
 	}
+	if away {
+		add(keysIn(", a small one · `/small` lists more"), m.found(builtinQuery("small"))...)
+	}
+	ids, reason := m.startByHour()
+	add(reason, ids...)
+	first := true
 	for _, id := range m.lists[kindToday] {
-		if m.canStart(id) {
-			return say(id, ", first in Today")
+		if !m.canStart(id) {
+			continue
 		}
-	}
-	for _, id := range m.found(builtinQuery("suggest")) {
-		if m.canStart(id) {
-			return say(id, keysIn(" · `/suggest` lists more"))
+		// Only the first ready row in Today's order reads as first in Today.
+		reason := ", next in Today"
+		if first {
+			reason, first = ", first in Today", false
 		}
+		add(reason, id)
 	}
-	return ""
+	add(keysIn(" · `/suggest` lists more"), m.found(builtinQuery("suggest"))...)
+	return picks
+}
+
+// startHere names the first row startPicks lists, or says nothing when
+// there is none.
+func (m *Model) startHere(away bool) string {
+	m.startRow = ""
+	picks := m.startPicks(away)
+	if len(picks) == 0 {
+		return ""
+	}
+	m.startRow = picks[0].id
+	return keysIn("start here (`gs`): ") + m.named(picks[0].id) + picks[0].reason
 }
 
 func (m *Model) canStart(id string) bool {
