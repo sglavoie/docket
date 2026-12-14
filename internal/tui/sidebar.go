@@ -213,6 +213,7 @@ type entry struct {
 	hint            string // rows: where the row lives
 	count           int    // lists: rows that still need something
 	open            int    // projects: tasks to do
+	ready           int    // projects: tasks to do that match $ready
 	age             int    // projects: whole days since anything inside changed
 	due             int    // projects: 1 a deadline within a week, 2 one overdue
 	idle            bool   // projects: no task left to do

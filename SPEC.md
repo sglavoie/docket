@@ -1909,12 +1909,17 @@ it: `:all, then 7 Ctrl+A puts each day here off a week · . again · u brings
 them back`. It is a hint, not a second route: the keys are the ordinary
 ones, and a row with no day is passed over as `Ctrl+A` passes it.
 
-`:review` is a list of the active projects, the longest untouched first,
-each with how many tasks are left to do, or `∅`, and its age, in two
+`:review` is a list of the active projects, those with work left first and
+those with none after them, each group the longest untouched first, each with how many tasks are left to do, how many of them match `$ready`
+anywhere in the project, nested ones included, and its age, in three
 columns at the pane's right edge as Waiting's ages stand, the age at the
-edge: `2 to do  12d`. The age is drawn as the sidebar draws it: none for a
-project touched today, its column left blank, and otherwise against the
-oldest active project. Every row there is a project, so the glyph column
+edge: `12 to do  3 ready  8d`. A project with work left and none of it
+ready, all of it waiting, blocked or starting later, says `none ready` in
+the warning colour, so it is found in a scan; one with nothing left says
+`∅` in place of both counts. A pane too narrow for the columns says the
+same after the name, as `Tax filing · 5 to do · none ready · 6d`. The age
+is drawn as the sidebar draws it: none for a project touched today, its
+column left blank, and otherwise against the oldest active project. Every row there is a project, so the glyph column
 leaves out a note's `·`, which would say the same of every row; a project
 parked or closed during the review keeps its glyph and has no columns
 left. It is a list

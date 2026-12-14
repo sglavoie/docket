@@ -100,8 +100,8 @@ func (m *Model) closedFade(r *outline.Row) string {
 
 // listCells is what Waiting, Stale and review say of a row in the columns
 // at the pane's right edge, so it is read down the list as the sidebar's
-// ages are: the age, and in review the tasks left before it. An empty cell
-// holds its column.
+// ages are: the age, and in review the tasks left and how many are ready
+// before it. An empty cell holds its column.
 func (m *Model) listCells(r *outline.Row, quiet bool) []word {
 	switch m.at.list {
 	case kindWaiting:
@@ -123,9 +123,15 @@ func (m *Model) listCells(r *outline.Row, quiet bool) []word {
 		if !active {
 			return nil
 		}
+		// Beside what is left, how much of it can be started now; a project
+		// with work left and none of it ready is the one to look into.
 		left := word{m.colors().dim, strconv.Itoa(st.open) + " to do"}
-		if st.idle {
-			left.text = "∅"
+		ready := word{m.colors().dim, strconv.Itoa(st.ready) + " ready"}
+		switch {
+		case st.idle:
+			left, ready = word{}, word{m.colors().dim, "∅"}
+		case st.ready == 0:
+			ready = word{m.colors().warn, "none ready"}
 		}
 		// The age reads as the sidebar draws it: none for a project touched
 		// today, and against the oldest project otherwise.
@@ -133,7 +139,7 @@ func (m *Model) listCells(r *outline.Row, quiet bool) []word {
 		if st.age > 0 {
 			age = word{ageStyle(m.colors(), int64(st.age)), strconv.Itoa(st.age) + "d"}
 		}
-		return []word{left, age}
+		return []word{left, ready, age}
 	}
 	return nil
 }

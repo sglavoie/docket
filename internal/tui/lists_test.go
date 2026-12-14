@@ -20,7 +20,7 @@ func TestReviewListsProjectsLongestUntouchedFirst(t *testing.T) {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.want(
-		h.edge("▌   Alpha", "2 to do  12d"),
+		h.edge("▌   Alpha", "2 to do  1 ready  12d"),
 		h.edge("    Beta v2", "∅   2d"),
 	)
 	// Keeping is moving on; parking and closing are stamps; Enter looks in.
@@ -51,7 +51,7 @@ func TestReviewDrawsAgesAsTheSidebarDoes(t *testing.T) {
 	h.press("A", `" v2"`, "esc") // Beta is touched today; Alpha is not
 	h.press(":", `"review"`, "enter")
 	h.want(
-		h.edge("▌   Alpha", "2 to do  15d"),
+		h.edge("▌   Alpha", "2 to do  1 ready  15d"),
 		strings.TrimRight(h.edge("    Beta v2", "∅     "), " "),
 	)
 	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 15)+"15d") {
@@ -189,21 +189,23 @@ func TestListedAgesStandInAColumnAtTheRightEdge(t *testing.T) {
 	}
 }
 
-// Review says each project's tasks left and its age in two columns at the
-// right edge. Every row there is a project, so a note's dot is left out;
+// Review says each project's tasks left, those ready and its age in
+// columns at the right edge. Every row there is a project, so a note's dot is left out;
 // one parked during the review keeps its glyph and has no columns left.
 func TestReviewSaysTasksAndAgeInColumns(t *testing.T) {
 	h := two(t)
 	h.clock = h.clock.Add(15 * 24 * time.Hour)
 	h.press(":", `"review"`, "enter")
+	// A project with nothing left comes after those with work, whatever
+	// its age.
 	h.want(
-		h.edge("▌   Beta", "∅  15d"),
-		h.edge("    Alpha", "2 to do  15d"),
+		h.edge("▌   Alpha", "2 to do  1 ready  15d"),
+		h.edge("    Beta", "∅  15d"),
 	)
-	h.press("$", `"parked"`, "enter")
+	h.press("j", "$", `"parked"`, "enter")
 	h.want(
+		h.edge("    Alpha", "2 to do  1 ready  15d"),
 		"▌ ◌ Beta",
-		h.edge("    Alpha", "2 to do  15d"),
 	)
 }
 
@@ -391,4 +393,43 @@ func (h *harness) wantSideHas(lines ...string) {
 			h.t.Fatalf("sidebar has no %q:\n%s", l, side)
 		}
 	}
+}
+
+// Review says how many of a project's tasks are ready beside how many are
+// left, counting nested ones, so a project with work left and nothing to
+// start stands out; one with none left keeps its ∅. Clearing a blocker
+// frees its task, and the count follows.
+func TestReviewSaysHowManyTasksAreReady(t *testing.T) {
+	h := start(t).wide()
+	h.pasteText("Garden\n\tDig $open\n\t\tBuy a spade $open\n\tPlant $doing\n\tWater $open @@2099-01-01\nTaxes\n\tFile $open\n\tAsk $waiting\nShelf")
+	h.link("File", "Plant")
+	h.clock = h.clock.Add(3 * 24 * time.Hour)
+	h.command("review")
+	h.want(
+		h.edge("▌   Garden", "4 to do     3 ready  3d"),
+		h.edge("    Taxes", "2 to do  none ready  3d"),
+		h.edge("    Shelf", "∅  3d"),
+	)
+	if raw := h.raw(); !strings.Contains(raw, darkPalette.warn+"none ready") {
+		t.Fatalf("none ready is not drawn to be seen:\n%q", raw)
+	}
+	// Too narrow for columns, what they say follows the name, which stays
+	// whole and first, and none ready keeps its colour.
+	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
+	h.want(
+		"▌   Garden · 4 to do · 3 ready · 3d",
+		"    Taxes · 2 to do · none ready · 3d",
+		"    Shelf · ∅ · 3d",
+	)
+	if raw := h.raw(); !strings.Contains(raw, darkPalette.warn+"· none ready") {
+		t.Fatalf("none ready is not drawn to be seen:\n%q", raw)
+	}
+	h.wide()
+	h.press("f", `"Plant"`, "enter", "x")
+	h.command("review")
+	h.want(
+		h.edge("    Taxes", "2 to do  1 ready  3d"),
+		strings.TrimRight(h.edge("▌   Garden", "3 to do  2 ready    "), " "),
+		h.edge("    Shelf", "∅  3d"),
+	)
 }

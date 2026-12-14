@@ -147,6 +147,9 @@ func (s *scanning) readWork(r *outline.Row, l sigil.Line, stat *entry) {
 		return
 	}
 	s.ready[r.ID] = true
+	if stat != nil {
+		stat.ready++
+	}
 	if l.State == sigil.Open {
 		if completion := s.unacknowledgedCompletion(r); completion != "" {
 			s.unlocked[r.ID] = completion
@@ -219,11 +222,17 @@ func (s *scanning) countPicks() {
 	}
 }
 
-// listReview lists every active project, the longest untouched first.
+// listReview lists every active project, those with work left first, each
+// group the longest untouched first.
 func (s *scanning) listReview(projects []entry) {
 	s.stats = map[string]entry{}
 	review := slices.Clone(projects)
-	sort.SliceStable(review, func(i, j int) bool { return review[i].age > review[j].age })
+	sort.SliceStable(review, func(i, j int) bool {
+		if review[i].idle != review[j].idle {
+			return !review[i].idle
+		}
+		return review[i].age > review[j].age
+	})
 	for _, p := range review {
 		s.stats[p.id] = p
 		s.listed[kindReview] = append(s.listed[kindReview], p.id)
