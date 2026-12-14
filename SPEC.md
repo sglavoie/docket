@@ -86,6 +86,7 @@ a rule here changes this file first.
 | `check` | What to verify before the row is delivered: one line, written with `C` (see Deliveries) |
 | `completion` | Identity of a task completion, so the next completion can be acknowledged on its own |
 | `unlockack/…` | Acknowledgement of one prerequisite completion, kept independently of later ones |
+| `done/…` | A day a repeating row was closed on, as `done/2026-12-12`; one field a day, so undo and sync act on each alone |
 
 ## Storage
 
@@ -1781,6 +1782,22 @@ doing, and how long it took when it is done: `added Oct 3 · picked 4 times
 name, so a pick undone is not one. A task picked and started once, and
 still open, has nothing worth saying and says nothing.
 
+A repeating row with a day done says instead how it has been kept up:
+`last done Dec 12 · 11 of 12 weeks · next Dec 19`, the next being its
+deadline, else its start day. The count reads its `done/` fields, so it
+needs the log only to know when the interval was last set:
+
+- A period is the interval in calendar days, weeks from Monday, months or
+  years, counted back from the one today is in; `*2w` counts spans of 2
+  weeks, said as `5 of 6 spans of 2 weeks`.
+- Only the interval as it stands is read: from the first day done, or from
+  the day the interval was last changed if that is later. Days before then
+  still say when it was last done.
+- A partial period, the current one or the first, counts only when it holds
+  a day done, so a week not over yet is not a miss.
+- Up to the 12 most recent periods are counted. Fewer than 4 would mislead,
+  so then the count is left out and only the dates are said.
+
 **Dodged.** A task picked for Today day after day and never begun is not
 short of time: it is too big or too vague to start, and only a smaller first
 step moves it. Such a task is dodged: open, picked on three days or more, by
@@ -2682,6 +2699,12 @@ Every done row under it, at any depth, reopens with `changed` stamped in
 the same undo step. Canceled, parked, waiting, doing and open rows and notes
 stay as they are, and no date under it changes. One `u` restores the parent's
 dates and every reopened row; `.` repeats the close.
+The close also writes `done/` and the day it was made, in the same step:
+since the dates move on, that field is what says the work was done. Closed
+late, past several missed dates, it is one day done; closed twice in a day,
+still one. Moving a date, changing the interval, or a row under it reopening
+writes none, and closing a follow-up writes none. Undo takes the day back
+with the dates, and redo writes the same day again, whenever it is pressed.
 
 **Follow-up.** A waiting row that repeats, with a start day and no
 deadline, is a follow-up: `Chase Ann $waiting *3d @@mon` comes back to Today

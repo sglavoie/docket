@@ -194,6 +194,7 @@ func TestRepeatReopensRowsUnder(t *testing.T) {
 						want := maps.Clone(fields)
 						if id == parentID {
 							want["start"] = "2026-11-22"
+							want["done/2026-11-15"] = "1"
 							if dated {
 								want["due"] = "2026-11-22"
 								want["state"] = "open"

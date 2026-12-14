@@ -166,6 +166,10 @@ func (m *Model) setFields(id string, want map[string]string) []outline.Op {
 			}
 			next := sigil.NextDate(field(moves), every, m.today())
 			ops = append(ops, outline.Op{Kind: outline.Set, Row: id, Field: moves, Value: next})
+			// The day the work was done is its own field, so undo, redo and
+			// sync each act on this completion alone; a second close the
+			// same day is the same day done.
+			ops = append(ops, outline.Op{Kind: outline.Set, Row: id, Field: fieldDonePrefix + m.today().Format("2006-01-02"), Value: "1"})
 			if moves == sigil.FieldDue && field(sigil.FieldStart) != "" {
 				ops = append(ops, outline.Op{Kind: outline.Set, Row: id, Field: sigil.FieldStart,
 					Value: sigil.NextDate(field(sigil.FieldStart), every, m.today())})

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,6 +82,9 @@ func (m *Model) rowHistory(id string, events []store.Event) string {
 	if r == nil {
 		return ""
 	}
+	if said := m.repeatHistory(r, events); said != "" {
+		return said
+	}
 	picks, starts := map[string]bool{}, 0
 	for _, e := range events {
 		if e.Kind != outline.Set {
@@ -113,6 +117,101 @@ func (m *Model) rowHistory(id string, events []store.Event) string {
 		said = append([]string{"added " + dayWords(m.dayOf(r.Created), m.today())}, said...)
 	}
 	return strings.Join(said, " · ")
+}
+
+// fieldDonePrefix names a day a repeating row was closed on, as
+// done/2026-12-12; closing it moves its dates on, so these are what say it
+// was done.
+const fieldDonePrefix = "done/"
+
+// repeatHistory says how a repeating row has been kept up: the last day it
+// was done, in how many of its recent periods, and when it is next, as
+// `last done Dec 12 · 11 of 12 weeks · next Dec 19`. A row with no
+// completion recorded says "".
+func (m *Model) repeatHistory(r *outline.Row, events []store.Event) string {
+	every := r.Fields[sigil.FieldRepeat]
+	var days []string
+	for f := range r.Fields {
+		if day, ok := strings.CutPrefix(f, fieldDonePrefix); ok {
+			days = append(days, day)
+		}
+	}
+	if every == "" || len(days) == 0 {
+		return ""
+	}
+	slices.Sort(days)
+	said := []string{"last done " + dayWords(days[len(days)-1], m.today())}
+	if kept := m.keptUp(every, days, events); kept != "" {
+		said = append(said, kept)
+	}
+	next := r.Fields[sigil.FieldDue]
+	if next == "" {
+		next = r.Fields[sigil.FieldStart]
+	}
+	if next != "" {
+		said = append(said, "next "+dayWords(next, m.today()))
+	}
+	return strings.Join(said, " · ")
+}
+
+// keptUp counts the recent periods of a repeat that hold a completion, as
+// `11 of 12 weeks`. A period is the interval in calendar days, Monday weeks,
+// months or years, counted back from the one today is in. Only the interval
+// as it stands is read: from the first completion recorded, or from the day
+// the interval was last changed if later. A partial period, the current one
+// or the first, counts only when it holds a completion. Up to 12 are
+// counted; fewer than 4 would mislead, and say nothing.
+func (m *Model) keptUp(every string, days []string, events []store.Event) string {
+	n, _ := strconv.Atoi(every[:len(every)-1])
+	if n < 1 {
+		return ""
+	}
+	unit := every[len(every)-1]
+	index := func(day string) int {
+		t, _ := time.Parse("2006-01-02", day)
+		switch unit {
+		case 'w':
+			return int(t.Unix()/86400+3) / 7 // day 0 is a Thursday: +3 starts weeks on Monday
+		case 'm':
+			return t.Year()*12 + int(t.Month())
+		case 'y':
+			return t.Year()
+		}
+		return int(t.Unix() / 86400)
+	}
+	now := index(m.today().Format("2006-01-02"))
+	period := func(day string) int { return (now - index(day)) / n }
+	from := days[0]
+	for _, e := range events {
+		if e.Kind == outline.Set && e.Field == sigil.FieldRepeat && m.dayOf(e.At) > from {
+			from = m.dayOf(e.At)
+		}
+	}
+	first := period(from)
+	hit := map[int]bool{}
+	for _, d := range days {
+		if d >= from {
+			hit[period(d)] = true
+		}
+	}
+	kept, of := 0, 0
+	for k := 0; k <= first && of < 12; k++ {
+		if (k == 0 || k == first) && !hit[k] {
+			continue
+		}
+		of++
+		if hit[k] {
+			kept++
+		}
+	}
+	if of < 4 {
+		return ""
+	}
+	name := map[byte]string{'d': "day", 'w': "week", 'm': "month", 'y': "year"}[unit]
+	if n == 1 {
+		return strconv.Itoa(kept) + " of " + plural(of, name)
+	}
+	return strconv.Itoa(kept) + " of " + strconv.Itoa(of) + " spans of " + plural(n, name)
 }
 
 // times says how many times something happened, in words up to twice.

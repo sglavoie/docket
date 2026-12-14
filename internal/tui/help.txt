@@ -102,6 +102,7 @@ $doing off	a row put down to wait or for later with no left-off note says so; so
 @++1w @--3d	shift the row's deadline; `@@++1w` its start (stamp line only)
 Ctrl+A Ctrl+X	a day later, earlier: the deadline, else the start; `7 Ctrl+A` a week
 *2w *monthly	repeat: closing moves the date and reopens done descendants
+	opening it says when it was last done, in how many recent periods, and when it is next
 *3d $waiting	a waiting row with a start and no deadline: back in Today every 3 days; Waiting says when to follow up
 
 == Tags, states and colours
