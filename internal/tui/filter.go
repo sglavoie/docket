@@ -60,7 +60,7 @@ func (g *group) holds(leaf func(int) bool) bool {
 
 // cond is one reading of a term.
 type cond struct {
-	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, O borrowed deadline, N near delivery, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
+	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, L in a loop, O borrowed deadline, N near delivery, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
 	value string
 	arg   string          // the value a tag range compares with
 	rows  map[string]bool // the rows a link term asks for, read by terms
@@ -308,6 +308,8 @@ func parseCond(w string, today time.Time) cond {
 			c.kind = 'D'
 		} else if strings.ToLower(w) == "$keystone" {
 			c.kind = 'K'
+		} else if strings.ToLower(w) == "$loop" {
+			c.kind = 'L'
 		} else if strings.ToLower(w) == "$borrowed" {
 			c.kind = 'O'
 		} else if strings.ToLower(w) == "$near" {

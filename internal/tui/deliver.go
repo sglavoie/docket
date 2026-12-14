@@ -80,7 +80,7 @@ const smallerStep = "Enter, then o writes a smaller first step, as after lunch::
 // rowSays is what the status line says of the cursor's row when nothing
 // else is to be said: where its work was left off, what to check before it
 // is delivered, that its first step is too big or not written, the deadline
-// it borrows, and that it is a keystone.
+// it borrows, and that it is a keystone, after the loop of links it is in.
 func (m *Model) rowSays(includeResume bool) string {
 	if m.cursor < 0 || m.cursor >= len(m.vis) {
 		return ""
@@ -92,6 +92,10 @@ func (m *Model) rowSays(includeResume bool) string {
 	}
 	l := sigil.FromFields(r.Fields)
 	var said []string
+	// A loop holds every task in it, so it is said before anything else.
+	if loop := m.loopSays(id); loop != "" {
+		said = append(said, loop)
+	}
 	if note := r.Fields[fieldResume]; note != "" && includeResume {
 		said = append(said, "left off: "+note)
 	}

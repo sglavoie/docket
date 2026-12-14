@@ -1167,6 +1167,9 @@ like `$next`.
 tasks or more still to do wait behind, through links. A flat list that asks
 for it reads most work behind first. It is read like `$next`.
 
+`$loop` holds for a task in a dependency loop (see Dependency loops): its
+links lead back to it. It is read like `$next`.
+
 `$borrowed` holds for a task with a borrowed deadline (see Borrowed
 deadlines), and `$near` for a near delivery (see Deliveries), by its own
 deadline or one borrowed. A flat list that asks for either reads soonest
@@ -1686,6 +1689,35 @@ adds no key and asks nothing (rule 1).
   and reads them first, so the pick that frees most of the week leads what
   could be picked. Finishing one is how the work behind it reaches Unlocked.
 
+### Dependency loops
+
+A link says that one task waits on another. When a chain of links comes
+back round, as drafting a proposal waits on approval, approval on the
+budget and the budget on the draft, no task in it can become ready while
+the loop holds, and each only reads as blocked. A loop is derived in the
+scan and nothing is stored, so it adds no key and asks nothing (rule 1).
+
+- **Who is in it.** A task still to do, open, doing or waiting, out of
+  parked work and closed projects, whose link leads, through tasks still to
+  do, back to itself, across projects or not. A task whose link leads into
+  a loop waits on it but is not in it: it stays blocked, and gets no
+  warning. A note that links is a reference, not a wait, so it closes no
+  loop; nor does a finished or parked task. Each row has one link, so the
+  scan reads each row once.
+- **What is said.** When `L` makes a link that closes a loop, the status
+  line says the chain at once, from the linked row, `Dependency loop ·
+  Draft proposal → Get approval → Confirm budget → Draft proposal`. While
+  the cursor is on a member it says the chain again from that task, before
+  the row's other cues. Each task is named as a cue names it, cut to a few
+  words, and a loop of more than six names the first six and counts the
+  rest, as `… 4 more`. The warning leads, so a narrow line cut short still
+  reads as one.
+- **Nothing is repaired.** The link stays as written. `gl` follows it, `L`
+  changes it or a blank `L` `Enter` takes it off, and `u` undoes the link
+  that closed the loop; the cue and `/loops` change with the outline.
+- **Where it is listed.** `$loop` holds for a member, and the built-in
+  `/loops` lists every member once, across projects.
+
 ### Borrowed deadlines
 
 A deadline is written on one task, but every task it waits on shares it.
@@ -1810,7 +1842,7 @@ not a second route to a key (rule 3). Each is a row
 under a hidden top-level row with the fixed identity `filters`, so saving
 and forgetting are undone, backed up and synced like any other change.
 
-**Built-in filters.** Every outline also has twelve filters it never
+**Built-in filters.** Every outline also has thirteen filters it never
 stores, for the passes a day and a week ask for, each over Projects. The
 first is read in context: `/now` (`$doing | ^$doing $open`), the work in
 hand, each doing row where it lives with the steps still open under it, so
@@ -1821,7 +1853,8 @@ be picked for Today, keystones first; `/slipping` (`$missed | @overdue`), what t
 behind; `/stuck` (`$doing -~7d | $waiting -~2w`), what has stalled;
 `/dodged` (`$dodged`), what is picked day after day and never begun;
 `/blocked` (`$blocked`), what waits on other work; `/keystone`
-(`$keystone`), what would free the most of it; `/unlocked`
+(`$keystone`), what would free the most of it; `/loops` (`$loop`), the
+tasks whose links lead back to themselves, each once; `/unlocked`
 (`$unlocked`), which opens the live Unlocked list; and `/deliveries`
 (`$near`), the near deliveries, borrowed ones among them, soonest first; and
 `/recent` (`$open|doing|waiting ~`), what is left to do, newest first; and

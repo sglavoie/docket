@@ -20,7 +20,7 @@ func TestAFilterCanBeSavedAndReopened(t *testing.T) {
 		t.Fatalf("msg = %q", h.msg())
 	}
 	h.press("esc", "x", "F", `"/op"`)
-	h.wantList([]string{"/open bugs"}, "/open bugs")
+	h.wantList([]string{"/open bugs", "/loops"}, "/open bugs")
 	h.wantStatus("Filters › /op")
 	h.press("enter")
 	if h.header() != "Projects  · 2 to do  / #bug -$done  (flat)" {
@@ -148,7 +148,7 @@ func TestFiltersHaveAPickerOfTheirOwn(t *testing.T) {
 	h.wantStatus("Go to › /sugg   nothing matches")
 	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
 	h.press("esc", "F")
-	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/dodged", "/blocked", "/keystone", "/unlocked", "/deliveries", "/recent"}, "/now")
+	h.wantList([]string{"/now", "/suggest", "/slipping", "/stuck", "/dodged", "/blocked", "/keystone", "/loops", "/unlocked", "/deliveries"}, "/now")
 	h.wantStatus("Filters ›")
 	h.press(`"now"`, "enter")
 	if !strings.HasPrefix(h.header(), "Projects") {

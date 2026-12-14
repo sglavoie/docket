@@ -337,6 +337,14 @@ func (m *Model) linkTo(rows []string, to entry) {
 	default:
 		m.msg = "linked to " + to.label + keysIn(": `gl` follows it")
 		m.repeat = repeatAct{link: to}
+		// A link that closes a loop says so the moment it is made.
+		m.scan()
+		for _, id := range rows {
+			if loop := m.loopSays(id); loop != "" {
+				m.msg = loop
+				break
+			}
+		}
 	}
 }
 

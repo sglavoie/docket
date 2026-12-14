@@ -334,6 +334,7 @@ func (m *Model) scan() {
 	s := m.startScan(now)
 	projects := s.visitAll()
 	s.findKeystones()
+	s.findLoops()
 	s.findBorrowed()
 	s.sortLists()
 	s.countPicks()
@@ -386,6 +387,7 @@ func (m *Model) startScan(now int64) *scanning {
 	m.missed = map[string]bool{}
 	m.pointers = map[string][]string{}
 	m.keystones = map[string]keystone{}
+	m.looped = map[string]bool{}
 	m.borrowed = map[string]borrowed{}
 	m.totals = map[string]rowTotals{}
 	return s

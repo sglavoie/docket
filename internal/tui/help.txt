@@ -189,6 +189,7 @@ F	open a saved or built-in filter by name; blank `Enter` the first
 /dodged	built in: open tasks picked on 3 days or more and never started
 /blocked	built in: tasks whose link points at a task still to do
 /keystone	built in: ready tasks 3 tasks or more wait behind, through links
+/loops	built in: tasks whose links lead back to themselves, a loop none can leave
 /unlocked	built in: opens Unlocked, also in the sidebar while it has items
 /deliveries	built in: tasks due within 3 days or overdue, borrowed too, soonest first
 /recent	built in: tasks left to do, newest first
@@ -219,6 +220,7 @@ $today	picked or starting today
 $missed	carried into Today from an earlier day, still open
 $blocked	a task still to do whose link points at a task still to do
 $keystone	a ready task that 3 tasks or more still to do wait behind, most first
+$loop	a task in a dependency loop: its links lead back to it
 $borrowed	a task due before its own deadline, by the work linked to it
 $near	a near delivery: due within 3 days or overdue, own or borrowed
 $unlocked	an open, ready task with an unacknowledged prerequisite completion

@@ -68,6 +68,8 @@ func (m *Model) holds(r *outline.Row, l sigil.Line, c cond, today time.Time) boo
 		return m.blocked(r, l)
 	case 'K':
 		return m.behind(r.ID) > 0
+	case 'L':
+		return m.looped[r.ID]
 	case 'O':
 		_, ok := m.borrowed[r.ID]
 		return ok

@@ -353,7 +353,8 @@ type savedFilter struct {
 // week ask for: what is being done, with the steps still open under it,
 // what could be picked for Today, what is slipping, what has stalled, what
 // was picked day after day and never started, what
-// is held up by other work, what is due soon, what is still to do, newest
+// is held up by other work, what is held up in a loop of links, what is
+// due soon, what is still to do, newest
 // first, what is small enough to start on cold, and what was done, by day. They are not rows, so
 // they
 // cannot be forgotten; a filter saved under one of their names is used in
@@ -366,6 +367,7 @@ var builtins = []savedFilter{
 	{Name: "dodged", Query: "$dodged", Flat: true, Builtin: true},
 	{Name: "blocked", Query: "$blocked", Flat: true, Builtin: true},
 	{Name: "keystone", Query: "$keystone", Flat: true, Builtin: true},
+	{Name: "loops", Query: "$loop", Flat: true, Builtin: true},
 	{Name: kindUnlocked, Query: "$unlocked", Flat: true, Builtin: true},
 	{Name: "deliveries", Query: "$near", Flat: true, Builtin: true},
 	{Name: "recent", Query: "$open|doing|waiting ~", Flat: true, Builtin: true},
