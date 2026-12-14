@@ -923,7 +923,8 @@ was hoped to take. No key is added and nothing is asked.
   estimate, 8 hours as `#est=1d` reads one, says so once, after anything
   else the key says: `Today holds ≈ 10h at your pace, more than a day`, or
   `Today holds 9h est, more than a day` with no pace. The row in hand is
-  past its estimate at it too (see On the row).
+  past its estimate at it too (see On the row), and `fit 25m` reads each
+  estimate at it (see Filter).
 - **By count.** Estimates say nothing of picks with none, so a day can be
   too full with no hour counted. The pick that takes Today's picks not yet
   closed past twice the usual day (see Header) says so, once, when the
@@ -1166,6 +1167,20 @@ saved filters and with `n` and `N`, just as they do on the filter line.
 no unresolved dependency, outside parked work and closed projects. Today
 uses the same rule for its ready count, and Start here and the completion
 cue choose from its open tasks.
+
+`fit 25m` holds for a task that matches `$ready` and whose own `#est`, read
+at the user's pace (see Your pace), is at most that length: what can be
+finished in the time before the next thing. It is one term, read like
+`$next`, so `fit 25m #home`, `-fit 25m` and `( fit 25m | #quick )` combine
+as any term does, and a saved filter or `docket ls 'fit 25m #home'` finds the
+same rows. The length is written as `#est` writes one, with its unit:
+`25m`, `1.5h`, `1d`. The comparison is made before any rounding, so a match
+exactly on the length holds. With no pace the estimate is read as written.
+A doing task counts its whole estimate, since the time since it went doing
+says little of what is left. A task with no readable `#est` never fits, even
+if tagged `#quick`; `/small` and `#est<15m` are unchanged. `fit` alone, `fit`
+before a word that is not such a length, as `fit 25`, and a phrase such as
+`"fit 25m"` stay text.
 
 `$today` holds for a row in Today, picked or starting on the day, and is
 read like `$next`: a filter word, not a state.

@@ -54,6 +54,8 @@ func (c cond) words(today time.Time) string {
 		return "its project's next action"
 	case 'f':
 		return "first workable row under its parent"
+	case 'F':
+		return "ready, and its #est fits " + c.value + " at your pace"
 	case 'T':
 		return "in Today"
 	case 'M':

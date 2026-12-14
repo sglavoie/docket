@@ -58,6 +58,13 @@ func (m *Model) holds(r *outline.Row, l sigil.Line, c cond, today time.Time) boo
 		return m.first[r.ID]
 	case 'R':
 		return m.ready[r.ID]
+	case 'F':
+		// Ready, and its own estimate, whole even when doing, read at the
+		// user's pace, within the length.
+		limit, _ := estimateMinutes(c.value)
+		est, ok := estimateOf(l)
+		at, _ := m.atYourPace(est)
+		return m.ready[r.ID] && ok && at <= limit
 	case 'T':
 		return m.inToday[r.ID]
 	case 'M':

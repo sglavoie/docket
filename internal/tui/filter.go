@@ -60,7 +60,7 @@ func (g *group) holds(leaf func(int) bool) bool {
 
 // cond is one reading of a term.
 type cond struct {
-	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, L in a loop, O borrowed deadline, N near delivery, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
+	kind  byte // t text, ! flag, # tag, c context, l g tag value range, $ state, S any state, n next action, f first sibling, R ready, A unlocked, T in Today, M missed, U unchecked, D dodged, K keystone, L in a loop, F fits a length of time, O borrowed deadline, N near delivery, B blocked, P project, @ deadline, < > deadline range, s start, * repeat, ~ changed, e edited, & link
 	value string
 	arg   string          // the value a tag range compares with
 	rows  map[string]bool // the rows a link term asks for, read by terms
@@ -169,6 +169,11 @@ func parseFilter(q string, today time.Time) query {
 					runs[len(runs)-1] = append(runs[len(runs)-1], group{neg: w == "-(", alts: inner})
 				}
 			default:
+				// fit and the length after it are one term.
+				if i < len(words) && fitWord(w) && fitSpan(words[i]) {
+					w += " " + words[i]
+					i++
+				}
 				if t, ok := parseTerm(w, today); ok {
 					out.terms = append(out.terms, t)
 					runs[len(runs)-1] = append(runs[len(runs)-1], group{leaf: len(out.terms) - 1})
@@ -255,6 +260,10 @@ func parseTerm(w string, today time.Time) (term, bool) {
 // parseCond reads one word, without its minus, as a sigil or else as text.
 func parseCond(w string, today time.Time) cond {
 	var c cond
+	if span, ok := strings.CutPrefix(strings.ToLower(w), "fit "); ok && fitSpan(span) {
+		c.kind, c.value = 'F', span
+		return c
+	}
 	switch w[0] {
 	case '"':
 		c.kind, c.value = 't', strings.ToLower(strings.TrimSuffix(w[1:], "\""))
@@ -362,6 +371,26 @@ func parseCond(w string, today time.Time) cond {
 		c.loose = len(w) > 1 && strings.ContainsRune(sigilStarts, rune(w[0]))
 	}
 	return c
+}
+
+// fitWord reports whether a filter word is fit, with any prefix a term takes.
+func fitWord(w string) bool {
+	w = strings.TrimPrefix(w, "-")
+	if len(w) > 1 && strings.ContainsRune("^_<>", rune(w[0])) {
+		w = w[1:]
+	}
+	return strings.EqualFold(w, "fit")
+}
+
+// fitSpan reports whether a word is a length of time as #est reads one,
+// written with its unit, so fit 3 stays a search for the text.
+func fitSpan(w string) bool {
+	w = strings.ToLower(w)
+	if w == "" || !strings.ContainsRune("mhd", rune(w[len(w)-1])) {
+		return false
+	}
+	_, ok := estimateMinutes(w)
+	return ok
 }
 
 // sinceDay reads how far back a ~ term looks, as the first day it takes in:

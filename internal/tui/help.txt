@@ -226,6 +226,7 @@ $borrowed	a task due before its own deadline, by the work linked to it
 $near	a near delivery: due within 3 days or overdue, own or borrowed
 $unlocked	an open, ready task with an unacknowledged prerequisite completion
 $ready	an open or doing task that can be worked on today
+fit 25m	$ready, its own #est at your pace within 25m: `fit 1h #home`
 $unchecked	a task still to do with a deadline and no check written
 $dodged	an open task picked on 3 days or more, never started, no task under it
 
