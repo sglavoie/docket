@@ -9,6 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/sglavoie/docket/internal/sigil"
 )
 
@@ -317,14 +319,59 @@ func (m *Model) startHere(away bool) string {
 }
 
 // startSays names pick, the at'th Start here can name, as the cue gs jumps
-// to, with the nearest deadline after it when the pick is another row.
+// to, with the nearest deadline after it when the pick is another row. On a
+// narrow screen the reason, then the via, then the words give way, and last
+// the names shorten, so the pick, the day and both keys stay in sight.
 func (m *Model) startSays(pick startPick, at int) string {
 	m.startRow, m.startAt = pick.id, at
-	said := keysIn("start here (`gs`, `gS`): ") + m.named(pick.id) + pick.reason
-	if pick.due != "" && pick.due != pick.id {
-		said += " · " + m.named(pick.due) + " " + m.dueSays(pick.due)
+	name, dueName, day, via := m.named(pick.id), "", "", ""
+	if pick.due != "" {
+		day, via, _ = strings.Cut(m.dueSays(pick.due), " via ")
+		if via != "" {
+			via = " via " + via
+		}
+		if pick.due != pick.id {
+			dueName = m.named(pick.due)
+		}
 	}
-	return said
+	say := func(label, name, dueName string, reason, withVia bool) string {
+		v := ""
+		if withVia {
+			v = via
+		}
+		said := keysIn(label) + name
+		switch {
+		case pick.due == pick.id:
+			said += ", " + day + v
+		case reason:
+			said += pick.reason
+		}
+		if pick.due != pick.id && pick.due != "" {
+			said += " · " + dueName + " " + day + v
+		}
+		return said
+	}
+	w, _ := m.size()
+	room := w - len(" :help")
+	fits := func(s string) bool { return ansi.StringWidth(plainKeys(s)) <= room }
+	const long, short = "start here (`gs`, `gS`): ", "`gs` `gS`: "
+	for _, said := range []string{
+		say(long, name, dueName, true, true),
+		say(long, name, dueName, false, true),
+		say(long, name, dueName, false, false),
+		say(short, name, dueName, false, false),
+	} {
+		if fits(said) {
+			return said
+		}
+	}
+	// The names share what is left, the pick taking any the other spares.
+	spare := room - ansi.StringWidth(plainKeys(say(short, "", "", false, false)))
+	keep := max(spare-ansi.StringWidth(dueName), spare-spare/2, 1)
+	if dueName != "" {
+		dueName = ansi.Truncate(dueName, max(spare-min(keep, ansi.StringWidth(name)), 1), "…")
+	}
+	return say(short, ansi.Truncate(name, keep, "…"), dueName, false, false)
 }
 
 // nextStart names the row count steps past the last one Start here named,

@@ -1554,7 +1554,10 @@ the next key, and nothing is stored in the outline.
   qualifies, wrapping after the last, and `gs` then jumps to the row named
   last. Away from the nearest near delivery it keeps that deadline in
   sight, as `start here (gs, gS): Email Ana, next in Today · Tax report due
-  Wed`. A count steps that many. A named row that no longer qualifies gives
+  Wed`. On a narrow line the reason, then the via, then `start here`
+  give way, as `gs gS: Email Ana · Tax report due Wed`, and last both names
+  shorten, so the row, the day and both keys stay in sight. A count steps
+  that many. A named row that no longer qualifies gives
   way to the one now in its place; with none, `gS` says `no ready Start
   here task`. Where it stands is held for the session only: a return that
   names a row, or a new session, starts again at the first. Stepping moves

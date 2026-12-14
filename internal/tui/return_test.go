@@ -518,3 +518,25 @@ func TestGSStepsStartHereAndGsJumpsToTheLastNamed(t *testing.T) {
 	h.press("g", "S")
 	h.wantStatus("no ready Start here task · /suggest lists options")
 }
+
+func TestStartHereKeepsThePickAndTheDayOnANarrowLine(t *testing.T) {
+	h := movers(t)
+	h.press("f", `"Choose paint"`, "enter", "t")
+	for _, width := range []int{220, 60, 34} {
+		h.m.Update(tea.WindowSizeMsg{Width: width, Height: 16})
+		h.m.startHere(false)
+		h.press("g", "S")
+		line := h.status()
+		for _, part := range []string{"gs", "gS", h.inDays(3)} {
+			if !strings.Contains(line, part) {
+				t.Fatalf("%d columns lost %q: %q", width, part, line)
+			}
+		}
+		if width == 220 && !strings.Contains(line, "start here (gs, gS): Choose paint, first in Today · Sign the lease due "+h.inDays(3)+" via Book movers") {
+			t.Fatalf("a wide line lost the reminder: %q", line)
+		}
+		if !strings.Contains(line, "gs gS: Choo") && !strings.Contains(line, "Choose paint") {
+			t.Fatalf("%d columns lost the pick: %q", width, line)
+		}
+	}
+}
