@@ -317,6 +317,10 @@ func (m *Model) rowAct(k, cur string, count int) {
 		if m.single() {
 			m.goBack()
 		}
+	case "gy":
+		if m.single() {
+			m.copyLink(cur)
+		}
 	case "gf":
 		if m.single() {
 			m.goProject(cur)

@@ -313,6 +313,9 @@ func (m *Model) askKey(msg tea.KeyPressMsg) {
 			hits := m.offers(a, text)
 			if len(hits) == 0 {
 				m.msg = "nothing matches " + text
+				if _, why := m.rowLink(text); why != "" && a.kind == askJump {
+					m.msg = why
+				}
 				return
 			}
 			hit := hits[min(a.choice, len(hits)-1)]

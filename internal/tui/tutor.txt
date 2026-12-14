@@ -163,6 +163,7 @@ Welcome
 		Type /$blocked and Enter: the linking row is blocked while this one is still to do. Esc returns, and L with a blank Enter removes a link.
 		With that link intact, x on the target names the task it unlocks. F, unlocked and Enter opens the list; :ack clears a cue and keeps the task open. Undo brings it back.
 		Press gx here to open https://example.com in your browser; a Mail link or a file path opens the same way.
+		Press gy here to copy this row's link, then f, paste it and Enter to land back here; it still works once the row is renamed or moved.
 		Type /practice and Enter, then Ctrl+T for a flat list and gf on a match: you go to its project with the cursor on the row.
 		Press g; to go back through the rows changed this session, and g, to come forward again.
 		// Ctrl+O and Ctrl+I go back and forward along jumps: f, F, gf, sidebar visits and links.

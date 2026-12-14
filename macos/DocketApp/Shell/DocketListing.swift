@@ -27,7 +27,9 @@ enum DocketListing {
 /// whatever is open and keeps what was typed in it, then `f`, the row's text
 /// into Go to, and `Enter`. Go to opens the row among its siblings, as a jump,
 /// so `Ctrl+O` comes back. Nothing in the outline changes: Go to only moves.
-/// While no Docket is running, showing it starts one and nothing is typed.
+/// While no Docket is running, showing it starts one and the keys after `Esc`
+/// wait for its first title. A `docket://row/<id>` link is typed the same way:
+/// Go to reads it and opens the row it names.
 enum DocketGoTo {
     /// The keys, in order: each a key press or text, as the surface takes it.
     enum Step: Equatable {

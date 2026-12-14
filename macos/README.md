@@ -251,7 +251,8 @@ at Login.
 
 Choosing a notice shows Docket on Today, typed as
 you would: `Esc`, `f`, `today`, `Enter`. Nothing in the outline changes. With no
-Docket running, it starts one and types nothing.
+Docket running, it starts one and types `f`, `today`, `Enter` once Docket has set
+its first title, the moment it reads keys.
 
 Settings › General has a switch and a time for each (`docketNoticePlan`,
 `docketNoticePlanTime`, `docketNoticeCheckIn`, `docketNoticeCheckInTime`, the
@@ -260,6 +261,22 @@ times as `HH:mm`), both on by default; the day each last fired is kept in
 permission the first time a notice has something to say, not at launch.
 Refused, the switches say so and name System Settings › Notifications. Off,
 nothing more is run than the badge already runs.
+
+### Row links
+
+Docket.app is the opener for `docket://` URLs, so a link `gy` copied in Docket
+(`docket://row/<id>`, SPEC.md's Links), pasted into a note, a calendar entry
+or a web page, opens Docket on that row from any app. It is typed as a notice
+is, `Esc`, `f`, the link, `Enter`, so `Esc` ends what is open and keeps what was
+typed in it, Go to opens the row where it lives, renamed or moved since, and
+`Ctrl+O` returns to where Docket stood. With no Docket running, it starts one
+and types the rest once Docket has set its first title. A link that is not
+whole, or names no row in this outline, leaves Go to open saying so. Nothing in
+the outline changes. Once Docket.app is installed, the shell opens one too:
+
+```bash
+open 'docket://row/0f3a9c1e5b7d2a4c6e8f'
+```
 
 ### Sound when a row is done
 

@@ -131,3 +131,36 @@ func TestALinkedRowLeadsBack(t *testing.T) {
 		t.Fatalf("status = %q", h.status())
 	}
 }
+
+func TestARowLinkOpensItsRowWhereverItWent(t *testing.T) {
+	h := places(t)
+	h.press("f", `"buy m"`, "enter", "g", "y")
+	link := strings.TrimSuffix(strings.TrimPrefix(h.status(), "copied "), ": f opens it, as does Docket.app")
+	if !strings.HasPrefix(link, "docket://row/") || strings.Contains(link, " ") {
+		t.Fatalf("status = %q", h.status())
+	}
+	steps := len(h.m.undo)
+	// Renamed and moved, with a twin of its old name left behind.
+	h.press("A", `" now"`, "esc", "m", `"beta"`, "enter")
+	h.press("f", `"call"`, "enter", "o", `"Buy milk"`, "esc")
+	h.press("f", `"`+link+`"`)
+	h.wantList([]string{"Buy milk now (Beta)"}, "Buy milk now (Beta)")
+	h.press("enter")
+	h.want("  ○ Buy bread", "▌ ○ Buy milk now")
+	h.press("ctrl+o")
+	h.want("  ▾ Heading: ───── 0/1", "    ○ Sell milk", "  ○ Call Ann", "▌ ○ Buy milk")
+	if len(h.m.undo) != steps+3 {
+		t.Fatalf("undo steps = %d, want %d", len(h.m.undo), steps+3)
+	}
+	// A link that is not whole, or names no row here, says so and opens nothing.
+	h.press("f", `"docket://row/"`, "enter")
+	if !strings.Contains(h.bottom(), "not a row link: one reads docket://row/<id>") {
+		t.Fatalf("prompt = %q", h.bottom())
+	}
+	h.press("esc", "f", `"docket://row/0123456789"`, "enter")
+	if !strings.Contains(h.bottom(), "no row has this link in this outline") {
+		t.Fatalf("prompt = %q", h.bottom())
+	}
+	h.press("esc")
+	h.want("  ▾ Heading: ───── 0/1", "    ○ Sell milk", "  ○ Call Ann", "▌ ○ Buy milk")
+}

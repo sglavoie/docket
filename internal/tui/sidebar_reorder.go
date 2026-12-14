@@ -290,6 +290,13 @@ func (m *Model) offers(a *prompt, text string) []entry {
 	}
 	// A jump and a link reach every row by its text once something is typed;
 	// a row must hold the words, where a place may answer to its letters.
+	if a.kind == askJump {
+		if id, why := m.rowLink(text); id != "" {
+			return []entry{m.linkOffer(id)}
+		} else if why != "" {
+			return nil
+		}
+	}
 	var hits []entry
 	if (a.kind == askJump || a.kind == askLink) && text != "" {
 		hits = match(text, 3, places, m.rowNames)

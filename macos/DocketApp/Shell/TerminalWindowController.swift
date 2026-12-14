@@ -69,6 +69,8 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
     /// Whether the start waiting on `onWillStartSession` comes forward when it
     /// begins: the last of `show()` and `hide()` asked for while it waited.
     private var presentsPendingStart = false
+    /// Go to's keys for a session not yet drawn, typed at Docket's first title.
+    private(set) var stepsOnceDrawn: [DocketGoTo.Step] = []
     /// Called on the main thread with each title the running Docket sets.
     var onTitleChange: ((String) -> Void)?
     /// Set once Docket has exited on the current surface, so a later close request
@@ -141,14 +143,21 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
         present()
     }
 
-    /// Shows Docket on the row whose text this is, by Go to (see
-    /// `DocketGoTo`). With no Docket running, showing starts one and nothing
-    /// is typed, since keys sent now would reach it before it is drawn.
+    /// Shows Docket on the row whose text or link this is, by Go to (see
+    /// `DocketGoTo`). With no Docket running, showing starts one, and the keys
+    /// wait for the first title Docket sets, since keys sent sooner would reach
+    /// it before it reads them.
     func show(row text: String) {
         let running = surfaceView != nil && pendingStart == nil
         show()
-        guard running, let surfaceView else { return }
-        surfaceView.type(DocketGoTo.steps(for: text))
+        let steps = DocketGoTo.steps(for: text)
+        if running, let surfaceView {
+            surfaceView.type(steps)
+        } else {
+            // A fresh Docket has nothing open to end, and an Esc sent before
+            // it asks for the keyboard protocol would join the `f` as Alt+F.
+            stepsOnceDrawn = steps.filter { $0 != .escape }
+        }
     }
 
     private func present() {
@@ -296,9 +305,18 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
         }
 
         let surfaceView = Ghostty.SurfaceView(app: app)
-        surfaceView.onTitleChange = { [weak self, weak window] title in
+        surfaceView.onTitleChange = { [weak self, weak window, weak surfaceView] title in
             window?.title = title.isEmpty ? "Docket" : title
             self?.onTitleChange?(title)
+            // Ghostty titles the surface itself before Docket runs; Docket's own
+            // titles all begin with its name, set as it draws its first frame.
+            if title.hasPrefix("Docket"), let self, !self.stepsOnceDrawn.isEmpty, let surfaceView,
+               surfaceView === self.surfaceView {
+                let steps = self.stepsOnceDrawn
+                self.stepsOnceDrawn = []
+                // Typed once Ghostty is out of the callback it reported the title from.
+                DispatchQueue.main.async { surfaceView.type(steps) }
+            }
         }
         surfaceView.setContentHuggingPriority(.defaultLow, for: .vertical)
         surfaceView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
@@ -310,6 +328,7 @@ final class TerminalWindowController: NSObject, NSWindowDelegate {
 
     private func endSession() {
         pendingStart = nil
+        stepsOnceDrawn = []
         removeFailureBanner()
         // The next Docket tells its own tint, if any.
         tint = nil

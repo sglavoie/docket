@@ -240,6 +240,7 @@ a	capture to Inbox; `%name` files in a project or heading
 	typed in Today, the row is picked for Today as well
 	`Enter` keeps and offers another; blank `Enter` or `Esc` ends
 f	go to a project, heading, list or row by name; `F` opens filters
+	a row link from `gy` opens its row, renamed or moved since
 	blank `Enter` opens Inbox; `Up` `Down` choose, `Esc` leaves
 m	move rows to a project, Inbox or heading by name
 Tab	sidebar focus; `j` `k` and paging keys visit; `Enter` works there
@@ -254,6 +255,7 @@ gs	go to the task named by the last Start here cue, while it is still ready
 gS	name the next Start here task on the status line, wrapping; `gs` goes there
 gx	open the first web address, Mail link or file path in the text
 gL	go back to the row that links here (`←`), or show its unlocked tasks
+gy	copy the row's link, `docket://row/<id>`; `f` or Docket.app opens it
 gf	go to the whole project the row is filed in, cursor on the row
 Ctrl+O Ctrl+I	back, forward along jumps (`f`, `F`, `gf`, `gs`, sidebar visits, row links)
 	a terminal unable to distinguish `Ctrl+I` from `Tab` gives `Tab`

@@ -10,6 +10,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var stalledTerminal: TerminalWindowController?
     var ghostty: Ghostty.App?
     var terminal: TerminalWindowController?
+    /// A link that launched Docket.app, which macOS hands over before launching
+    /// has finished; the first show types it.
+    private var launchLink: String?
+    private var launched = false
     let preferencesModel = PreferencesModel()
     var preferencesController: PreferencesWindowController?
     var preferences: NSWindow? { preferencesController?.window }
@@ -47,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        defer { launched = true }
         // Ghostty's global state must be initialized once per process before any
         // app or surface exists.
         if ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != GHOSTTY_SUCCESS {
@@ -141,7 +146,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 pastEstimate: StatusItemController.pastEstimate(inTitle: title))
         }
         terminal = controller
-        controller.show()
+        if let launchLink {
+            self.launchLink = nil
+            controller.show(row: launchLink)
+        } else {
+            controller.show()
+        }
     }
 
     /// Docket.app's embedded terminal engine could not set itself up at all;
@@ -160,6 +170,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return "Docket.app's built-in terminal could not be created. Its config, \(configPath), "
             + "has \(diagnostics.count) \(noun); fix \(pronoun), then quit and open Docket.app again:\n\n"
             + diagnostics.map { "• " + $0 }.joined(separator: "\n")
+    }
+
+    /// A `docket://row/<id>` link opened in any app shows Docket on that row, by
+    /// Go to (see `DocketGoTo`), which reads the link and says when it is not
+    /// one or names no row here; nothing in the outline changes.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let link = urls.last(where: { $0.scheme?.lowercased() == "docket" }) else { return }
+        guard let terminal else {
+            if launched {
+                showLaunchErrorAgain()
+            } else {
+                launchLink = link.absoluteString
+            }
+            return
+        }
+        terminal.show(row: link.absoluteString)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

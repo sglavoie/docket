@@ -794,7 +794,8 @@ The status line becomes a prompt for five acts, named at its left edge:
   project as a heading does, shown even when it is closed and `:closed` is
   on. A row must hold what is typed, at its start, at the start of a word or
   inside; only a place answers to its letters in order. Places come before
-  rows on equal match ranks. A blank `f` `Enter` opens the Inbox.
+  rows on equal match ranks. A row link (see Links) offers the one row it
+  names. A blank `f` `Enter` opens the Inbox.
 - `F` **Filters ›** opens a saved or built-in filter by name, and lists
   nothing else, so the filters are read together and never crowded out by
   rows that share a word. The saved ones come first, in the order they were
@@ -1035,6 +1036,20 @@ links to it, as a jump. Several backlinks with unlocked work use the
 rule under Unlocked work. Otherwise, when several link, the status line says `3 rows link
 here: /&. lists them`, and with none, `no row links here: L on another row
 makes one`.
+
+**Row links.** `gy` puts the cursor's row's link on the system clipboard,
+as `docket://row/<id>`, and says `copied docket://row/<id>: f opens it, as
+does Docket.app`. The link names the row's identity, not its text, so it
+still reaches the row once renamed, moved or closed, and on another Mac
+once the row has synced there. Given to Go to, `f` `docket://row/<id>`
+`Enter` opens that row where it lives, as any row is opened there, and is a
+jump. A link that is not whole says `not a row link: one reads
+docket://row/<id>`, and one naming no live row here says `no row has this
+link in this outline`; either leaves the line open, as a picker matching
+nothing does. Neither copying nor opening changes a row, makes an undo
+step or is repeated by `.`. Copying takes the cursor's row alone; a
+selection refuses it. Docket.app opens these links from any app (see
+Docket.app).
 
 **Three keys, one act each.** `gl` follows the row link, `gx` opens the
 address and `gL` goes back, so a row holding a link, an address and a row
@@ -2105,7 +2120,7 @@ presses of `v` would, stopping at the last row. With rows already selected,
 a count before an act on rows (including `v`) is refused and says so.
 The word motions that step into a row take the count as theirs, and
 `Ctrl+O` and `Ctrl+I` go that many places. Every other key, including `o`,
-`O`, `A`, `I`, `cc`, `R`, `C`, `Enter`, `h`, `l`, `f`, `F`, `gf`, `gl`, `gx`, `gL`, `gn`, `gN`, `p`, `P`, `gp`, `gP`,
+`O`, `A`, `I`, `cc`, `R`, `C`, `Enter`, `h`, `l`, `f`, `F`, `gf`, `gl`, `gx`, `gL`, `gy`, `gn`, `gN`, `p`, `P`, `gp`, `gP`,
 `zt`, `zz`, `zb`, `a`, `/`, `:`, `gv`, `gi` and `Tab`, drops the count and acts as usual, as do `zM` and `zR`.
 `zm` and `zr` take the count as levels, and `Ctrl+A` and `Ctrl+X` as days.
 
@@ -2725,7 +2740,8 @@ These are the commands for use from a shell.
 global shortcut that shows or hides it. It runs the ordinary `docket` on a
 pty inside an embedded Ghostty terminal and changes nothing in the outline
 by itself; [`macos/README.md`](macos/README.md) is its contract, quick
-capture, the overdue count and the two notices included. It reaches the
+capture, the overdue count, the two notices and opening `docket://row/`
+links included. It reaches the
 outline only through `docket add`, `docket ls` and two read-only queries of
 its own: `--capture-preview` reads a draft with the capture parser, and
 `--capture-vocabulary` lists what each sigil takes and the word that files a

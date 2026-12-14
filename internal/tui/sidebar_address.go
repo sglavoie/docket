@@ -2,6 +2,8 @@ package tui
 
 import (
 	"errors"
+
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/sglavoie/docket/internal/outline"
 	"github.com/sglavoie/docket/internal/sigil"
@@ -416,4 +418,51 @@ func projectAge(e entry) string {
 		return strconv.Itoa(e.age) + "d"
 	}
 	return ""
+}
+
+// rowLinkPrefix begins the address that names a row by its identity, so it
+// still reaches the row once renamed, moved, closed or synced elsewhere.
+const rowLinkPrefix = "docket://row/"
+
+// copyLink puts the address of the cursor's row on the system clipboard.
+// It changes no row.
+func (m *Model) copyLink(cur string) {
+	link := rowLinkPrefix + cur
+	m.pendingCmd = tea.SetClipboard(link)
+	m.msg = "copied " + link + keysIn(": `f` opens it, as does Docket.app")
+}
+
+// rowLink reads what Go to was given as a row link. A live row gives its
+// id; a link that is malformed or names no live row here gives why not; text
+// that is no Docket address gives neither.
+func (m *Model) rowLink(text string) (id, why string) {
+	text = strings.TrimSpace(text)
+	if !strings.HasPrefix(strings.ToLower(text), "docket:") {
+		return "", ""
+	}
+	id, ok := strings.CutPrefix(text, rowLinkPrefix)
+	switch {
+	case !ok || id == "" || strings.ContainsAny(id, "/?# "):
+		return "", "not a row link: one reads " + rowLinkPrefix + "<id>"
+	case id == inboxID || !m.live(id):
+		return "", "no row has this link in this outline"
+	}
+	return id, ""
+}
+
+// linkOffer is the one destination a row link offers in Go to.
+func (m *Model) linkOffer(id string) entry {
+	for _, e := range m.rowNames {
+		if e.id == id {
+			return e
+		}
+	}
+	e := entry{kind: kindRow, id: id, label: m.tree.Row(id).Text()}
+	if p := m.projectOf(id); p != nil && p.ID != id {
+		e.hint = p.Text()
+		if p.ID == inboxID {
+			e.hint = "Inbox"
+		}
+	}
+	return e
 }

@@ -42,9 +42,10 @@ final class TerminalWindowControllerTests: XCTestCase {
     }
 
     func start(
-        hidesApp: Bool = false, theme: String? = nil, background: @escaping () -> String? = { nil }
+        hidesApp: Bool = false, theme: String? = nil, background: @escaping () -> String? = { nil },
+        fake: URL? = nil, show: (TerminalWindowController) -> Void = { $0.show() }
     ) throws {
-        let script = try writeFake()
+        let script = try fake ?? writeFake()
 
         let launcher = try XCTUnwrap(DocketLauncher.script())
         let statusFile = dir.appendingPathComponent("status")
@@ -68,7 +69,7 @@ final class TerminalWindowControllerTests: XCTestCase {
         )
         delegate.controller = controller
         controller.window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
-        controller.show()
+        show(controller)
         try waitForScreen { $0.contains("READY:") }
     }
 
@@ -82,6 +83,10 @@ final class TerminalWindowControllerTests: XCTestCase {
             switch action.tag {
             case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
                 controller?.childExited(surface: target.target.surface)
+            case GHOSTTY_ACTION_SET_TITLE:
+                guard let ptr = action.action.set_title.title else { return false }
+                let title = String(cString: ptr)
+                DispatchQueue.main.async { [weak self] in self?.controller?.surfaceView?.setTitle(title) }
             case GHOSTTY_ACTION_COLOR_CHANGE:
                 let change = action.action.color_change
                 DispatchQueue.main.async { [weak self] in self?.controller?.colorChanged(change) }
@@ -213,6 +218,29 @@ final class TerminalWindowControllerTests: XCTestCase {
         controller.show()
         type("after close")
         try waitForScreen { $0.contains("GOT:after close:") }
+    }
+
+    /// A row link opened with no Docket running starts one and types Go to
+    /// once it has set its first title, without the Esc a running one gets.
+    func testALinkOnAColdStartIsTypedOnceDocketIsDrawn() throws {
+        let fake = dir.appendingPathComponent("slow-docket")
+        try """
+        #!/bin/sh
+        printf 'READY:\\n'
+        sleep 1
+        printf '\\033]2;Docket · today 0\\007TITLED:\\n'
+        read -r line
+        printf 'GOT:%s:\\n' "$line"
+        """.write(to: fake, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+        try start(fake: fake) { $0.show(row: "docket://row/abc123") }
+        XCTAssertEqual(controller.stepsOnceDrawn, [.key("f"), .text("docket://row/abc123"), .enter])
+        try waitForScreen { $0.contains("GOT:fdocket://row/abc123:") }
+        let screen = screenText()
+        let titled = try XCTUnwrap(screen.range(of: "TITLED:"))
+        let typed = try XCTUnwrap(screen.range(of: "fdocket://"))
+        XCTAssertLessThan(titled.lowerBound, typed.lowerBound, "keys went in before the title")
+        XCTAssertEqual(controller.stepsOnceDrawn, [])
     }
 
     func testCleanExitHidesAndTheNextShowStartsFresh() throws {
