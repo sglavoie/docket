@@ -588,3 +588,44 @@ func TestGSTakesASaturatedCountModuloThePicks(t *testing.T) {
 		}
 	}
 }
+
+// The Start here cue fits the first sized frame at launch, a prefixed focus
+// return and a resize of a cue still shown, and gs still jumps to its row.
+func TestStartHereRefitsAtLaunchReturnAndResize(t *testing.T) {
+	h := movers(t)
+	h.press("f", "\"Choose paint\"", "enter", "t")
+	tree, err := h.st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m = Launch(tree, h.st, nil, h.now)
+	size := func(w int) { h.m.Update(tea.WindowSizeMsg{Width: w, Height: 16}) }
+	check := func(stage, task string, extra ...string) {
+		t.Helper()
+		line := h.status()
+		for _, part := range append([]string{task, h.inDays(3), "gs", "gS"}, extra...) {
+			if !strings.Contains(line, part) {
+				t.Errorf("%s missing %q in %q", stage, part, line)
+			}
+		}
+	}
+	size(40)
+	check("launch", "Sign the lease")
+	size(220)
+	h.press("g", "S")
+	check("wide cycle", "Choose paint", "Sign the lease", "via Book movers")
+	size(60)
+	check("resized cycle", "Choose paint")
+	h.press("g", "s")
+	if h.on() != "Choose paint" {
+		t.Errorf("gs after resize landed on %q", h.on())
+	}
+	h.m.Update(tea.BlurMsg{})
+	h.clock = h.clock.Add(25 * time.Minute)
+	h.m.Update(tea.FocusMsg{})
+	check("focus return", "Sign the lease")
+	h.press("g", "s")
+	if h.on() != "Sign the lease" {
+		t.Errorf("gs after return landed on %q", h.on())
+	}
+}

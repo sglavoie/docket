@@ -311,9 +311,10 @@ func (m *Model) startPicks(away bool) []startPick {
 }
 
 // startHere names the first row startPicks lists, or says nothing when
-// there is none.
-func (m *Model) startHere(away bool) string {
+// there is none. The cue fits after what before says ahead of it.
+func (m *Model) startHere(away bool, before ...string) string {
 	m.startRow, m.startAway, m.startAt = "", away, 0
+	m.startPre = strings.Join(append(before, ""), " · ")
 	picks := m.startPicks(away)
 	if len(picks) == 0 {
 		return ""
@@ -321,11 +322,19 @@ func (m *Model) startHere(away bool) string {
 	return m.startSays(picks[0], 0)
 }
 
-// startSays names pick, the at'th Start here can name, as the cue gs jumps
+// startSays says pick, the at'th Start here can name, after m.startPre and
+// fitted to the room it leaves, and remembers it so a resize can refit it.
+func (m *Model) startSays(pick startPick, at int) string {
+	cue := m.fitStart(pick, at)
+	m.startPick, m.startSaid = pick, m.startPre+cue
+	return cue
+}
+
+// fitStart names pick, the at'th Start here can name, as the cue gs jumps
 // to, with the nearest deadline after it when the pick is another row. On a
 // narrow screen the reason, then the via, then the words give way, and last
 // the names shorten, so the pick, the day and both keys stay in sight.
-func (m *Model) startSays(pick startPick, at int) string {
+func (m *Model) fitStart(pick startPick, at int) string {
 	m.startRow, m.startAt = pick.id, at
 	name, dueName, day, via := m.named(pick.id), "", "", ""
 	// A near delivery's reason is its deadline; any other pick keeps its reason.
@@ -361,7 +370,7 @@ func (m *Model) startSays(pick startPick, at int) string {
 		return said
 	}
 	w, _ := m.size()
-	room := w - len(" :help")
+	room := w - len(" :help") - ansi.StringWidth(plainKeys(m.startPre))
 	fits := func(s string) bool { return ansi.StringWidth(plainKeys(s)) <= room }
 	const long, short = "start here (`gs`, `gS`): ", "`gs` `gS`: "
 	for _, said := range []string{
@@ -404,6 +413,7 @@ func (m *Model) nextStart(count int) {
 	// Reduce count first: a saturated count would overflow the sum.
 	n := len(picks)
 	at = ((at+count%n)%n + n) % n
+	m.startPre = ""
 	m.msg = m.startSays(picks[at], at)
 }
 

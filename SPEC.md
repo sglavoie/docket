@@ -1558,7 +1558,9 @@ the next key, and nothing is stored in the outline.
   itself that deadline says it after its reason, as `Draft report, first in
   Today · due Mon`, unless the deadline is its reason. On a narrow line the reason, then the via, then `start here`
   give way, as `gs gS: Email Ana · Tax report due Wed`, and last both names
-  shorten, so the row, the day and both keys stay in sight. A count steps
+  shorten, so the row, the day and both keys stay in sight. The cue fits in
+  what the line leaves after anything said before it, as `back after 25 min`,
+  and fits again when the window is resized while it is still shown. A count steps
   that many. A named row that no longer qualifies gives
   way to the one now in its place; with none, `gS` says `no ready Start
   here task`. Where it stands is held for the session only: a return that

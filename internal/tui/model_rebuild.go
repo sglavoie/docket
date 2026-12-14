@@ -286,6 +286,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rebuild()
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		// A Start here cue still on the status line refits to the new width.
+		if m.startSaid != "" && m.msg == m.startSaid {
+			m.msg = m.startPre + m.startSays(m.startPick, m.startAt)
+		}
 	case tea.PasteMsg:
 		m.msg = ""
 		m.paste(msg.Content)

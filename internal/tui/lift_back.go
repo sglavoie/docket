@@ -81,7 +81,7 @@ func (m *Model) sayOpening() {
 	if note == "" {
 		if doing := m.doingSays("left doing"); doing != "" {
 			said = append(said, doing)
-		} else if start := m.startHere(days >= awayFrom); start != "" {
+		} else if start := m.startHere(days >= awayFrom, said...); start != "" {
 			said = append(said, start)
 		}
 	}
@@ -140,7 +140,7 @@ func (m *Model) welcomeBack() {
 	}
 	if doing := m.doingSays("doing"); doing != "" {
 		said = append(said, doing)
-	} else if start := m.startHere(away >= 24*time.Hour); start != "" {
+	} else if start := m.startHere(away >= 24*time.Hour, append([]string{back}, said...)...); start != "" {
 		said = append(said, start)
 	}
 	if len(said) == 0 {
