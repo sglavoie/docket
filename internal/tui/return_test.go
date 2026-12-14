@@ -540,3 +540,25 @@ func TestStartHereKeepsThePickAndTheDayOnANarrowLine(t *testing.T) {
 		}
 	}
 }
+
+func TestStartHereKeepsAFarDeadlineInSightWhenCyclingAway(t *testing.T) {
+	for _, borrowed := range []bool{false, true} {
+		h := start(t).wide()
+		h.m.Update(tea.WindowSizeMsg{Width: 180, Height: 16})
+		if borrowed {
+			h.pasteText("Project\n\tReport $open\n\tSend $open @+4d\n\tReply $open")
+			h.link("Send", "Report")
+		} else {
+			h.pasteText("Project\n\tReport $open @+4d\n\tReply $open")
+		}
+		h.press("f", `"Report"`, "enter", "t", "f", `"Reply"`, "enter", "t")
+		first := h.m.startHere(false)
+		if !strings.Contains(first, "Report, first in Today · due "+h.inDays(4)) {
+			t.Fatalf("borrowed=%v first = %q", borrowed, first)
+		}
+		h.press("g", "S")
+		if got := h.status(); !strings.Contains(got, "Reply, next in Today · Report due "+h.inDays(4)) {
+			t.Fatalf("borrowed=%v after gS = %q", borrowed, got)
+		}
+	}
+}

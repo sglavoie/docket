@@ -258,8 +258,8 @@ func (m *Model) focusedResume() string {
 }
 
 // startPick is one row Start here can name: the first reason it qualifies
-// and the nearest eligible deadline, as the near delivery's row ID, or ""
-// when no near delivery is ready.
+// and the nearest eligible deadline, as the row ID of the pick due soonest
+// by its own or a borrowed deadline, near or not, or "" when none has one.
 type startPick struct{ id, reason, due string }
 
 // startPicks lists each open, ready row Start here can name, once, in the
@@ -269,17 +269,10 @@ type startPick struct{ id, reason, due string }
 func (m *Model) startPicks(away bool) []startPick {
 	m.scan()
 	var picks []startPick
-	due := ""
-	for _, id := range m.near {
-		if m.canStart(id) {
-			due = id
-			break
-		}
-	}
 	add := func(reason string, ids ...string) {
 		for _, id := range ids {
 			if m.canStart(id) && !slices.ContainsFunc(picks, func(p startPick) bool { return p.id == id }) {
-				picks = append(picks, startPick{id: id, reason: reason, due: due})
+				picks = append(picks, startPick{id: id, reason: reason})
 			}
 		}
 	}
@@ -304,6 +297,16 @@ func (m *Model) startPicks(away bool) []startPick {
 		add(reason, id)
 	}
 	add(keysIn(" · `/suggest` lists more"), m.found(builtinQuery("suggest"))...)
+	// Ties go to the pick weighed first.
+	due, day := "", ""
+	for _, p := range picks {
+		if d := m.dueOf(p.id); d != "" && (day == "" || d < day) {
+			due, day = p.id, d
+		}
+	}
+	for i := range picks {
+		picks[i].due = due
+	}
 	return picks
 }
 
@@ -325,6 +328,8 @@ func (m *Model) startHere(away bool) string {
 func (m *Model) startSays(pick startPick, at int) string {
 	m.startRow, m.startAt = pick.id, at
 	name, dueName, day, via := m.named(pick.id), "", "", ""
+	// A near delivery's reason is its deadline; any other pick keeps its reason.
+	self := pick.due == pick.id && pick.reason == ", "+m.dueSays(pick.id)
 	if pick.due != "" {
 		day, via, _ = strings.Cut(m.dueSays(pick.due), " via ")
 		if via != "" {
@@ -341,13 +346,17 @@ func (m *Model) startSays(pick startPick, at int) string {
 		}
 		said := keysIn(label) + name
 		switch {
-		case pick.due == pick.id:
+		case self:
 			said += ", " + day + v
 		case reason:
 			said += pick.reason
 		}
-		if pick.due != pick.id && pick.due != "" {
-			said += " · " + dueName + " " + day + v
+		if !self && pick.due != "" {
+			said += " · "
+			if dueName != "" {
+				said += dueName + " "
+			}
+			said += day + v
 		}
 		return said
 	}

@@ -100,7 +100,7 @@ func (m *Model) dueOf(id string) string {
 	return m.tree.Row(id).Fields[sigil.FieldDue]
 }
 
-// dueSays is a near delivery's day as a cue says it: `due Wed`, and the task
+// dueSays is a delivery's day as a cue says it: `due Wed`, and the task
 // it is borrowed from, as `due Wed via Book movers`.
 func (m *Model) dueSays(id string) string {
 	said := "due " + byDay(m.dueOf(id), m.today())

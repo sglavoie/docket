@@ -1552,9 +1552,11 @@ the next key, and nothing is stored in the outline.
   Not this one: `gS`, before or after the cue fades, names the next row in
   the same order on the status line, each row once with the first reason it
   qualifies, wrapping after the last, and `gs` then jumps to the row named
-  last. Away from the nearest near delivery it keeps that deadline in
-  sight, as `start here (gs, gS): Email Ana, next in Today · Tax report due
-  Wed`. On a narrow line the reason, then the via, then `start here`
+  last. Every cue keeps in sight the nearest deadline among the rows it
+  can name, by their own or a borrowed date, near or not, as `start here
+  (gs, gS): Email Ana, next in Today · Tax report due Wed`; a row that is
+  itself that deadline says it after its reason, as `Draft report, first in
+  Today · due Mon`, unless the deadline is its reason. On a narrow line the reason, then the via, then `start here`
   give way, as `gs gS: Email Ana · Tax report due Wed`, and last both names
   shorten, so the row, the day and both keys stay in sight. A count steps
   that many. A named row that no longer qualifies gives
