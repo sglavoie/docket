@@ -562,3 +562,29 @@ func TestStartHereKeepsAFarDeadlineInSightWhenCyclingAway(t *testing.T) {
 		}
 	}
 }
+
+func TestGSTakesASaturatedCountModuloThePicks(t *testing.T) {
+	for _, removed := range []bool{false, true} {
+		h := start(t).wide()
+		rows := "Project\n\tAlpha $open @+2d\n\tBravo $open @+2d\n\tCharlie $open @+2d"
+		if removed {
+			rows += "\n\tDelta $open @+2d"
+		}
+		h.pasteText(rows)
+		h.m.startHere(false)
+		h.press("g", "S")
+		if removed {
+			// Charlie is named, then finished, so Delta takes its place.
+			h.press("g", "S", "f", `"Charlie"`, "enter", "x", "ctrl+o")
+		}
+		// Twenty 9s saturate the count at MaxInt, which is 1 more than a multiple of 3.
+		h.press(`"`+strings.Repeat("9", 20)+`"`, "g", "S", "g", "s")
+		want := "Charlie"
+		if removed {
+			want = "Delta"
+		}
+		if got := h.on(); got != want {
+			t.Fatalf("removed=%v: gs landed on %q, want %q", removed, got, want)
+		}
+	}
+}

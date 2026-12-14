@@ -397,13 +397,13 @@ func (m *Model) nextStart(count int) {
 	at := slices.IndexFunc(picks, func(p startPick) bool { return p.id == m.startRow })
 	switch {
 	case m.startRow == "":
-		at = count - 1
+		at = -1
 	case at < 0:
-		at = m.startAt + count - 1
-	default:
-		at += count
+		at = m.startAt - 1
 	}
-	at %= len(picks)
+	// Reduce count first: a saturated count would overflow the sum.
+	n := len(picks)
+	at = ((at+count%n)%n + n) % n
 	m.msg = m.startSays(picks[at], at)
 }
 
