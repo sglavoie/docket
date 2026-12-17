@@ -180,7 +180,7 @@ func TestPromptsColourAndCompleteInTheirOwnGrammar(t *testing.T) {
 	h.wantList(nil, "")
 	h.press("esc")
 	h.press("esc", "/", `"#do"`, "right")
-	h.want("▌ ○ Write docs @fri #docs · Alpha")
+	h.want(h.edge("▌ ○ Write docs", "@fri #docs · Alpha"))
 	h.press("esc", "/", `"@ov"`, "right", `" @nope"`)
 	raw = h.m.View().Content
 	if !strings.Contains(raw, darkPalette.accent+"@overdue"+sgrReset) || !strings.Contains(raw, darkPalette.warn+"@nope"+sgrReset) {

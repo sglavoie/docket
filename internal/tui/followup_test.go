@@ -14,10 +14,10 @@ func TestWaitingShowsTheEffectiveFollowUpDayBesideTheTask(t *testing.T) {
 	h.pasteText("Project\n\tChase Ann $waiting *3d @@2026-11-16\n\tPay rent $waiting *1m @2026-11-16 @@2026-11-16")
 	h.clock = h.clock.AddDate(0, 0, 1)
 	h.press("f", `"Waiting"`, "enter")
-	if got := h.rowLine("Chase Ann"); !strings.Contains(got, "Chase Ann · Follow up Thu") || strings.Contains(got, "@@") {
+	if got := h.rowLine("Chase Ann"); got != h.edge("▌ ◔ Chase Ann", "Follow up Thu *3d · Project  1d waiting") {
 		t.Fatalf("scheduled follow-up: %q", got)
 	}
-	if raw := h.raw(); !strings.Contains(raw, h.m.colors().text+"· Follow up Thu") {
+	if raw := h.raw(); !strings.Contains(raw, h.m.colors().text+"Follow up Thu") {
 		t.Fatalf("scheduled follow-up is dimmed: %q", h.rowLine("Chase Ann"))
 	}
 	if got := h.rowLine("Pay rent"); strings.Contains(got, "Follow up") || !strings.Contains(got, "1d waiting") {
@@ -25,7 +25,7 @@ func TestWaitingShowsTheEffectiveFollowUpDayBesideTheTask(t *testing.T) {
 	}
 	h.clock = h.clock.AddDate(0, 0, 2)
 	h.tick()
-	if got := h.raw(); !strings.Contains(got, h.m.colors().warn+"· Follow up today") || !strings.Contains(got, h.m.colors().dim+"3d waiting") {
+	if got := h.raw(); !strings.Contains(got, h.m.colors().warn+"Follow up today") || !strings.Contains(got, h.m.colors().dim+"3d waiting") {
 		t.Fatalf("today's follow-up and quiet age:\n%s", h.rows())
 	}
 	h.clock = h.clock.AddDate(0, 0, 1)

@@ -19,8 +19,8 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	)
 	h.press("f", `"tod"`, "enter")
 	h.want(
-		"▌ ○ One @tomorrow · Alpha",
-		"  ✓ Two · Alpha",
+		h.edge("▌ ○ One", "@tomorrow · Alpha"),
+		h.edge("  ✓ Two", "Alpha"),
 	)
 	h.press("t")
 	h.wantSide(
@@ -50,7 +50,7 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	if next.header() != "Today  · 1 ready · next due today" {
 		t.Fatalf("launched on %q", next.header())
 	}
-	next.want("▌ ○ One @today · Alpha · picked Nov 15")
+	next.want(next.edge("▌ ○ One", "@today · picked Nov 15 · Alpha"))
 	next.wantSide(
 		"Inbox",
 		"▌ Today 1",
@@ -60,7 +60,7 @@ func TestTodayIsPickedAndKeepsWhatIsLeft(t *testing.T) {
 	)
 	// One t lets it go, and Today is empty from then on.
 	next.press("t")
-	next.want("▌ ○ One @today · Alpha")
+	next.want(next.edge("▌ ○ One", "@today · Alpha"))
 	if next.m.tree.Row(next.m.current()).Fields["today"] != "" {
 		t.Fatal("t did not unpick the carried row")
 	}
@@ -86,19 +86,19 @@ func TestTodayIsReordered(t *testing.T) {
 	}
 	t.Run("picks moves undo and restart", func(t *testing.T) {
 		h := three(t, false)
-		h.want("▌ ○ Three · Alpha", "  ○ One · Alpha", "  ○ Two · Alpha")
+		h.want(h.edge("▌ ○ Three", "Alpha"), h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"))
 		positions := map[string]string{}
 		for _, id := range h.m.at.rows {
 			positions[id] = h.m.tree.Row(id).Pos
 		}
 		h.press("j", "K")
-		h.want("▌ ○ One · Alpha", "  ○ Three · Alpha", "  ○ Two · Alpha")
+		h.want(h.edge("▌ ○ One", "Alpha"), h.edge("  ○ Three", "Alpha"), h.edge("  ○ Two", "Alpha"))
 		h.press("u")
-		h.want("  ○ Three · Alpha", "▌ ○ One · Alpha", "  ○ Two · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("▌ ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"))
 		h.press("ctrl+r", "J")
-		h.want("  ○ Three · Alpha", "▌ ○ One · Alpha", "  ○ Two · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("▌ ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"))
 		h.press("J")
-		h.want("  ○ Three · Alpha", "  ○ Two · Alpha", "▌ ○ One · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("▌ ○ One", "Alpha"))
 		steps := len(h.m.undo)
 		h.press("J")
 		if len(h.m.undo) != steps {
@@ -112,25 +112,25 @@ func TestTodayIsReordered(t *testing.T) {
 			}
 		}
 		h.press("f", `"today"`, "enter")
-		h.want("  ○ Three · Alpha", "  ○ Two · Alpha", "▌ ○ One · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("▌ ○ One", "Alpha"))
 		h.st.Close()
 		again := open(t, h.path).wide()
-		again.want("▌ ○ Three · Alpha", "  ○ Two · Alpha", "  ○ One · Alpha")
+		again.want(again.edge("▌ ○ Three", "Alpha"), again.edge("  ○ Two", "Alpha"), again.edge("  ○ One", "Alpha"))
 		again.press("G", "u")
-		again.want("  ○ Three · Alpha", "▌ ○ One · Alpha", "  ○ Two · Alpha")
+		again.want(again.edge("  ○ Three", "Alpha"), again.edge("▌ ○ One", "Alpha"), again.edge("  ○ Two", "Alpha"))
 		again.press("ctrl+r")
-		again.want("  ○ Three · Alpha", "  ○ Two · Alpha", "▌ ○ One · Alpha")
+		again.want(again.edge("  ○ Three", "Alpha"), again.edge("  ○ Two", "Alpha"), again.edge("▌ ○ One", "Alpha"))
 	})
 	t.Run("start day rows initialize in one undo step", func(t *testing.T) {
 		h := three(t, true)
-		h.want("▌ ○ Three · Alpha", "  ○ One · Alpha", "  ○ Two · Alpha", "  ○ Scheduled · Alpha", "  ○ Later · Alpha")
+		h.want(h.edge("▌ ○ Three", "Alpha"), h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("  ○ Scheduled", "Alpha"), h.edge("  ○ Later", "Alpha"))
 		before := map[string]string{}
 		for _, id := range h.m.at.rows {
 			before[id] = h.m.tree.Row(id).Fields[fieldTodayPos]
 		}
 		steps := len(h.m.undo)
 		h.press("G", "K")
-		h.want("  ○ Three · Alpha", "  ○ One · Alpha", "  ○ Two · Alpha", "▌ ○ Later · Alpha", "  ○ Scheduled · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("▌ ○ Later", "Alpha"), h.edge("  ○ Scheduled", "Alpha"))
 		if len(h.m.undo) != steps+1 {
 			t.Fatal("initializing and moving did not form one undo step")
 		}
@@ -140,14 +140,14 @@ func TestTodayIsReordered(t *testing.T) {
 			}
 		}
 		h.press("u")
-		h.want("  ○ Three · Alpha", "  ○ One · Alpha", "  ○ Two · Alpha", "  ○ Scheduled · Alpha", "▌ ○ Later · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("  ○ Scheduled", "Alpha"), h.edge("▌ ○ Later", "Alpha"))
 		for id, pos := range before {
 			if h.m.tree.Row(id).Fields[fieldTodayPos] != pos {
 				t.Fatal("undo did not restore the original place")
 			}
 		}
 		h.press("ctrl+r", "J")
-		h.want("  ○ Three · Alpha", "  ○ One · Alpha", "  ○ Two · Alpha", "  ○ Scheduled · Alpha", "▌ ○ Later · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("  ○ Scheduled", "Alpha"), h.edge("▌ ○ Later", "Alpha"))
 	})
 	t.Run("group toggle retains earlier picks and replaces stale positions", func(t *testing.T) {
 		h := three(t, false)
@@ -159,9 +159,9 @@ func TestTodayIsReordered(t *testing.T) {
 		}
 		// A mixed selection picks only its unpicked member, at the end.
 		h.press("v", "v", "t", "esc")
-		h.want("  ○ One · Alpha", "▌ ○ Two · Alpha", "  ○ Three · Alpha")
+		h.want(h.edge("  ○ One", "Alpha"), h.edge("▌ ○ Two", "Alpha"), h.edge("  ○ Three", "Alpha"))
 		h.press("u")
-		h.want("  ○ Three · Alpha", "  ○ One · Alpha", "▌ ○ Two · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), h.edge("  ○ One", "Alpha"), h.edge("▌ ○ Two", "Alpha"))
 		if h.m.tree.Row(threeID).Fields[fieldTodayPos] != old || h.m.tree.Row(threeID).Fields["today"] != "" {
 			t.Fatal("undo did not restore both pick fields")
 		}
@@ -169,7 +169,7 @@ func TestTodayIsReordered(t *testing.T) {
 		// the day's own picks.
 		h.clock = h.clock.Add(24 * time.Hour)
 		h.press("f", `"alpha"`, "enter", "g", "g", "j", "j", "t", "f", `"today"`, "enter")
-		h.want("  ○ Three · Alpha", todayRule(h, "Nov 15"), "  ○ One · Alpha", "▌ ○ Two · Alpha")
+		h.want(h.edge("  ○ Three", "Alpha"), todayRule(h, "Nov 15"), h.edge("  ○ One", "Alpha"), h.edge("▌ ○ Two", "Alpha"))
 		if h.m.tree.Row(threeID).Fields[fieldTodayPos] == old {
 			t.Fatal("new day retained the old position")
 		}
@@ -184,11 +184,11 @@ func TestTodayIsReordered(t *testing.T) {
 		h := three(t, false)
 		// Unpicked rows remain in the snapshot. Repicking can reuse their keys.
 		h.press("G", "t", "k", "t", "t", "g", "g", "t", "t")
-		h.want("  ○ One · Alpha", "  ○ Two · Alpha", "▌ ○ Three · Alpha")
+		h.want(h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("▌ ○ Three", "Alpha"))
 		h.press("K")
-		h.want("  ○ One · Alpha", "▌ ○ Three · Alpha", "  ○ Two · Alpha")
+		h.want(h.edge("  ○ One", "Alpha"), h.edge("▌ ○ Three", "Alpha"), h.edge("  ○ Two", "Alpha"))
 		h.press("u")
-		h.want("  ○ One · Alpha", "  ○ Two · Alpha", "▌ ○ Three · Alpha")
+		h.want(h.edge("  ○ One", "Alpha"), h.edge("  ○ Two", "Alpha"), h.edge("▌ ○ Three", "Alpha"))
 	})
 	t.Run("refusals preserve rows and history", func(t *testing.T) {
 		h := three(t, false)
@@ -257,11 +257,11 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	// The next day Three is picked, and Four starts on it.
 	h.press("j", "t", "j", "A", `" @@today"`, "esc", "f", `"today"`, "enter")
 	h.want(
-		"▌ ○ Three · Alpha",
-		"  ○ Four · Alpha",
+		h.edge("▌ ○ Three", "Alpha"),
+		h.edge("  ○ Four", "Alpha"),
 		todayRule(h, "Nov 15"),
-		"  ○ One · Alpha",
-		"  ○ Two · Alpha",
+		h.edge("  ○ One", "Alpha"),
+		h.edge("  ○ Two", "Alpha"),
 	)
 	// J and K keep each row on its side of the line, and say why.
 	h.press("j", "J")
@@ -274,36 +274,36 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	}
 	h.press("j", "K")
 	h.want(
-		"  ○ Three · Alpha",
-		"  ○ Four · Alpha",
+		h.edge("  ○ Three", "Alpha"),
+		h.edge("  ○ Four", "Alpha"),
 		todayRule(h, "Nov 15"),
-		"▌ ○ Two · Alpha",
-		"  ○ One · Alpha",
+		h.edge("▌ ○ Two", "Alpha"),
+		h.edge("  ○ One", "Alpha"),
 	)
 	// Unpicked, a carried row keeps its place, dimmed; picked again for
 	// today it joins the day's own rows, after them.
 	h.press("t")
 	h.want(
-		"  ○ Three · Alpha",
-		"  ○ Four · Alpha",
+		h.edge("  ○ Three", "Alpha"),
+		h.edge("  ○ Four", "Alpha"),
 		todayRule(h, "Nov 15"),
-		"▌ ○ Two · Alpha",
-		"  ○ One · Alpha",
+		h.edge("▌ ○ Two", "Alpha"),
+		h.edge("  ○ One", "Alpha"),
 	)
 	h.press("t")
 	h.want(
-		"  ○ Three · Alpha",
-		"  ○ Four · Alpha",
-		"▌ ○ Two · Alpha",
+		h.edge("  ○ Three", "Alpha"),
+		h.edge("  ○ Four", "Alpha"),
+		h.edge("▌ ○ Two", "Alpha"),
 		todayRule(h, "Nov 15"),
-		"  ○ One · Alpha",
+		h.edge("  ○ One", "Alpha"),
 	)
 	// With nothing of the day's own, there is no line to draw.
 	h = start(t).wide()
 	h.press("o", `"Alpha"`, "enter", "tab", `"One"`, "esc", "t")
 	h.clock = h.clock.Add(24 * time.Hour)
 	h.press("f", `"today"`, "enter")
-	h.want("▌ ○ One · Alpha · picked Nov 15")
+	h.want(h.edge("▌ ○ One", "picked Nov 15 · Alpha"))
 	// Picks carried from different days keep their own days, and the rule
 	// names none.
 	h = start(t).wide()
@@ -313,10 +313,10 @@ func TestTodayDrawsALineAboveWhatWasCarried(t *testing.T) {
 	h.clock = h.clock.Add(24 * time.Hour)
 	h.press("j", "t", "f", `"today"`, "enter")
 	h.want(
-		"▌ ○ Three · Alpha",
+		h.edge("▌ ○ Three", "Alpha"),
 		todayRule(h),
-		"  ○ One · Alpha · picked Nov 15",
-		"  ○ Two · Alpha · picked Nov 16",
+		h.edge("  ○ One", "picked Nov 15 · Alpha"),
+		h.edge("  ○ Two", "picked Nov 16 · Alpha"),
 	)
 }
 
@@ -328,15 +328,15 @@ func TestTodaySinksClosedPicks(t *testing.T) {
 	h.press("g", "g", "j", "t", "j", "t", "j", "t", "f", `"today"`, "enter")
 	h.press("x")
 	h.want(
-		"▌ ✓ One · Alpha",
-		" ›○ Next · Two · Alpha",
-		"  ○ Three · Alpha",
+		h.edge("▌ ✓ One", "Alpha"),
+		h.edge(" ›○ Next · Two", "Alpha"),
+		h.edge("  ○ Three", "Alpha"),
 	)
 	h.press("f", `"alpha"`, "enter", "f", `"today"`, "enter")
 	h.want(
-		"  ○ Two · Alpha",
-		"  ○ Three · Alpha",
-		"▌ ✓ One · Alpha",
+		h.edge("  ○ Two", "Alpha"),
+		h.edge("  ○ Three", "Alpha"),
+		h.edge("▌ ✓ One", "Alpha"),
 	)
 	h.press("K")
 	if h.status() != "closed rows stay below the open ones: x reopens it" {
@@ -350,9 +350,9 @@ func TestTodaySinksClosedPicks(t *testing.T) {
 	// Reopened, it rises when Today is next opened, back in its place.
 	h.press("x", "f", `"alpha"`, "enter", "f", `"today"`, "enter")
 	h.want(
-		"▌ ○ One · Alpha",
-		"  ○ Two · Alpha",
-		"  ○ Three · Alpha",
+		h.edge("▌ ○ One", "Alpha"),
+		h.edge("  ○ Two", "Alpha"),
+		h.edge("  ○ Three", "Alpha"),
 	)
 }
 

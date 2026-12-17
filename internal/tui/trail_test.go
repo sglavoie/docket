@@ -168,7 +168,7 @@ func TestCtrlOGoesBackAlongTheTrailOfJumps(t *testing.T) {
 	t.Run("zoom and reach return to the held list", func(t *testing.T) {
 		h := two(t)
 		h.press("G", "t", "k", "t", "f", `"today"`, "enter", "j", "t")
-		today := h.rows() // Unpicked One must remain in this held list.
+		h.want(h.edge("  ◔ Two", "Alpha"), h.edge("▌ ○ One", "@tomorrow · Alpha"))
 		h.press("h", "enter", "o", `"Detail"`, "esc")
 		zoomed, heading, side := h.rows(), h.header(), h.m.sel
 		h.press("f", `"beta"`, "enter", "ctrl+o")
@@ -176,8 +176,9 @@ func TestCtrlOGoesBackAlongTheTrailOfJumps(t *testing.T) {
 			t.Fatalf("zoom return = %q\n%s", h.header(), h.rows())
 		}
 		h.press("esc", "esc")
-		// One gained a child, so its flat rendering now includes +1.
-		if h.header() != "Today  · 1 waiting · next due tomorrow" || h.rows() != strings.Replace(today, "@tomorrow · Alpha", "@tomorrow · Alpha +1", 1) {
+		// Unpicked One stays in the held list and now has a child.
+		h.want(h.edge("  ◔ Two", "Alpha"), h.edge("▌ ○ One", "@tomorrow +1 · Alpha"))
+		if h.header() != "Today  · 1 waiting · next due tomorrow" {
 			t.Fatalf("Esc lost the held list or its cursor: %q\n%s", h.header(), h.rows())
 		}
 		h.press("ctrl+i")
@@ -231,7 +232,7 @@ func TestCtrlOGoesBackAlongTheTrailOfJumps(t *testing.T) {
 			t.Fatalf("return hid the closed arrival: %s", h.rows())
 		}
 		h.press("esc")
-		h.want("▌ ✓ Two · Alpha")
+		h.want(h.edge("▌ ✓ Two", "Alpha"))
 	})
 
 	for _, exit := range []string{"tab", "enter", "esc", "l", "right", "picker"} {

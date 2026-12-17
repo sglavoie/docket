@@ -110,20 +110,20 @@ func TestAFilterShowsMatchesInsideFoldedRows(t *testing.T) {
 	h.press("G", "h", "h", "h")
 	h.want("  ▾ Beta", "    ○ Fix cache #bug", "▌ ▸ Alpha +3")
 	h.press("/", `"#docs"`, "enter")
-	h.want("  ▾ Alpha", "▌   ○ Write docs @fri #docs")
+	h.want("  ▾ Alpha", h.edge("▌   ○ Write docs", "@fri #docs"))
 	// The outline's fold never hides a match: h on a row with nothing
 	// under it steps to its parent.
 	h.press("h")
-	h.want("▌ ▾ Alpha", "    ○ Write docs @fri #docs")
+	h.want("▌ ▾ Alpha", h.edge("    ○ Write docs", "@fri #docs"))
 	h.press("l")
-	h.want("  ▾ Alpha", "▌   ○ Write docs @fri #docs")
+	h.want("  ▾ Alpha", h.edge("▌   ○ Write docs", "@fri #docs"))
 	h.press("h", "h")
 	// The filter folds on its own, counting the rows it found under the fold.
-	h.want("▌ ▸ Alpha +1")
+	h.want(h.edge("▌ ▸ Alpha", "+1"))
 	h.press("l")
-	h.want("▌ ▾ Alpha", "    ○ Write docs @fri #docs")
+	h.want("▌ ▾ Alpha", h.edge("    ○ Write docs", "@fri #docs"))
 	h.press("h")
-	h.want("▌ ▸ Alpha +1")
+	h.want(h.edge("▌ ▸ Alpha", "+1"))
 	// Its folds are never saved, and the outline's are kept for afterwards.
 	if folds, _ := h.st.Folds(); len(folds) != 1 {
 		t.Fatalf("stored folds = %v", folds)
@@ -132,7 +132,7 @@ func TestAFilterShowsMatchesInsideFoldedRows(t *testing.T) {
 	h.want("  ▾ Beta", "    ○ Fix cache #bug", "▌ ▸ Alpha +3")
 	// A changed query starts with no folds of its own.
 	h.press("/", `"#docs"`, "enter")
-	h.want("  ▾ Alpha", "▌   ○ Write docs @fri #docs")
+	h.want("  ▾ Alpha", h.edge("▌   ○ Write docs", "@fri #docs"))
 }
 
 func TestFilterAlternativesAndChangedSince(t *testing.T) {
@@ -147,10 +147,10 @@ func TestFilterAlternativesAndChangedSince(t *testing.T) {
 		h.press("esc")
 	}
 	h.press("x") // Fix cache is done today
-	filter("#docs|nothere", "▌ ○ Write docs @fri #docs · Alpha")
-	filter("$done|doing", "▌ ✓ Fix cache #bug · Beta")
-	filter("login|cache", "▌ ○ Fix login ! #bug · Alpha", "  ✓ Fix cache #bug · Beta")
-	filter("-login|cache #bug", "▌ ○ Refactor auth #bug · Alpha")
+	filter("#docs|nothere", h.edge("▌ ○ Write docs", "@fri #docs · Alpha"))
+	filter("$done|doing", h.edge("▌ ✓ Fix cache", "#bug · Beta"))
+	filter("login|cache", h.edge("▌ ○ Fix login !", "#bug · Alpha"), h.edge("  ✓ Fix cache", "#bug · Beta"))
+	filter("-login|cache #bug", h.edge("▌ ○ Refactor auth", "#bug · Alpha"))
 	// An alternative the sigil cannot read leaves the word as text.
 	filter("$done|zzz", "  Nothing matches.")
 
@@ -159,11 +159,11 @@ func TestFilterAlternativesAndChangedSince(t *testing.T) {
 	h.press("G", "x")
 	// A flat list ordered by change reads in days, under a rule naming each.
 	today, nov15 := ruleNamed(h, "Today · 1 done"), ruleNamed(h, "Sun Nov 15 · 1 done")
-	filter("$done ~7d", today, "▌ ✓ Refactor auth #bug · Alpha")
-	filter("$done ~today", today, "▌ ✓ Refactor auth #bug · Alpha")
-	filter("$done -~1w", "▌ ✓ Fix cache #bug · Beta")
-	filter("$done ~2w", today, "▌ ✓ Refactor auth #bug · Alpha", nov15, "  ✓ Fix cache #bug · Beta")
-	filter("$done ~1m", today, "▌ ✓ Refactor auth #bug · Alpha", nov15, "  ✓ Fix cache #bug · Beta")
+	filter("$done ~7d", today, h.edge("▌ ✓ Refactor auth", "#bug · Alpha"))
+	filter("$done ~today", today, h.edge("▌ ✓ Refactor auth", "#bug · Alpha"))
+	filter("$done -~1w", h.edge("▌ ✓ Fix cache", "#bug · Beta"))
+	filter("$done ~2w", today, h.edge("▌ ✓ Refactor auth", "#bug · Alpha"), nov15, h.edge("  ✓ Fix cache", "#bug · Beta"))
+	filter("$done ~1m", today, h.edge("▌ ✓ Refactor auth", "#bug · Alpha"), nov15, h.edge("  ✓ Fix cache", "#bug · Beta"))
 
 	// The alternative being typed is completed like the first.
 	h.press("/", `"$open|do"`, "right")
@@ -226,15 +226,15 @@ func TestTheFilterAndSortReadWhenARowWasEdited(t *testing.T) {
 func TestAFilterTestsTheRowsBelow(t *testing.T) {
 	h := work(t)
 	h.press("/", `"_#bug"`, "ctrl+t", "enter")
-	h.want("▌ · Beta +1", "  · Alpha +3")
+	h.want(h.edge("▌ · Beta", "+1"), h.edge("  · Alpha", "+3"))
 	h.press("/", "ctrl+u", `"_@"`, "enter")
-	h.want("▌ · Alpha +3")
+	h.want(h.edge("▌ · Alpha", "+3"))
 	h.press("/", "ctrl+u", `"-_#docs"`, "enter")
-	h.want("▌ · Beta +1", "  ○ Fix cache #bug · Beta", "  ○ Fix login ! #bug · Alpha", "  ○ Write docs @fri #docs · Alpha", "  ○ Refactor auth #bug · Alpha")
+	h.want(h.edge("▌ · Beta", "+1"), h.edge("  ○ Fix cache", "#bug · Beta"), h.edge("  ○ Fix login !", "#bug · Alpha"), h.edge("  ○ Write docs", "@fri #docs · Alpha"), h.edge("  ○ Refactor auth", "#bug · Alpha"))
 	// Rows below at any depth count, and every term must hold.
 	h.press("esc", "G", "o", `"Deep #docs"`, "tab", "esc")
 	h.press("/", `"_#docs|bug -_!"`, "enter")
-	h.want("▌ · Beta +1", "  ○ Refactor auth #bug +1 · Alpha")
+	h.want(h.edge("▌ · Beta", "+1"), h.edge("  ○ Refactor auth", "#bug +1 · Alpha"))
 	// In context a match keeps its ancestors, and n finds it afterwards.
 	h.press("/", "ctrl+u", `"_#docs alpha"`, "ctrl+t", "enter", "esc", "g", "g", "n")
 	if h.on() != "Alpha" {
@@ -305,21 +305,20 @@ func TestAFlatRowNamesWhatTheHeaderDoesNot(t *testing.T) {
 	h := work(t)
 	h.press("G", "o", `"Later:"`, "enter", "tab", `"Ship it"`, "esc")
 	h.press("/", `"$open"`, "ctrl+t", "enter")
-	h.want("▌ ○ Fix cache #bug · Beta", "  ○ Fix login ! #bug · Alpha", "  ○ Write docs @fri #docs · Alpha", "  ○ Refactor auth #bug · Alpha", "  ○ Ship it · Alpha")
+	h.want(h.edge("▌ ○ Fix cache", "#bug · Beta"), h.edge("  ○ Fix login !", "#bug · Alpha"), h.edge("  ○ Write docs", "@fri #docs · Alpha"), h.edge("  ○ Refactor auth", "#bug · Alpha"), h.edge("  ○ Ship it", "Alpha"))
 	h.press("esc", "g", "g", "}", "enter", "/", `"$open"`, "ctrl+t", "enter")
-	h.want("▌ ○ Fix login ! #bug", "  ○ Write docs @fri #docs", "  ○ Refactor auth #bug", "  ○ Ship it · Later")
+	h.want(h.edge("▌ ○ Fix login !", "#bug"), h.edge("  ○ Write docs", "@fri #docs"), h.edge("  ○ Refactor auth", "#bug"), h.edge("  ○ Ship it", "Later"))
 	h.press("/", "ctrl+u", `"-$"`, "enter")
 	h.want("▌ · Later: ───── 0/1")
 }
 
-// What is said after a flat row keeps its dot when the row wraps.
-func TestAWrappedFlatRowKeepsItsDots(t *testing.T) {
+func TestStatusSeparatorsStayBetweenFields(t *testing.T) {
 	h := work(t)
 	h.press("g", "g", "j", "$", `"w"`, "enter", "f", `"Waiting"`, "enter")
 	for width := 12; width < 40; width++ {
 		h.m.Update(tea.WindowSizeMsg{Width: width, Height: 12})
 		for _, l := range strings.Split(h.rows(), "\n") {
-			if strings.HasSuffix(l, "·") {
+			if strings.HasPrefix(strings.TrimLeft(l, "▌ "), "·") || strings.HasSuffix(l, "·") {
 				t.Fatalf("at %d columns a dot is left behind:\n%s", width, h.rows())
 			}
 		}
@@ -343,7 +342,7 @@ func TestTheFilterLineCountsAsASentence(t *testing.T) {
 func TestAFilterLandsOnWhatItFound(t *testing.T) {
 	h := work(t)
 	h.press("g", "g", "/", `"#docs"`)
-	h.want("  ▾ Alpha", "▌   ○ Write docs @fri #docs")
+	h.want("  ▾ Alpha", h.edge("▌   ○ Write docs", "@fri #docs"))
 	// Keeping it says how much is held and the keys that are new meanwhile.
 	h.press("enter")
 	h.wantStatus("1 match kept · Esc drops the filter")
@@ -351,10 +350,10 @@ func TestAFilterLandsOnWhatItFound(t *testing.T) {
 	h.wantStatus("3 matches kept · n N step through them · Esc drops the filter")
 	h.want(
 		"  ▾ Beta",
-		"▌   ○ Fix cache #bug",
+		h.edge("▌   ○ Fix cache", "#bug"),
 		"  ▾ Alpha",
-		"    ○ Fix login ! #bug",
-		"    ○ Refactor auth #bug",
+		h.edge("    ○ Fix login !", "#bug"),
+		h.edge("    ○ Refactor auth", "#bug"),
 	)
 	// A filter that finds nothing leaves the empty pane to say so.
 	h.press("esc", "/", `"zzz"`, "enter")
@@ -364,5 +363,5 @@ func TestAFilterLandsOnWhatItFound(t *testing.T) {
 	h.press("esc", "/", `"#docs"`, "enter")
 	h.command("save docs")
 	h.press("esc", "g", "g", "F", `"/docs"`, "enter")
-	h.want("  ▾ Alpha", "▌   ○ Write docs @fri #docs")
+	h.want("  ▾ Alpha", h.edge("▌   ○ Write docs", "@fri #docs"))
 }

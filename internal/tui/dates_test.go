@@ -25,8 +25,8 @@ func TestAStartDateDimsARowUntilItsDayThenPutsItInToday(t *testing.T) {
 	}
 	h.press("/", `"@@later"`, "ctrl+t")
 	h.want(
-		"▌ ○ Renew passport @@fri · Project",
-		"  ○ Far off @@Jan 14 2027 · Project",
+		h.edge("▌ ○ Renew passport", "@@fri · Project"),
+		h.edge("  ○ Far off", "@@Jan 14 2027 · Project"),
 	)
 	h.press("esc")
 
@@ -44,22 +44,22 @@ func TestAStartDateDimsARowUntilItsDayThenPutsItInToday(t *testing.T) {
 		t.Fatal("the row is still dimmed on its start day")
 	}
 	h.press("f", `"today"`, "enter")
-	h.want("▌ ○ Renew passport · Project")
+	h.want(h.edge("▌ ○ Renew passport", "Project"))
 
 	// Weeks on, the untouched rows are stale; the one still waiting for its
 	// day is not.
 	h.clock = h.clock.Add(20 * 24 * time.Hour)
 	h.press("f", `"stale"`, "enter")
 	h.want(
-		h.edge("▌ ○ First · Project", "25d"),
-		h.edge("  ○ Second · Project", "25d"),
-		h.edge("  ○ Renew passport @@Nov 20 · Project", "25d"),
+		h.edge("▌ ○ First", "Project  25d"),
+		h.edge("  ○ Second", "Project  25d"),
+		h.edge("  ○ Renew passport", "@@Nov 20 · Project  25d"),
 	)
 	h.press("-", `"@@"`, "enter", "A")
 	h.want(
 		"▌ ○ First",
-		h.edge("  ○ Second · Project", "25d"),
-		h.edge("  ○ Renew passport @@Nov 20 · Project", "25d"),
+		h.edge("  ○ Second", "Project  25d"),
+		h.edge("  ○ Renew passport", "@@Nov 20 · Project  25d"),
 	)
 }
 
@@ -102,8 +102,8 @@ func TestARepeatingRowIsMovedOnNotClosed(t *testing.T) {
 	// Stamps set and clear the interval, and the filter finds it.
 	h.press("-", `"*"`, "enter", "x", "k", "k", "*", `"2w"`, "enter", "/", `"*"`, "ctrl+t")
 	h.want(
-		"▌ ○ Water plants *2w · Project",
-		"  ○ Pay rent @Dec 1 @@Nov 28 *1m · Project",
+		h.edge("▌ ○ Water plants", "*2w · Project"),
+		h.edge("  ○ Pay rent", "@Dec 1 @@Nov 28 *1m · Project"),
 	)
 }
 

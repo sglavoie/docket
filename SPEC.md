@@ -582,19 +582,22 @@ from the first frame (rule 5); only the rows drawn around it travel. `j`,
   then read down one column, and an age is not taken for the project named
   beside it. A row wraps short of the column, so the column stays clear on
   every line and nothing is cut. A pane that would leave a row's text
-  fewer than 16 columns beside it says the age after the text instead,
-  led by its dot, and the row being typed gives up its column while it is.
+  fewer than 16 columns beside it includes the age in the status before
+  the project. The row being typed gives up its column while it is.
   Waiting and Stale name a project dim, whatever its colour. Today, review
   and a flat filter name it in its colour. A Stale list is a weight, so when
   the cursor's row has nothing to say, Stale's status line names, dimmed,
   the way to set it down: `:all, then $p parks every row here · u brings
   them back`. It is a hint, not a second route: the keys are the ordinary
   ones.
-  In Today, the project follows the title and deadline, ahead of secondary
-  metadata at every width. Tags and estimates are drawn on the cursor's
-  row, and a tag the filter matched is still drawn on any row.
-  Each thing
-  said after a row is led by a dot that stays with it when the row wraps.
+  In lists and filters, the title and its marks stay on the left. The
+  status lines up at the pane's right edge or just before any fixed
+  columns. The project or heading comes last when shown. If the status
+  does not fit beside the last line of the title, it starts on a new
+  line. Each line of status is right-aligned. In Today, tags and estimates
+  are drawn on the cursor's row, and a tag the filter matched is still
+  drawn on any row.
+  Separator dots appear only between fields on the same line.
   Nothing folds in a flat view, so a note there shows `·` whatever it holds
   and counts the rows under it (`+3`) as a task does, unless it is a heading
   that says its progress. A row unpicked in Today stays, as a held row
@@ -2655,9 +2658,9 @@ done, the bar's filled edge is lit in the accent, so the heading is seen
 to move. Canceled and parked rows are left out of the total.
 A task that borrows a deadline says it after its own, as `· due Thu via
 Book movers` (see Borrowed deadlines).
-A `doing` row says how long it has been doing after its fields, dimmed and
-led by a dot as an age is in a list: `· 1h40m` when it went doing today,
-from one minute up, and `· doing since Nov 18` when it went doing on an earlier
+A `doing` row shows its duration in dim text after its fields. It reads
+`1h40m` when it went doing today, from one minute up, and
+`doing since Nov 18` when it went doing on an earlier
 day, so a row left overnight is not read as worked on for 19 hours. With a
 readable `#est`, a duration past it takes the warning colour: past what the
 estimate comes to at the user's pace, when there is one (see Your pace),

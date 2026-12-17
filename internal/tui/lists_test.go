@@ -31,7 +31,7 @@ func TestReviewListsProjectsLongestUntouchedFirst(t *testing.T) {
 	)
 	h.press("esc", "$", `"parked"`, "enter", "j", "$", `"done"`, "enter")
 	h.want(
-		"  ◌ Alpha +2",
+		h.edge("  ◌ Alpha", "+2"),
 		"▌ ✓ Beta v2",
 	)
 	h.wantSide(
@@ -74,10 +74,13 @@ func TestStaleDrawsAgesOnTheScale(t *testing.T) {
 	h.clock = h.clock.Add(15 * 24 * time.Hour)
 	// One has sat open and untouched as long.
 	h.press("f", `"stale"`, "enter")
-	h.want(h.edge("▌ ○ One @Nov 16 · Alpha", "15d"))
+	h.want(h.edge("▌ ○ One", "@Nov 16 · Alpha  15d"))
 	if raw := h.m.View().Content; !strings.Contains(raw, ageStyle(darkPalette, 15)+"15d") {
 		t.Fatalf("the stale age is not on the scale:\n%q", raw)
 	}
+	// The wrapped status ends just before the reserved age column.
+	h.m.Update(tea.WindowSizeMsg{Width: 25, Height: 16})
+	h.want(h.edge("▌ ○ One", "15d"), "▌    @Nov 16 · Alpha")
 }
 
 // An age stays dim below ageCalm days, then runs smoothly from the text
@@ -172,7 +175,7 @@ func TestListedAgesStandInAColumnAtTheRightEdge(t *testing.T) {
 	h.press("f", `"waiting"`, "enter")
 	pane := h.m.width - sideCols
 	lines := strings.Split(h.rows(), "\n")
-	if lines[0] != h.edge("▌ ◔ Two · Alpha", "125d waiting") || len(lines) < 3 {
+	if lines[0] != h.edge("▌ ◔ Two", "Alpha  125d waiting") || len(lines) < 3 {
 		t.Fatalf("screen:\n%s", h.rows())
 	}
 	if !strings.HasPrefix(lines[1], "  ◔ Ask the landlord") || !strings.HasSuffix(lines[1], strings.Repeat(" ", 4)+"5d waiting") || ansi.StringWidth(lines[1]) != pane {
@@ -184,7 +187,8 @@ func TestListedAgesStandInAColumnAtTheRightEdge(t *testing.T) {
 		}
 	}
 	h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 16})
-	if rows := h.rows(); !strings.Contains(rows, "Two · 125d waiting") || !strings.Contains(rows, "· Alpha") {
+	want := "▌ ◔ Two\n" + h.edge("▌", "125d waiting · Alpha")
+	if rows := h.rows(); !strings.HasPrefix(rows, want+"\n") {
 		t.Fatalf("too narrow for a column, the age follows the text:\n%s", rows)
 	}
 }
@@ -260,7 +264,7 @@ func TestHShowsAListsRowWhereItLives(t *testing.T) {
 		// Nest a second reach from a filter whose root is the same as the
 		// parent it opens. Each zoom must retain its own return row.
 		h.press("/", `"auth"`, "ctrl+t", "enter", "h", "enter", "esc", "k", "esc")
-		h.want("▌ ○ Refactor auth #bug")
+		h.want(h.edge("▌ ○ Refactor auth", "#bug"))
 		h.press("esc", "g", "g", "esc")
 		if h.header() != header || h.rows() != before {
 			t.Fatalf("return = %q\n%s; want %q\n%s", h.header(), h.rows(), header, before)
@@ -281,7 +285,7 @@ func TestHShowsAListsRowWhereItLives(t *testing.T) {
 			h.press("k", "j") // The exception survives another redraw.
 			h.want("  ○ One @tomorrow", "▌ "+glyph+" Two")
 			h.press("esc")
-			h.want("▌ " + glyph + " Two · Alpha")
+			h.want(h.edge("▌ "+glyph+" Two", "Alpha"))
 			h.press("f", `"alpha"`, "enter")
 			h.want("▌ ○ One @tomorrow") // Leaving ends the exception.
 		})
@@ -417,9 +421,9 @@ func TestReviewSaysHowManyTasksAreReady(t *testing.T) {
 	// whole and first, and none ready keeps its colour.
 	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
 	h.want(
-		"▌   Garden · 4 to do · 3 ready · 3d",
-		"    Taxes · 2 to do · none ready · 3d",
-		"    Shelf · ∅ · 3d",
+		h.edge("▌   Garden", "4 to do · 3 ready · 3d"),
+		h.edge("    Taxes", "2 to do · none ready · 3d"),
+		h.edge("    Shelf", "∅ · 3d"),
 	)
 	if raw := h.raw(); !strings.Contains(raw, darkPalette.warn+"· none ready") {
 		t.Fatalf("none ready is not drawn to be seen:\n%q", raw)

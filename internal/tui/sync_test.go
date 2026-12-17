@@ -90,7 +90,7 @@ func TestTwoMachinesShareAnOutline(t *testing.T) {
 	lap.press("F", `"/docs"`, "enter")
 	lap.want(
 		"  ▾ Alpha",
-		"▌   ✓ Write the spec v2 ! #doc",
+		lap.edge("▌   ✓ Write the spec v2 !", "#doc"),
 	)
 
 	desk.press(":", `"sync off"`, "enter")

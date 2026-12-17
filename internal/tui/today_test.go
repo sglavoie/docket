@@ -163,7 +163,7 @@ func TestTodayCompletionOffersTheNextReadyPickInHeldOrder(t *testing.T) {
 		t.Fatalf("finishing moved the cursor or a row: %q", h.rows())
 	}
 	h.press("j")
-	if got := h.rowLine("Last"); !strings.Contains(got, "›○ Next · Last · Docket") || h.on() != "Awaiting" {
+	if got := h.rowLine("Last"); got != h.edge(" ›○ Next · Last", "Docket") || h.on() != "Awaiting" {
 		t.Fatalf("cursor movement lost the cue or moved to the wrong row: %q", h.rows())
 	}
 	h.m.Update(tea.WindowSizeMsg{Width: 16, Height: 24})
@@ -358,28 +358,42 @@ func TestAFinishedDayIsSaidInTheAccent(t *testing.T) {
 	}
 }
 
-func TestTodayKeepsDeadlineAndProjectAheadOfTagsAtAnyWidth(t *testing.T) {
+func TestTodayWrapsTheWholeStatusAtTheRightEdge(t *testing.T) {
+	h := start(t).wide()
+	h.clock = h.clock.AddDate(0, 0, 2) // Nov 17
+	h.pasteText("SIS Shield\n\tDeploy tenants ! ^ @2026-11-30\n\t\tOne\n\t\tTwo\n\t\tThree\n\t\tFour")
+	h.press("gg", "j", "t")
+	h.clock = h.clock.AddDate(0, 0, 20) // Dec 7
+	h.press("$", `"doing"`, "enter")
+	h.clock = h.clock.AddDate(0, 0, 10)
+	h.press("f", `"today"`, "enter")
+
+	const title = "▌ ● Deploy tenants ! ^"
+	const status = "@Nov 30 · doing since Dec 7 +4 · picked Nov 17 · SIS Shield"
+	h.m.Update(tea.WindowSizeMsg{Width: 130, Height: 16})
+	h.want(h.edge(title, status))
+	h.m.Update(tea.WindowSizeMsg{Width: 68, Height: 16})
+	h.want(title, h.edge("▌", status))
+	h.m.Update(tea.WindowSizeMsg{Width: 36, Height: 16})
+	h.want(title, h.edge("▌", "@Nov 30 · doing since Dec 7 +4"), h.edge("▌", "picked Nov 17 · SIS Shield"))
+}
+
+func TestTodayAlignsStatusWithProjectLastAtAnyWidth(t *testing.T) {
 	h := start(t)
 	h.pasteText("Docket\n\tDraft notes #writing\n\tSend installer @tom #est=15m #release")
 	h.press("f", `"docket"`, "enter", "gg", "2", "t", "f", `"today"`, "enter")
 	h.m.Update(tea.WindowSizeMsg{Width: 57, Height: 16})
-	h.want("▌ ○ Draft notes · Docket #writing", "  ○ Send installer @tomorrow · Docket")
+	h.want(h.edge("▌ ○ Draft notes", "#writing · Docket"), h.edge("  ○ Send installer", "@tomorrow · Docket"))
 
 	h.press("j")
-	if got := h.rowLine("Send installer"); !strings.HasPrefix(got, "▌ ○ Send installer @tomorrow · Docket #est=15m") {
-		t.Fatalf("focused row = %q", got)
-	}
-	if strings.Contains(h.rows(), "#writing") || !strings.Contains(h.rows(), "#release") {
-		t.Fatalf("compact tags = %q", h.rows())
-	}
+	const status = "@tomorrow #est=15m #release · Docket"
+	h.want(h.edge("  ○ Draft notes", "Docket"), h.edge("▌ ○ Send installer", status))
+
+	h.m.Update(tea.WindowSizeMsg{Width: 52, Height: 16})
+	h.want(h.edge("  ○ Draft notes", "Docket"), "▌ ○ Send installer", h.edge("▌", status))
 
 	h.m.Update(tea.WindowSizeMsg{Width: 130, Height: 16})
-	if got := h.rowLine("Draft notes"); !strings.HasSuffix(got, "Draft notes · Docket") {
-		t.Fatalf("wide row = %q", got)
-	}
-	if got := h.rowLine("Send installer"); !strings.Contains(got, "@tomorrow · Docket #est=15m #release") {
-		t.Fatalf("focused wide row = %q", got)
-	}
+	h.want(h.edge("  ○ Draft notes", "Docket"), h.edge("▌ ○ Send installer", status))
 	h.press("gg", "/", `"Draft | #release"`, "enter")
 	if h.on() != "Draft notes" {
 		t.Fatalf("filter selected the wrong row: %q", h.rows())

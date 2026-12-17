@@ -134,9 +134,9 @@ func TestAllSelectsEveryRowThePaneShows(t *testing.T) {
 			t.Fatalf("%d undo steps for x", len(h.m.undo)-steps)
 		}
 		h.want(
-			"▌┃✓ Fix cache #bug · Beta",
-			" ┃✓ Fix login ! #bug · Alpha",
-			" ┃✓ Refactor auth #bug · Alpha",
+			h.edge("▌┃✓ Fix cache", "#bug · Beta"),
+			h.edge(" ┃✓ Fix login !", "#bug · Alpha"),
+			h.edge(" ┃✓ Refactor auth", "#bug · Alpha"),
 		)
 	})
 

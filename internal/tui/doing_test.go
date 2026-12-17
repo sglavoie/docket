@@ -51,9 +51,9 @@ func TestDoingRowSaysHowLong(t *testing.T) {
 	if got := h.rowLine("Read"); !strings.HasSuffix(got, "Read · 1h40m") || strings.Count(raw, darkPalette.warn+"· 1h40m") != 1 {
 		t.Fatalf("a doing row with no estimate = %q", got)
 	}
-	// In a filter and in a list it is drawn as in the outline.
+	// In a filter the duration can start the status, with no separator.
 	h.press("k", "t", "/", `"$doing"`, "enter")
-	if got := h.rowLine("Read"); !strings.Contains(got, "· 1h40m") {
+	if got := h.rowLine("Read"); got != h.edge("    ● Read", "1h40m") {
 		t.Fatalf("a filter's doing row = %q", got)
 	}
 	h.press("esc", "f", `"Today"`, "enter")

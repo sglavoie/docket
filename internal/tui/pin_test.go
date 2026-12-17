@@ -189,7 +189,7 @@ func TestStampAndFilterReadThePin(t *testing.T) {
 	h.press("/", `"$pinned"`, "enter")
 	h.want(
 		"  ▾ Project",
-		"▌   ○ C ^ #work",
+		h.edge("▌   ○ C ^", "#work"),
 	)
 	h.press("esc", "-", `"^"`, "enter")
 	h.want(

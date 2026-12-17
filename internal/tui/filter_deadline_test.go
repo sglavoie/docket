@@ -104,21 +104,21 @@ func TestAFlatFilterSinksClosedRows(t *testing.T) {
 	h := work(t)
 	h.press("/", "ctrl+t", `"#bug"`, "enter")
 	h.want(
-		"▌ ○ Fix cache #bug · Beta",
-		"  ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("▌ ○ Fix cache", "#bug · Beta"),
+		h.edge("  ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 	h.press("x")
 	h.want(
-		"▌ ✓ Fix cache #bug · Beta",
-		"  ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("▌ ✓ Fix cache", "#bug · Beta"),
+		h.edge("  ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 	h.press("esc", "/", `"#bug"`, "enter")
 	h.want(
-		"▌ ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
-		"  ✓ Fix cache #bug · Beta",
+		h.edge("▌ ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
+		h.edge("  ✓ Fix cache", "#bug · Beta"),
 	)
 }
 

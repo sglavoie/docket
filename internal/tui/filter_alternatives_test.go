@@ -17,24 +17,24 @@ func TestFilterReadsAnyTagAnyStateAndMixedAlternatives(t *testing.T) {
 			query string
 			rows  []string
 		}{
-			{"#", []string{"▌ ○ Home #home", "  · Food #food"}},
-			{"-#", []string{"▌ ● Flagged !", "  ◔ Waiting", "  ○ Overdue @Nov 14", "  · Milk", "  ◌ Parked", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|", "  ✓ Done", "  ✕ Canceled"}},
-			{"$", []string{"▌ ○ Home #home", "  ● Flagged !", "  ◔ Waiting", "  ○ Overdue @Nov 14", "  ◌ Parked", "  ✓ Done", "  ✕ Canceled"}},
-			{"-$", []string{"▌ · Milk", "  · Food #food", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
-			{"$note", []string{"▌ · Milk", "  · Food #food", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
-			{"#home|!", []string{"▌ ○ Home #home", "  ● Flagged !"}},
-			{"!|#home", []string{"▌ ○ Home #home", "  ● Flagged !"}},
-			{"$open|doing", []string{"▌ ○ Home #home", "  ● Flagged !", "  ○ Overdue @Nov 14"}},
-			{"#home|food", []string{"▌ ○ Home #home", "  · Food #food"}},
-			{"$waiting|@overdue", []string{"▌ ○ Overdue @Nov 14", "  ◔ Waiting"}},
-			{"milk|#food", []string{"▌ · Milk", "  · Food #food", "  · Literal milk|#123"}},
-			{"#|$note", []string{"▌ ○ Home #home", "  · Milk", "  · Food #food", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
+			{"#", []string{"▌ ○ Home\t#home", "  · Food\t#food"}},
+			{"-#", []string{"▌ ● Flagged !", "  ◔ Waiting", "  ○ Overdue\t@Nov 14", "  · Milk", "  ◌ Parked", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|", "  ✓ Done", "  ✕ Canceled"}},
+			{"$", []string{"▌ ○ Home\t#home", "  ● Flagged !", "  ◔ Waiting", "  ○ Overdue\t@Nov 14", "  ◌ Parked", "  ✓ Done", "  ✕ Canceled"}},
+			{"-$", []string{"▌ · Milk", "  · Food\t#food", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
+			{"$note", []string{"▌ · Milk", "  · Food\t#food", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
+			{"#home|!", []string{"▌ ○ Home\t#home", "  ● Flagged !"}},
+			{"!|#home", []string{"▌ ○ Home\t#home", "  ● Flagged !"}},
+			{"$open|doing", []string{"▌ ○ Home\t#home", "  ● Flagged !", "  ○ Overdue\t@Nov 14"}},
+			{"#home|food", []string{"▌ ○ Home\t#home", "  · Food\t#food"}},
+			{"$waiting|@overdue", []string{"▌ ○ Overdue\t@Nov 14", "  ◔ Waiting"}},
+			{"milk|#food", []string{"▌ · Milk", "  · Food\t#food", "  · Literal milk|#123"}},
+			{"#|$note", []string{"▌ ○ Home\t#home", "  · Milk", "  · Food\t#food", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
 			{"-$|#", []string{"▌ · Milk", "  · Literal $open|@nope", "  · Literal milk|#123", "  · Literal $open|zzz", "  · Literal #home|"}},
 			{"$open|@nope", []string{"▌ · Literal $open|@nope"}},
 			{"milk|#123", []string{"▌ · Literal milk|#123"}},
 			{"$open|zzz", []string{"▌ · Literal $open|zzz"}},
 			{"#home|", []string{"▌ · Literal #home|"}},
-			{"#home|$waiting|food", []string{"▌ ○ Home #home", "  ◔ Waiting", "  · Food #food"}},
+			{"#home|$waiting|food", []string{"▌ ○ Home\t#home", "  ◔ Waiting", "  · Food\t#food"}},
 		}
 		for _, tc := range cases {
 			t.Run(tc.query, func(t *testing.T) {
@@ -45,6 +45,11 @@ func TestFilterReadsAnyTagAnyStateAndMixedAlternatives(t *testing.T) {
 				}
 				// The trailing space closes completions while the filter stays live.
 				h.press(`"` + tc.query + ` "`)
+				for i, row := range tc.rows {
+					if text, status, ok := strings.Cut(row, "\t"); ok {
+						tc.rows[i] = h.edge(text, status)
+					}
+				}
 				h.want(tc.rows...)
 				h.press("esc")
 			})
@@ -104,7 +109,7 @@ func TestAFilterTermReachesTheRowsAbove(t *testing.T) {
 	t.Run("context keeps dim ancestors and all takes matches only", func(t *testing.T) {
 		h := fixture(t)
 		h.press("/", `"^#work"`, "enter")
-		h.want("  ▾ Docket #office", "    ▾ Work: ───── 0/3 #work", "▌     ○ First", "      ◔ Nested: ───── 0/1 #work", "        ○ Deep")
+		h.want(h.edge("  ▾ Docket", "#office"), h.edge("    ▾ Work: ───── 0/3", "#work"), "▌     ○ First", h.edge("      ◔ Nested: ───── 0/1", "#work"), "        ○ Deep")
 		if !strings.Contains(h.m.View().Content, darkPalette.dim+"Work:") {
 			t.Fatal("context heading is not dimmed")
 		}
@@ -116,14 +121,14 @@ func TestAFilterTermReachesTheRowsAbove(t *testing.T) {
 	t.Run("flat excludes the tagged heading itself and negates ancestry", func(t *testing.T) {
 		h := fixture(t)
 		h.press("/", `"^#work"`, "ctrl+t")
-		h.want("▌ ○ First · Docket", "  ◔ Nested: ───── 0/1 #work +1 · Docket", "  ○ Deep · Docket")
+		h.want(h.edge("▌ ○ First", "Docket"), h.edge("  ◔ Nested: ───── 0/1", "#work +1 · Docket"), h.edge("  ○ Deep", "Docket"))
 		h.press("esc", "/", `"-^#work"`)
-		h.want("▌ · Docket #office +3", "  · Work: ───── 0/3 #work · Docket", "  · Home: ───── 0/1 #home · Docket", "  ○ Second · Docket", "  ○ Plain · Docket", "  · Elsewhere +1", "  ○ Other · Elsewhere")
+		h.want(h.edge("▌ · Docket", "#office +3"), h.edge("  · Work: ───── 0/3", "#work · Docket"), h.edge("  · Home: ───── 0/1", "#home · Docket"), h.edge("  ○ Second", "Docket"), h.edge("  ○ Plain", "Docket"), h.edge("  · Elsewhere", "+1"), h.edge("  ○ Other", "Elsewhere"))
 	})
 	t.Run("project name scopes next action from Projects", func(t *testing.T) {
 		h := fixture(t)
 		h.press("/", `"^docket $next"`, "ctrl+t")
-		h.want("▌ ○ First · Docket")
+		h.want(h.edge("▌ ○ First", "Docket"))
 	})
 	t.Run("project tag counts above the pane root", func(t *testing.T) {
 		h := fixture(t)
@@ -137,9 +142,9 @@ func TestAFilterTermReachesTheRowsAbove(t *testing.T) {
 		h.press("/", `"$open"`, "ctrl+t", "enter")
 		h.command("all")
 		h.press("t", "f", `"today"`, "enter", "/", `"^#work"`)
-		h.want("▌ ○ First · Docket", "  ○ Deep · Docket")
+		h.want(h.edge("▌ ○ First", "Docket"), h.edge("  ○ Deep", "Docket"))
 		h.press("esc", "/", `"-^#work"`)
-		h.want("▌ ○ Second · Docket", "  ○ Plain · Docket", "  ○ Other · Elsewhere")
+		h.want(h.edge("▌ ○ Second", "Docket"), h.edge("  ○ Plain", "Docket"), h.edge("  ○ Other", "Elsewhere"))
 	})
 	t.Run("ancestor grammar and independent terms", func(t *testing.T) {
 		for _, tc := range []struct{ query, names string }{
@@ -170,7 +175,7 @@ func TestAFilterTermReachesTheRowsAbove(t *testing.T) {
 		h.press("/", `"^^marker"`, "ctrl+t")
 		h.want("▌ · ^^marker")
 		h.press("esc", "/", `"^$open|@nope"`)
-		h.want("▌ ○ Child · Literal $open|@nope")
+		h.want(h.edge("▌ ○ Child", "Literal $open|@nope"))
 	})
 	t.Run("completion and colour follow the term after the prefix", func(t *testing.T) {
 		h := fixture(t)
@@ -275,21 +280,21 @@ func TestAChangedFilterSaysWhenAndReadsNewestFirst(t *testing.T) {
 	// says its day.
 	h.want(
 		ruleNamed(h, "Today · 1 done"),
-		"▌ ✓ Refactor auth #bug · Alpha",
+		h.edge("▌ ✓ Refactor auth", "#bug · Alpha"),
 		ruleNamed(h, "Sun Nov 15 · 1 done"),
-		"  ✓ Fix cache #bug · Beta",
+		h.edge("  ✓ Fix cache", "#bug · Beta"),
 	)
 	// In context the order is the outline's, and each match says when.
 	h.press("ctrl+t")
 	h.want(
 		"  ▾ Beta",
-		"▌   ✓ Fix cache #bug ~Nov 15",
+		h.edge("▌   ✓ Fix cache", "#bug ~Nov 15"),
 		"  ▾ Alpha",
-		"    ✓ Refactor auth #bug ~today",
+		h.edge("    ✓ Refactor auth", "#bug ~today"),
 	)
 	// A deadline the filter asks about still orders the list.
 	h.press("esc", "/", `"@ ~1m"`, "ctrl+t")
-	h.want("▌ ○ Write docs @fri #docs ~Nov 15 · Alpha")
+	h.want(h.edge("▌ ○ Write docs", "@fri #docs ~Nov 15 · Alpha"))
 }
 
 // A word that starts like a sigil and cannot be read is looked for as text.

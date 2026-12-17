@@ -93,7 +93,10 @@ func (d *paneDraw) drawRow(i int) bool {
 	} else if d.carriedRuled(i) {
 		d.add(d.colors().dim + d.todayRule(d.w) + sgrReset)
 	}
-	row := d.rowLines(i)
+	row, resume := d.rowLines(i)
+	if resume != "" {
+		d.resume = resume
+	}
 	// A row indented or outdented slides a column on its way.
 	switch off := d.sliding(id); {
 	case off < 0 && strings.HasSuffix(indent, " "):
@@ -119,7 +122,6 @@ func (d *paneDraw) drawRow(i int) bool {
 			if d.at.list == kindToday && d.at.nextToday == id && !typed {
 				// Use the existing gutter even when only the marker fits.
 				next := d.colors().accent + "›" + sgrReset
-				bare := number + gutter + mark + indent + glyph + " " + text
 				switch {
 				case !d.picked[id]:
 					mark = next
@@ -128,13 +130,14 @@ func (d *paneDraw) drawRow(i int) bool {
 				default:
 					space = next
 				}
-				const label = "Next · "
-				if len(row) == 1 && ansi.StringWidth(bare)+ansi.StringWidth(label) <= d.w {
-					text = d.colors().accent + label + sgrReset + text
-				}
 			}
 			line = number + gutter + mark + indent + glyph + space + text
-			line += d.rowTail(i, r, state, line, len(row) == 1)
+			if d.cols > 0 && !typed {
+				l := sigil.FromFields(r.Fields)
+				quiet := l.Closed() || l.State == sigil.Parked || l.Later(d.today())
+				cells := d.columns(d.listCells(r, quiet))
+				line += strings.Repeat(" ", max(d.w-ansi.StringWidth(line)-ansi.StringWidth(cells), 0)) + cells
+			}
 		}
 		d.lines = append(d.lines, d.tint(line, d.w, d.rowBackground(i)))
 	}
@@ -145,24 +148,21 @@ func (d *paneDraw) drawRow(i int) bool {
 	return whole
 }
 
-// rowTail is what follows a row's first line: the left-off note of the doing
-// row under the cursor in Today, and the columns at the right edge.
-func (d *paneDraw) rowTail(i int, r *outline.Row, state, line string, single bool) string {
-	tail := ""
-	show := d.at.list == kindToday && !d.sideFocus && d.edit == nil && d.ask == nil && len(d.picked) == 0 && d.sweep == "" && d.pending() == ""
-	if show && state == sigil.Doing && i == d.cursor && single {
-		if note := r.Fields[fieldResume]; note != "" && ansi.StringWidth(line)+ansi.StringWidth(" · Left off "+note) <= d.w {
-			d.resume = note
-			tail = d.colors().dim + " · " + d.colors().accent + "Left off " + sgrReset + d.colors().dim + note + sgrReset
+// todayCues uses spare columns on a single line without displacing the status.
+func (d *paneDraw) todayCues(i int, r *outline.Row, text string, room int) (string, string) {
+	const label = "Next · "
+	if d.at.nextToday == r.ID && ansi.StringWidth(label) <= room {
+		text = d.colors().accent + label + sgrReset + text
+		room -= ansi.StringWidth(label)
+	}
+	show := !d.sideFocus && d.edit == nil && d.ask == nil && len(d.picked) == 0 && d.sweep == "" && d.pending() == ""
+	if show && r.Fields[sigil.FieldState] == sigil.Doing && i == d.cursor {
+		if note := r.Fields[fieldResume]; note != "" && ansi.StringWidth(" · Left off "+note) <= room {
+			text += d.colors().dim + " · " + d.colors().accent + "Left off " + sgrReset + d.colors().dim + note + sgrReset
+			return text, note
 		}
 	}
-	if d.cols > 0 && !d.isTyped(i) {
-		l := sigil.FromFields(r.Fields)
-		quiet := l.Closed() || l.State == sigil.Parked || l.Later(d.today())
-		cells := d.columns(d.listCells(r, quiet))
-		tail += strings.Repeat(" ", max(d.w-ansi.StringWidth(line+tail)-ansi.StringWidth(cells), 0)) + cells
-	}
-	return tail
+	return text, ""
 }
 
 // bodyLayout is the body drawn above the rows, and where its characters stand

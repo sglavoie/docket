@@ -74,9 +74,9 @@ func TestClosedRowsCanBeLeftOut(t *testing.T) {
 	h.press("/", `"fix"`, "enter")
 	h.want(
 		"  ▾ Beta",
-		"▌   ✓ Fix cache #bug",
+		h.edge("▌   ✓ Fix cache", "#bug"),
 		"  ▾ Alpha",
-		"    ✓ Fix login ! #bug",
+		h.edge("    ✓ Fix login !", "#bug"),
 	)
 	again := reopen(t, h)
 	again.want(
@@ -183,12 +183,12 @@ func TestAPickForTodayIsSeenOnItsRow(t *testing.T) {
 		t.Fatal("the mark is not in the accent colour")
 	}
 	h.press("f", `"today"`, "enter")
-	h.want("▌ ○ Fix cache · Beta #bug")
+	h.want(h.edge("▌ ○ Fix cache", "#bug · Beta"))
 	if strings.Contains(h.m.View().Content, c.dim+"Fix") {
 		t.Fatal("a picked row is dim in Today")
 	}
 	h.press("t")
-	h.want("▌ ○ Fix cache · Beta #bug")
+	h.want(h.edge("▌ ○ Fix cache", "#bug · Beta"))
 	if got := h.m.View().Content; !strings.Contains(got, c.dim+"Fix") {
 		t.Fatalf("an unpicked row did not recede: %q", got)
 	}

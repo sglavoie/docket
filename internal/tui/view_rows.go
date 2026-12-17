@@ -228,6 +228,15 @@ func wrap(words []word, width int) []string {
 	}
 	for _, w := range words {
 		link = linkOf(w.text)
+		// A separator belongs between fields on the same line.
+		if field, ok := strings.CutPrefix(w.text, "· "); ok {
+			if used > 0 && used+1+ansi.StringWidth(w.text) > width {
+				lines, used = append(lines, ""), 0
+			}
+			if used == 0 {
+				w.text = field
+			}
+		}
 		for ansi.StringWidth(w.text) > width {
 			// Fill what is left of this line, or start a new one.
 			room := width - used

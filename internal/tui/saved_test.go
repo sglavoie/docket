@@ -27,16 +27,16 @@ func TestAFilterCanBeSavedAndReopened(t *testing.T) {
 		t.Fatalf("header = %q", h.header())
 	}
 	h.want(
-		"▌ ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("▌ ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 
 	// It outlives the session, and can be forgotten.
 	again := reopen(t, h)
 	again.press("F", `"/open"`, "enter")
 	again.want(
-		"▌ ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		again.edge("▌ ○ Fix login !", "#bug · Alpha"),
+		again.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 	again.press(":", `"forget open bugs"`, "enter", "F", `"/open"`, "enter")
 	if again.msg() != "nothing matches /open" {
@@ -169,9 +169,9 @@ func TestTheLogbookReadsInDays(t *testing.T) {
 	h.press("j", "x", "F", `"logbook"`, "enter")
 	h.want(
 		ruleNamed(h, "Today · 1 done"),
-		"▌ ✓ Second · Project",
+		h.edge("▌ ✓ Second", "Project"),
 		ruleNamed(h, "Yesterday · 1 done"),
-		"  ✓ First · Project",
+		h.edge("  ✓ First", "Project"),
 	)
 }
 
@@ -185,11 +185,11 @@ func TestRecentListsWhatIsLeftNewestFirst(t *testing.T) {
 	h.press("esc", "F", `"recent"`, "enter")
 	h.want(
 		ruleNamed(h, "Today"),
-		"▌ ○ Newest · Alpha",
+		h.edge("▌ ○ Newest", "Alpha"),
 		ruleNamed(h, "Sun Nov 15"),
-		"  ○ Fix login ! #bug · Alpha",
-		"  ○ Write docs @fri #docs · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("  ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Write docs", "@fri #docs · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 }
 
@@ -234,9 +234,9 @@ func TestSmallFindsWhatCanBeStartedCold(t *testing.T) {
 	}, "\n"))
 	h.press("F", `"small"`, "enter")
 	h.want(
-		"▌ ○ Five #est=5m · Project",
-		"  ○ Quarter #est=15m · Project",
-		"  ○ Call back #quick · Project",
+		h.edge("▌ ○ Five", "#est=5m · Project"),
+		h.edge("  ○ Quarter", "#est=15m · Project"),
+		h.edge("  ○ Call back", "#quick · Project"),
 	)
 }
 

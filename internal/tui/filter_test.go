@@ -33,19 +33,19 @@ func TestFilterNarrowsAsItIsTypedAndKeepsContext(t *testing.T) {
 	// The cursor is on what was found, not on the row kept above it.
 	h.want(
 		"  ▾ Beta",
-		"▌   ○ Fix cache #bug",
+		h.edge("▌   ○ Fix cache", "#bug"),
 		"  ▾ Alpha",
-		"    ○ Fix login ! #bug",
-		"    ○ Refactor auth #bug",
+		h.edge("    ○ Fix login !", "#bug"),
+		h.edge("    ○ Refactor auth", "#bug"),
 	)
 	if h.bottom() != "Filter › #bug   3 matches · in context · #bug" {
 		t.Fatalf("prompt = %q", h.bottom())
 	}
 	h.press("ctrl+t")
 	h.want(
-		"▌ ○ Fix cache #bug · Beta",
-		"  ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("▌ ○ Fix cache", "#bug · Beta"),
+		h.edge("  ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 	h.press("enter")
 	if h.header() != "Projects  · 3 to do  / #bug  (flat)" {
@@ -56,9 +56,9 @@ func TestFilterNarrowsAsItIsTypedAndKeepsContext(t *testing.T) {
 	// tree cannot be restructured through a filter.
 	h.press("x", "-", `"#bug"`, "enter")
 	h.want(
-		"▌ ✓ Fix cache · Beta",
-		"  ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("▌ ✓ Fix cache", "Beta"),
+		h.edge("  ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 	h.press("o")
 	if h.msg() != "clear the filter first (Esc)" {
@@ -73,9 +73,9 @@ func TestFilterNarrowsAsItIsTypedAndKeepsContext(t *testing.T) {
 	}
 	h.press("esc")
 	h.want(
-		"  ✓ Fix cache · Beta",
-		"▌ ○ Fix login ! #bug · Alpha",
-		"  ○ Refactor auth #bug · Alpha",
+		h.edge("  ✓ Fix cache", "Beta"),
+		h.edge("▌ ○ Fix login !", "#bug · Alpha"),
+		h.edge("  ○ Refactor auth", "#bug · Alpha"),
 	)
 	h.press("esc")
 	h.want(
@@ -86,6 +86,15 @@ func TestFilterNarrowsAsItIsTypedAndKeepsContext(t *testing.T) {
 		"    ○ Write docs @fri #docs",
 		"    ○ Refactor auth #bug",
 	)
+}
+
+func TestFilterWrapsStatusInContextAndFlat(t *testing.T) {
+	h := work(t)
+	h.m.Update(tea.WindowSizeMsg{Width: 24, Height: 16})
+	h.press("/", `"#docs"`)
+	h.want("  ▾ Alpha", "▌   ○ Write docs", h.edge("▌", "@fri #docs"))
+	h.press("ctrl+t")
+	h.want("▌ ○ Write docs", h.edge("▌", "@fri #docs · Alpha"))
 }
 
 func TestFilterGrammar(t *testing.T) {
@@ -243,7 +252,7 @@ func TestFilteringDropsTheSelection(t *testing.T) {
 	h.press("j", "j", "v", "v", "/", `"cache"`, "enter", "j", "x")
 	h.want(
 		"  ▾ Beta",
-		"▌   ✓ Fix cache #bug",
+		h.edge("▌   ✓ Fix cache", "#bug"),
 	)
 	h.press("esc")
 	h.want(
@@ -260,15 +269,15 @@ func TestAListCanBeFiltered(t *testing.T) {
 	h := work(t)
 	h.press("$", `"w"`, "enter", "j", "j", "$", `"w"`, "enter", "f", `"waiting"`, "enter")
 	h.want(
-		h.edge("▌ ◔ Fix cache #bug · Beta", "0d waiting"),
-		h.edge("  ◔ Fix login ! #bug · Alpha", "0d waiting"),
+		h.edge("▌ ◔ Fix cache", "#bug · Beta  0d waiting"),
+		h.edge("  ◔ Fix login !", "#bug · Alpha  0d waiting"),
 	)
 	h.press("/", `"login"`, "enter")
-	h.want(h.edge("▌ ◔ Fix login ! #bug · Alpha", "0d waiting"))
+	h.want(h.edge("▌ ◔ Fix login !", "#bug · Alpha  0d waiting"))
 	h.press("esc")
 	h.want(
-		h.edge("  ◔ Fix cache #bug · Beta", "0d waiting"),
-		h.edge("▌ ◔ Fix login ! #bug · Alpha", "0d waiting"),
+		h.edge("  ◔ Fix cache", "#bug · Beta  0d waiting"),
+		h.edge("▌ ◔ Fix login !", "#bug · Alpha  0d waiting"),
 	)
 }
 
@@ -311,15 +320,15 @@ func TestNextIsTheFirstWorkableRowOfEachProject(t *testing.T) {
 	h.press("/", `"$next"`)
 	h.want(
 		"  ▾ Alpha",
-		"▌   ● Fix login #home",
+		h.edge("▌   ● Fix login", "#home"),
 		"  ▾ Beta",
 		"    ▾ Spec: ───── 0/1",
 		"      ○ Draft spec",
 	)
 	h.press("ctrl+t")
 	h.want(
-		"▌ ● Fix login #home · Alpha",
-		"  ○ Draft spec · Beta",
+		h.edge("▌ ● Fix login", "#home · Alpha"),
+		h.edge("  ○ Draft spec", "Beta"),
 	)
 	h.press("esc")
 
@@ -348,13 +357,13 @@ func TestClosingTheNextActionKeepsItUntilTheQueryIsRead(t *testing.T) {
 	h := projectsWithNext(t)
 	h.press("/", `"$next"`, "ctrl+t", "enter", "x")
 	h.want(
-		"▌ ✓ Fix login #home · Alpha",
-		"  ○ Draft spec · Beta",
+		h.edge("▌ ✓ Fix login", "#home · Alpha"),
+		h.edge("  ○ Draft spec", "Beta"),
 	)
 	h.press("/", "backspace", `"t"`, "enter")
 	h.want(
-		"▌ ○ Write docs #home · Alpha",
-		"  ○ Draft spec · Beta",
+		h.edge("▌ ○ Write docs", "#home · Alpha"),
+		h.edge("  ○ Draft spec", "Beta"),
 	)
 }
 

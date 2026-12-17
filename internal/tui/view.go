@@ -94,12 +94,9 @@ type rowDraw struct {
 	words    []word
 }
 
-// rowWords is a row's text followed by its fields, each spelled with the
-// sigil that writes it, then what the view adds: the children a task hides,
-// and in a flat view its project. What a list says of a row in columns at
-// the right edge follows it only when the pane has no room for them. A closed or parked row is dimmed
-// whole and raises no alarm.
-func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
+// rowWords keeps the fields after the title and its marks in the outline.
+// Lists and filters return them separately for alignment at the right edge.
+func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) (text, status []word) {
 	l := sigil.FromFields(r.Fields)
 	d := &rowDraw{
 		Model: m, r: r, l: l, onCursor: onCursor, flatView: flat,
@@ -123,6 +120,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 	d.addText()
 	d.addProgress()
 	d.addMarks()
+	titleEnd := len(d.words)
 	d.addDates()
 	d.addTags()
 	d.addTimes()
@@ -132,7 +130,10 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) []word {
 		d.addPlace()
 	}
 	d.dim()
-	return d.words
+	if flat || d.at.query != "" {
+		return d.words[:titleEnd], d.words[titleEnd:]
+	}
+	return d.words, nil
 }
 
 func (d *rowDraw) add(style, text string) { d.words = append(d.words, word{style, text}) }
@@ -146,7 +147,7 @@ func (d *rowDraw) tone(style string) string {
 }
 
 // addProject names the row's project in its colour, except in the lists read
-// by age. Its dot stays dim and wraps with the name.
+// by age. Its separator stays dim.
 func (d *rowDraw) addProject() {
 	if where, project := d.whereFlat(d.r); where != "" {
 		aged := d.at.list == kindWaiting || d.at.list == kindStale
@@ -292,9 +293,6 @@ func (d *rowDraw) addDates() {
 		d.add(d.tone(style), label)
 	}
 	d.addBorrowed()
-	if d.isToday {
-		d.addProject()
-	}
 	// Today already names its day. Waiting spells out a follow-up's next day.
 	start := d.l.StartOn(d.today())
 	if d.at.list == kindWaiting && d.l.FollowsUp() && start != "" {
@@ -402,8 +400,7 @@ func (d *rowDraw) addHidden() {
 }
 
 // addPlace is what a flat view says of a row: when an old pick was made, the
-// columns the pane has no room for, and its project. Each thing keeps its
-// dot, so a wrapped row never leaves one hanging at the end of a line.
+// columns the pane has no room for, and its project.
 func (d *rowDraw) addPlace() {
 	// A pick an earlier day left undone says when it was made, unless the
 	// rule above the carried picks already says it.
@@ -418,7 +415,5 @@ func (d *rowDraw) addPlace() {
 			}
 		}
 	}
-	if !d.isToday {
-		d.addProject()
-	}
+	d.addProject()
 }

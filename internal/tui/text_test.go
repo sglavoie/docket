@@ -72,10 +72,10 @@ func TestStarFiltersByTheWordUnderTheCaret(t *testing.T) {
 	}
 	h.want(
 		"  ▾ Beta",
-		"▌   ○ Fix cache #bug",
+		h.edge("▌   ○ Fix cache", "#bug"),
 		"  ▾ Alpha",
-		"    ○ Fix login ! #bug",
-		"    ○ Refactor auth #bug",
+		h.edge("    ○ Fix login !", "#bug"),
+		h.edge("    ○ Refactor auth", "#bug"),
 	)
 	// It is the filter n and N read, and one the filter line recalls.
 	h.press("esc", "n")
@@ -141,7 +141,7 @@ func TestUpAndDownKeepTypingInTheNextRow(t *testing.T) {
 	// A list keeps its rows, so the arrows walk it too.
 	h.press("k", "enter", "o", `"Task"`, "enter", `"Other"`, "esc", "g", "g", "t", "j", "t")
 	h.press("f", `"today"`, "enter", "A", `"!"`, "down", `"?"`, "esc")
-	h.want("  ○ Task! · Two", "▌ ○ Other? · Two")
+	h.want(h.edge("  ○ Task!", "Two"), h.edge("▌ ○ Other?", "Two"))
 }
 
 func TestWordMotionsStepIntoTheRow(t *testing.T) {
@@ -352,7 +352,7 @@ func TestWordMotionsStepIntoTheRow(t *testing.T) {
 			t.Fatalf("a selection was entered: %q", h.status())
 		}
 		h.press("esc", "t", "f", `"today"`, "enter", "w", "x", "esc")
-		h.want("▌ ○ ne two · Project")
+		h.want(h.edge("▌ ○ ne two", "Project"))
 		h.press("/", `"two"`, "enter", "e", "s", `"N"`, "esc", "esc")
 		if got := h.m.tree.Row(h.m.current()).Text(); got != "nN two" {
 			t.Fatalf("text = %q", got)

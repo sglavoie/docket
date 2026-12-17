@@ -341,13 +341,43 @@ func (d *paneDraw) layTyped() {
 // isTyped reports the row being typed.
 func (d *paneDraw) isTyped(i int) bool { return d.typed != nil && d.typed.row == d.vis[i].id }
 
-// rowLines reuses the editing layout for height accounting and drawing. A
-// listed row wraps short of its columns, so they stay clear on every line.
-func (d *paneDraw) rowLines(i int) []string {
+// rowLines uses the same layout for height and drawing. It reports a
+// left-off note only when it fits on the row.
+func (d *paneDraw) rowLines(i int) ([]string, string) {
 	if d.isTyped(i) {
-		return d.editing.lines
+		return d.editing.lines, ""
 	}
-	return wrap(d.rowWords(d.tree.Row(d.vis[i].id), i == d.cursor, d.flatView), max(d.w-d.textX(i)-d.cols, 1))
+	width := max(d.w-d.textX(i)-d.cols, 1)
+	r := d.tree.Row(d.vis[i].id)
+	text, status := d.rowWords(r, i == d.cursor, d.flatView)
+	lines := wrap(text, width)
+	if len(status) == 0 && d.at.list != kindToday {
+		return lines, ""
+	}
+
+	// Keep the status together beside the last title line or start it
+	// on a fresh line. Only a status wider than the pane splits.
+	right := wrap(status, width)
+	last := len(lines) - 1
+	start := width - ansi.StringWidth(right[0])
+	room := start - ansi.StringWidth(lines[last])
+	if right[0] != "" {
+		room-- // leave a space between the title and status
+	}
+	if len(right) > 1 || room < 0 {
+		for _, line := range right {
+			lines = append(lines, strings.Repeat(" ", max(width-ansi.StringWidth(line), 0))+line)
+		}
+		return lines, ""
+	}
+	var resume string
+	if last == 0 && d.at.list == kindToday {
+		lines[0], resume = d.todayCues(i, r, lines[0], room)
+	}
+	if right[0] != "" {
+		lines[last] += strings.Repeat(" ", start-ansi.StringWidth(lines[last])) + right[0]
+	}
+	return lines, resume
 }
 
 // carriedRuled reports the first carried row: in Today a rule sets the day's
@@ -368,7 +398,8 @@ func (d *paneDraw) dayRuled(i int) bool {
 
 // rowHeight is how many lines a row takes, with the rule and body above it.
 func (d *paneDraw) rowHeight(i int) int {
-	n := len(d.rowLines(i))
+	lines, _ := d.rowLines(i)
+	n := len(lines)
 	if d.carriedRuled(i) || d.dayRuled(i) {
 		n++
 	}

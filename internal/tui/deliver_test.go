@@ -113,9 +113,9 @@ func TestStampingADeadlineSaysWhatItLandsAmong(t *testing.T) {
 	// The built-in filter lists them, soonest first.
 	h.press("F", `"deliveries"`, "enter")
 	h.want(
-		"▌ ○ Fourth @tomorrow · Project",
-		"  ○ Slides @tue · Project",
-		"  ○ Tax report @wed · Project",
+		h.edge("▌ ○ Fourth", "@tomorrow · Project"),
+		h.edge("  ○ Slides", "@tue · Project"),
+		h.edge("  ○ Tax report", "@wed · Project"),
 	)
 }
 
@@ -128,7 +128,7 @@ func TestUncheckedFindsDeliveriesWithNoCheck(t *testing.T) {
 		t.Fatalf("read back = %q", got)
 	}
 	h.press("ctrl+t", "enter")
-	h.want("▌ ○ Far away @fri · Project")
+	h.want(h.edge("▌ ○ Far away", "@fri · Project"))
 	if got := List(h.m.tree, h.st, "$unchecked", h.now); len(got) != 1 || !strings.HasPrefix(got[0], "Far away") {
 		t.Fatalf("docket ls = %q", got)
 	}
