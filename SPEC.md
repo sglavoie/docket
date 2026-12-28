@@ -75,6 +75,8 @@ a rule here changes this file first.
 | `changed` | When `state` last changed, for Waiting and Stale ages |
 | `today` | The day the row was picked for Today |
 | `todaypos` | Fractional position in Today; read only while the row is in Today |
+| `week` | The Monday of the week the row was put in focus for |
+| `month` | The first day of the month the row was put in focus for |
 | `start` | Not before this day, a calendar day |
 | `repeat` | An interval, as in `2w`: the row comes back after it is closed; a waiting row with a start day and no deadline comes back while it waits instead (see Follow-up) |
 | `link` | The row this one points at |
@@ -461,7 +463,9 @@ Everything in it is derived by one pass over the tree. Nothing is stored.
   the user's to do, so they are in the text colour; Waiting's and Stale's
   are not, so they are dim, and past 99 they say only `99+`, since a number
   that large reads as a debt and not as a count. The list's own header
-  gives it exactly, as `374 waiting`. Unlocked appears after Waiting while
+  gives it exactly, as `374 waiting`. This week and This month appear after
+  Today while they hold a row, and count and end in `✓` as it does (see This
+  week and this month). Unlocked appears after Waiting while
   it has unacknowledged work (see Unlocked work). Waiting and Stale too are
   listed, here and in Go to, only while they hold a row: one emptied while
   open stays in the pane and leaves the sidebar.
@@ -569,7 +573,7 @@ from the first frame (rule 5); only the rows drawn around it travel. `j`,
   The Inbox is an ordinary row with the fixed identity `inbox`, kept first
   among the top-level rows and never drawn among them. The `filters` row is
   the other such row.
-- **Today, Waiting and Stale** are flat. A list is read when it is opened and
+- **Today, This week, This month, Waiting and Stale** are flat. A list is read when it is opened and
   holds those rows until it is opened again, so closing or rescheduling a row
   never pulls it from under the cursor. `:e` reads it again in place. Each row names its project; Waiting
   and Stale lead with the longest wait and say how many days. Waiting shows
@@ -737,6 +741,39 @@ a smaller first step, as after lunch:: call Ana` (see Triggers). Whatever else t
 row has to say comes before it, each part set off by a dot: its left-off
 note, then its check (see Deliveries). Nothing moves and nothing is
 stored.
+
+### This week and this month
+
+A focus is an outcome for longer than a day, as `Ship sync to the laptop`:
+an ordinary row, wherever it belongs, with its steps under it. `gw` puts the
+cursor's row, a count of rows or the selection in focus this week and `gm`
+this month, as one undo step, and again takes them out, as `t` does for
+Today. The two are apart: a row may be in either or both, and neither is
+read from the other.
+
+- **Today's rule, over a longer span.** A row is in This week when its `week`
+  field is the Monday of the current week, weeks running Monday to Sunday,
+  or an earlier one while the row is still open, doing or waiting; `month`
+  holds the first of the month and is read the same way. Nothing is written
+  when the week or the month turns, and nothing asks for a new focus
+  (rule 1). A row carried from an earlier span leaves when it is closed or
+  taken out.
+- **Listed.** This week and This month are flat lists, held as Today is. The
+  span's own rows come first and the carried ones below a dim rule, as `──
+  carried from Nov 9 ──` or `── carried from November ──`; with no rule, or
+  carried from different spans, each says `· picked Nov 9`. Closed rows come
+  last in each part, and the order is otherwise the outline's: `J` and `K`
+  are refused.
+- **Progress.** Each row there with tasks under it says how far they are, as
+  a heading does, `Ship sync ━━─── 2/5`, in place of the count of rows under
+  it. Only what is under the row counts: a link to an open task is a wait
+  (see Links), so it never says what work serves.
+- **On the row.** Anywhere else a row in focus says `· this week` or
+  `· this month`, dim, so it says which way the key will go.
+- **Capture.** `a` with one of them open puts the line in it too, wherever
+  the line is filed, saying `picked for this week`.
+
+A focus changes nothing else: Today, `/suggest` and Start here read none of it.
 
 ### Finishing a row
 
@@ -2156,7 +2193,7 @@ and a filter refuse them. No `ac` or `as` exists: the row with what is
 under it is the doubled key, and the siblings with their parent is `H`
 then the doubled key (rule 3).
 
-Before `x`, `!`, `^`, `t`, `dd`, `yy`, `>>`, `<<`, `m`, `L`, `.`, `zc`, `zo`, or a stamp character
+Before `x`, `!`, `^`, `t`, `gw`, `gm`, `dd`, `yy`, `>>`, `<<`, `m`, `L`, `.`, `zc`, `zo`, or a stamp character
 (`#` `@` `$` `*` `-` `~`), a count takes that many shown rows from the cursor
 down, or as many as remain, without changing the selection. In a filter
 in context it passes over dimmed ancestors, taking matches only, as `:all`

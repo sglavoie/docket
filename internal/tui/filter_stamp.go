@@ -217,30 +217,35 @@ func (m *Model) acting() []string {
 	return append(out, hidden...)
 }
 
-// pick puts every acting row in Today, or takes them all out when all are
-// picked. A pick carried from an earlier day is a pick: it is kept as it
-// is when others join it, and t takes it out.
-func (m *Model) pick(ids []string) {
-	day := m.today().Format("2006-01-02")
+// pick puts every acting row in Today or a focus list, or takes them all
+// out when all are picked. A pick carried from an earlier span is a pick: it
+// is kept as it is when others join it, and the same key takes it out.
+func (m *Model) pick(ids []string, list string) {
+	field, day := pickField(list), m.pickDay(list)
 	all := true
 	for _, id := range ids {
-		r := m.tree.Row(id)
-		all = all && isPicked(r.Fields, sigil.FromFields(r.Fields), day)
+		all = all && m.pickedIn(list, m.tree.Row(id))
 	}
 	if all {
-		m.toggle(ids, sigil.FieldToday, "")
+		m.toggle(ids, field, "")
 		return
 	}
 	var fresh []string
 	for _, id := range ids {
-		if r := m.tree.Row(id); !isPicked(r.Fields, sigil.FromFields(r.Fields), day) {
+		if !m.pickedIn(list, m.tree.Row(id)) {
 			fresh = append(fresh, id)
-			// Picked for today, a row in Today joins the day's own rows.
-			delete(m.at.carried, id)
+			if m.at.list == list {
+				// Picked again in its list, a row joins the span's own rows.
+				delete(m.at.carried, id)
+			}
 		}
 	}
+	if list != kindToday {
+		m.toggle(fresh, field, day)
+		return
+	}
 	before, picks := m.todayMinutes(), m.picksLeft()
-	m.toggle(fresh, sigil.FieldToday, day)
+	m.toggle(fresh, field, day)
 	m.sayDodged(fresh)
 	if !m.sayFullDay(before) {
 		m.sayManyPicks(picks)

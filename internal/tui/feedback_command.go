@@ -144,7 +144,7 @@ func (m *Model) sideSays() string {
 			says = append(says, fmt.Sprintf("open and doing rows untouched for %d days", int(staleAfter.Hours()/24)))
 		case e.kind == kindUnlocked:
 			says = append(says, "ready after a prerequisite finished · :ack clears the cue")
-		case e.kind == kindToday && e.done && e.count == 0:
+		case e.done && e.count == 0:
 			says = append(says, "✓ every pick is closed")
 		case e.kind == kindProject:
 			switch e.due {
@@ -362,7 +362,7 @@ func (m *Model) dateCalendar(e *editor, surface string) ([]string, int) {
 	// is undone by its own code and the cell keeps its background.
 	const plain = "\x1b[22;24;27m"
 	today := m.today().Format("2006-01-02")
-	start := at.AddDate(0, 0, -((int(at.Weekday()) + 6) % 7))
+	start := mondayOf(at)
 	lines := []string{c.dim + "Mo Tu We Th Fr Sa Su " + at.Format("Jan 2006")}
 	for wk := range calendarWeeks {
 		var b strings.Builder

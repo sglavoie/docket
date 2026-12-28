@@ -25,6 +25,8 @@ var fieldWords = map[string]string{
 	sigil.FieldRepeat:            "repeat",
 	sigil.FieldToday:             "Today pick",
 	fieldTodayPos:                "Today order",
+	fieldWeek:                    "week focus",
+	fieldMonth:                   "month focus",
 	fieldLink:                    "link",
 	fieldQuery:                   "saved filter",
 	fieldResume:                  "left-off note",
@@ -36,7 +38,7 @@ var fieldWords = map[string]string{
 var fieldOrder = []string{
 	sigil.FieldText, fieldBody, sigil.FieldState, sigil.FieldFlag, sigil.FieldPin, sigil.FieldDue,
 	sigil.FieldStart, sigil.FieldTags, sigil.FieldContext, sigil.FieldRepeat, sigil.FieldToday,
-	fieldTodayPos, fieldLink, fieldResume, fieldCheck, outline.FieldUnlockAckPrefix, fieldQuery,
+	fieldTodayPos, fieldWeek, fieldMonth, fieldLink, fieldResume, fieldCheck, outline.FieldUnlockAckPrefix, fieldQuery,
 }
 
 func rowCount(n int) string {
@@ -335,7 +337,7 @@ func (m *Model) nextKeys() string {
 	case op != "":
 		return op + op + " the row · " + op + "j } ) H ] n G… through a motion · " + op + "ic " + op + "is objects"
 	case m.prefix == "g":
-		return "gg top · gf project · gl gx gL gy follow link, open address, go back, copy link · gs gS start here, next · gn gN into the match · gp gP put the copy · g; g, last changes · gv the last selection · gi type where typing ended"
+		return "gg top · gf project · gl gx gL gy follow link, open address, go back, copy link · gs gS start here, next · gn gN into the match · gp gP put the copy · gw gm focus this week, this month · g; g, last changes · gv the last selection · gi type where typing ended"
 	case m.prefix == "z":
 		return "zc zo shut, open the branch · zm zr shut, open a level · zM zR shut, open all · zj zk next, previous parent · zt zz zb draw at top, middle, bottom"
 	}

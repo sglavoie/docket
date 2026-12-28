@@ -330,7 +330,11 @@ func (m *Model) whereFlat(r *outline.Row) (string, *outline.Row) {
 func (m *Model) placeParts(p place) []string {
 	switch {
 	case p.list != "":
-		return []string{strings.ToUpper(p.list[:1]) + p.list[1:]}
+		name := p.list
+		if focusList(name) {
+			name = pickWords(name)
+		}
+		return []string{strings.ToUpper(name[:1]) + name[1:]}
 	case p.root == "":
 		return []string{"Projects"}
 	}

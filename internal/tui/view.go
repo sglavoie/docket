@@ -105,9 +105,9 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) (text, status []wo
 		quiet:   l.Closed() || l.State == sigil.Parked || l.Later(m.today()),
 		marking: m.at.matched[r.ID] && len(m.at.marks) > 0,
 	}
-	d.starred = isPicked(r.Fields, l, d.day)
-	if d.isToday && !d.starred && (l.StartOn(m.today()) != d.day || l.State == "") {
-		// Today holds its rows until it is opened again, so one unpicked
+	d.starred = isPicked(r.Fields, l, sigil.FieldToday, d.day)
+	if m.unpicked(r.ID) {
+		// A list holds its rows until it is opened again, so one unpicked
 		// there recedes where it sits.
 		d.quiet = true
 	}
@@ -121,6 +121,7 @@ func (m *Model) rowWords(r *outline.Row, onCursor, flat bool) (text, status []wo
 	d.addProgress()
 	d.addMarks()
 	titleEnd := len(d.words)
+	d.addFocus()
 	d.addDates()
 	d.addTags()
 	d.addTimes()
@@ -250,9 +251,9 @@ func (d *rowDraw) addText() {
 	}
 }
 
-// addProgress says how much of a heading is done.
+// addProgress says how much of a heading is done, or of any row in focus.
 func (d *rowDraw) addProgress() {
-	if under := d.totals[d.r.ID].under; d.heading() && under.total > 0 {
+	if under := d.totals[d.r.ID].under; (d.heading() || focusList(d.at.list)) && under.total > 0 {
 		d.add("", d.progressBar(d.r.ID, under.done, under.total))
 		d.add(d.colors().dim, fmt.Sprintf("%d/%d", under.done, under.total))
 	}
@@ -273,6 +274,16 @@ func (d *rowDraw) addMarks() {
 		// t toggles the pick, so the row says which way the key will go.
 		// Today itself holds nothing else, and says it of no row.
 		d.add(d.tone(d.colors().accent), todayMark)
+	}
+}
+
+// addFocus names the focus lists a row is in, but in the list itself: gw and
+// gm toggle them, so the row says which way the key will go.
+func (d *rowDraw) addFocus() {
+	for _, list := range focusLists {
+		if list != d.at.list && d.pickedIn(list, d.r) {
+			d.add(d.colors().dim, "· "+pickWords(list))
+		}
 	}
 }
 
@@ -389,6 +400,9 @@ func (d *rowDraw) addLinks() {
 // it holds does not: a heading its progress, a project under review its
 // tasks.
 func (d *rowDraw) addHidden() {
+	if focusList(d.at.list) && d.totals[d.r.ID].under.total > 0 {
+		return // its progress says it
+	}
 	kids := len(d.tree.Children(d.r.ID))
 	if d.at.query != "" && d.isFolded(d.r.ID) {
 		kids = d.hides[d.r.ID] // a filter's fold hides only what the filter found
@@ -402,10 +416,11 @@ func (d *rowDraw) addHidden() {
 // addPlace is what a flat view says of a row: when an old pick was made, the
 // columns the pane has no room for, and its project.
 func (d *rowDraw) addPlace() {
-	// A pick an earlier day left undone says when it was made, unless the
+	// A pick an earlier span left undone says when it was made, unless the
 	// rule above the carried picks already says it.
-	if pick := d.r.Fields[sigil.FieldToday]; d.isToday && d.starred && pick != d.day && (pick != d.carriedRule || !d.at.carried[d.r.ID]) {
-		d.add(d.colors().dim, "· picked "+dayWords(pick, d.today()))
+	list := d.at.list
+	if pick := d.r.Fields[pickField(list)]; d.pickedIn(list, d.r) && pick != d.pickDay(list) && (pick != d.carriedRule || !d.at.carried[d.r.ID]) {
+		d.add(d.colors().dim, "· picked "+d.spanWords(list, pick))
 	}
 	if d.colW == nil {
 		// Too narrow for columns, what they say follows the text.

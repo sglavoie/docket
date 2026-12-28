@@ -90,6 +90,14 @@ Welcome
 		Press @ then tomorrow and Enter, then C, write what to check before delivering, and Enter: the line reads both back as the deadline nears.
 		Press F, type now and Enter for each doing row with the steps still open under it; Ctrl+O returns, and $ then open puts the rows above down.
 		Press $ then waiting and Enter here, then Tab and visit Waiting: rows waiting on others, which the sidebar lists only while there are some, as it does Stale, open rows untouched for two weeks. Ctrl+O returns, and u reopens this row.
+	Focus on an outcome:
+		Press gw here to put this row in focus this week and gm for this month; it says so after its text, and each key again takes it out.
+		Press gw on this outcome, x on its first step, then f, type This week and Enter: the list shows how far it is. Ctrl+O returns.
+			A step to close
+			A step left to do
+		With the row above in focus, open This week again and press a, type an outcome and Enter: it is captured to the Inbox and in focus at once. Esc ends.
+		Press gm on this row, then Tab and k until This month: the sidebar lists This week and This month only while they hold a row. Ctrl+O returns, and gm takes the row out.
+		// What is not finished when the week or the month turns carries over, below a line that says from when, until it is closed or taken out.
 	Counts and operators:
 		Press 2j to move two shown rows; 2k returns. :numbers and Enter shows each row's distance, 5G goes to the fifth row, and :numbers hides them again.
 		Press yy here, then p to put a new copy below and P one above; 2u removes both, as a count repeats u and Ctrl+R.
@@ -113,7 +121,7 @@ Welcome
 		Press gv to select again the rows last cleared; Esc clears them.
 		Type :all and Enter to select every shown row, then Esc; under a filter it selects only the matches.
 		Type /#practice and Enter, :all and Enter, then - and \#practice \#drill and Enter: every match is retagged in one step. u restores it.
-		// While rows are selected, x \! \^ t dd yy m L and stamps act on all of them; > < J K move neighbours together, and m with a blank Enter brings them where o would add.
+		// While rows are selected, x \! \^ t gw gm dd yy m L and stamps act on all of them; > < J K move neighbours together, and m with a blank Enter brings them where o would add.
 	Inside a row:
 		Press w to step into this row; w and b move by word, cw changes a word, then Esc twice returns.
 		Press e to step onto the end of the first word, then W, B and E to move by words between blanks; ge and gE go back to the end of the word before.

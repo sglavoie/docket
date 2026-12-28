@@ -20,8 +20,8 @@ func (m *Model) rebuild() {
 			m.refilter()
 		}
 	}
-	if m.at.list == kindToday {
-		m.sortToday(m.at.rows, m.at.carried, m.at.sunk)
+	if pickField(m.at.list) != "" {
+		m.sortPicks(m.at.list, m.at.rows, m.at.carried, m.at.sunk)
 		if m.at.nextToday != "" && !m.readyPick(m.at.nextToday) {
 			m.at.nextToday = ""
 		}
@@ -51,9 +51,9 @@ func (m *Model) rebuild() {
 	m.paneReady = 0
 	countRow := func(id string) {
 		t := m.totals[id].own
-		// A held unpicked row still draws, but it is no longer work for Today.
+		// A held unpicked row still draws, but it is no longer the list's work.
 		// Keep counting the done rows, including a finished carry.
-		if m.at.list != kindToday || m.inToday[id] || t.done > 0 {
+		if !m.unpicked(id) || t.done > 0 {
 			m.paneTotal.add(t)
 		}
 		if m.at.list == kindToday && m.inToday[id] && m.ready[id] {
@@ -114,7 +114,7 @@ func (m *Model) rebuild() {
 			delete(m.sweepBase, id)
 		}
 	}
-	if m.at.list == kindToday || m.at.list == kindUnlocked {
+	if pickField(m.at.list) != "" || m.at.list == kindUnlocked {
 		m.seek(cur)
 	}
 }

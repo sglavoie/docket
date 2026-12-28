@@ -87,6 +87,7 @@ Esc  j	back to the rows, from anywhere or past the last line; one undo
 # @ $ * - ~	open the stamp line; `Enter` sets sigils on the row or selection
 !	flag; `-!` removes it on the stamp line
 ^	pin rows first among their siblings, and unpin; `-^` on the stamp line
+gw gm	put rows in focus this week, this month, and take them out; This week and This month list them with their progress
 R	note where the row's work was left off; read back on the row and on `$doing`
 	when Today opens at launch with the only doing row in it, the cursor lands there and shows its note
 	on returning to the window, the note leads if its doing row is already under the cursor
@@ -167,7 +168,7 @@ gv	select again the rows last cleared; swaps with a standing selection
 :all	select every shown row (matches only under a filter)
 
 == Act on it
-x ! t dd yy m L	and stamps act on the selection in one step
+x ! t dd yy m L	and `gw` `gm` and stamps act on the selection in one step
 > < J K	move adjacent selected siblings together
 m Enter	with a blank query, move selected rows here, where `o` would add
 	`/#old` `:all` `-#old #new` filters, selects and retags with one stamp

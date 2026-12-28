@@ -117,8 +117,8 @@ func (m *Model) captureNote(room int, hint string) (beside, above string) {
 		note += m.colors().warn + " · " + unmatched + " didn’t match" + m.colors().dim
 	}
 	picked := ""
-	if m.at.list == kindToday {
-		picked = " · picked for Today"
+	if pickField(m.at.list) != "" {
+		picked = " · picked for " + pickWords(m.at.list)
 	}
 	if preview := "files in " + note + picked; ansi.StringWidth(preview) <= room {
 		if hint != "" {
@@ -192,7 +192,7 @@ func (m *Model) stuckPick() int {
 	}
 	id := m.vis[m.cursor].id
 	r := m.tree.Row(id)
-	if r == nil || !carried(r.Fields, sigil.FromFields(r.Fields), m.today().Format("2006-01-02")) {
+	if r == nil || !carried(r.Fields, sigil.FromFields(r.Fields), sigil.FieldToday, m.today().Format("2006-01-02")) {
 		return 0
 	}
 	t := m.today()
@@ -380,12 +380,12 @@ func (d *paneDraw) rowLines(i int) ([]string, string) {
 	return lines, resume
 }
 
-// carriedRuled reports the first carried row: in Today a rule sets the day's
-// own rows apart from the picks carried from an earlier day. It takes a line
+// carriedRuled reports the first carried row: in Today and the focus lists a
+// rule sets the span's own rows apart from the picks carried from before it. It takes a line
 // of its own, and only when the day has rows of its own above it.
 func (d *paneDraw) carriedRuled(i int) bool {
 	c := d.at.carried
-	return d.at.list == kindToday && d.at.query == "" && i > 0 && c[d.vis[i].id] && !c[d.vis[i-1].id]
+	return pickField(d.at.list) != "" && d.at.query == "" && i > 0 && c[d.vis[i].id] && !c[d.vis[i-1].id]
 }
 
 func (d *paneDraw) changedDay(i int) string { return d.dayOf(d.sinceAt(d.vis[i].id)) }

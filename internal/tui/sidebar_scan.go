@@ -3,7 +3,6 @@ package tui
 import (
 	"github.com/sglavoie/docket/internal/outline"
 	"github.com/sglavoie/docket/internal/sigil"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -96,9 +95,14 @@ func (s *scanning) countState(r *outline.Row, l sigil.Line) {
 }
 
 // readPick lists a row in Today, which holds what was picked, and what was
-// set to start today.
+// set to start today, and in the week's and the month's focus.
 func (s *scanning) readPick(r *outline.Row, l sigil.Line) {
-	if !isPicked(r.Fields, l, s.day) && (l.StartOn(s.asOf) != s.day || l.State == "") {
+	for _, list := range focusLists {
+		if isPicked(r.Fields, l, pickField(list), s.focusDay[list]) {
+			s.listed[list] = append(s.listed[list], r.ID)
+		}
+	}
+	if !isPicked(r.Fields, l, sigil.FieldToday, s.day) && (l.StartOn(s.asOf) != s.day || l.State == "") {
 		return
 	}
 	s.listed[kindToday] = append(s.listed[kindToday], r.ID)
@@ -108,7 +112,7 @@ func (s *scanning) readPick(r *outline.Row, l sigil.Line) {
 	if l.State == sigil.Waiting {
 		s.waitPicks++
 	}
-	if carried(r.Fields, l, s.day) {
+	if carried(r.Fields, l, sigil.FieldToday, s.day) {
 		s.missed[r.ID] = true
 	}
 }
@@ -187,7 +191,11 @@ func (s *scanning) readStat(l sigil.Line, stat *entry) {
 func (s *scanning) sortLists() {
 	today, waiting := s.listed[kindToday], s.listed[kindWaiting]
 	unlocked, stale := s.listed[kindUnlocked], s.listed[kindStale]
-	s.sortToday(today, s.missed, s.closedOf(today))
+	s.sortPicks(kindToday, today, s.missed, s.closedOf(today))
+	for _, list := range focusLists {
+		rows := s.listed[list]
+		s.sortPicks(list, rows, s.carriedIn(list, rows), s.closedOf(rows))
+	}
 	// The soonest delivery leads, by its own deadline or the one it
 	// borrows, ties in outline order.
 	sort.SliceStable(s.near, func(i, j int) bool {
@@ -257,6 +265,8 @@ func (s *scanning) listFilters() {
 // cueLists are the lists that are places only while they hold a row: empty,
 // they are in neither the sidebar nor Go to.
 var cueLists = []entry{
+	{kind: kindWeek, label: "This week"},
+	{kind: kindMonth, label: "This month"},
 	{kind: kindWaiting, label: "Waiting"},
 	{kind: kindUnlocked, label: "Unlocked"},
 	{kind: kindStale, label: "Stale"},
@@ -277,9 +287,17 @@ func (s *scanning) entries(projects []entry) []entry {
 		{kind: kindToday, label: "Today", count: s.picks, done: s.picks == 0 && len(s.listed[kindToday]) > 0},
 	}
 	for _, e := range cueLists {
-		if e.count = len(s.listed[e.kind]); e.count > 0 {
-			side = append(side, e)
+		rows := s.listed[e.kind]
+		if len(rows) == 0 {
+			continue
 		}
+		e.count = len(rows)
+		if focusList(e.kind) {
+			// A focus is the user's to finish, so it counts down as Today does.
+			e.count -= len(s.closedOf(rows))
+			e.done = e.count == 0
+		}
+		side = append(side, e)
 	}
 	// The saved filters follow the lists, in the order they were saved.
 	for _, f := range s.filters {
@@ -354,10 +372,7 @@ func (m *Model) open(e entry) {
 		}
 	default:
 		m.at = place{list: e.kind, rows: slices.Clone(m.lists[e.kind])}
-		if e.kind == kindToday {
-			m.at.carried = maps.Clone(m.missed)
-			m.at.sunk = m.closedOf(m.at.rows)
-		}
+		m.holdPicks()
 	}
 	m.arrive()
 	if e.kind == kindRow {
@@ -380,27 +395,27 @@ func (m *Model) closedOf(rows []string) map[string]bool {
 	return closed
 }
 
-// isPicked reports whether a row is in Today by its pick: picked on the
-// day, or picked on an earlier day and still to do, since a pick left
-// undone stays until it is closed or unpicked.
-func isPicked(fields map[string]string, l sigil.Line, day string) bool {
-	return fields[sigil.FieldToday] == day || carried(fields, l, day)
+// isPicked reports whether a row is in a list by the pick its field holds:
+// picked for the span that began on day, or for an earlier one and still to
+// do, since a pick left undone stays until it is closed or unpicked.
+func isPicked(fields map[string]string, l sigil.Line, field, day string) bool {
+	return fields[field] == day || carried(fields, l, field, day)
 }
 
-// carried reports a pick from an earlier day that is still to do.
-func carried(fields map[string]string, l sigil.Line, day string) bool {
-	pick := fields[sigil.FieldToday]
+// carried reports a pick from an earlier span that is still to do.
+func carried(fields map[string]string, l sigil.Line, field, day string) bool {
+	pick := fields[field]
 	return pick != "" && pick < day &&
 		(l.State == sigil.Open || l.State == sigil.Doing || l.State == sigil.Waiting)
 }
 
-// sortToday puts the day's own rows first and the picks carried from an
-// earlier day after them. Within each, the closed rows in sunk come last;
-// then placed rows come first, with outline order for unplaced rows and
-// equal keys (which independent picks on two machines can produce). Which
-// rows are carried or sunk is read when Today is opened, so a row unpicked
-// or closed there keeps its place until Today is opened again.
-func (m *Model) sortToday(rows []string, carried, sunk map[string]bool) {
+// sortPicks puts the span's own rows first and the picks carried from an
+// earlier one after them. Within each, the closed rows in sunk come last;
+// then, in Today, placed rows come first, with outline order for unplaced
+// rows and equal keys (which independent picks on two machines can
+// produce). Which rows are carried or sunk is read when the list is opened,
+// so a row unpicked or closed there keeps its place until it is opened again.
+func (m *Model) sortPicks(list string, rows []string, carried, sunk map[string]bool) {
 	sort.SliceStable(rows, func(i, j int) bool {
 		a, b := m.tree.Row(rows[i]), m.tree.Row(rows[j])
 		if a == nil || b == nil {
@@ -413,7 +428,7 @@ func (m *Model) sortToday(rows []string, carried, sunk map[string]bool) {
 			return !sunk[a.ID]
 		}
 		ap, bp := a.Fields[fieldTodayPos], b.Fields[fieldTodayPos]
-		if ap == bp {
+		if ap == bp || list != kindToday {
 			return m.outlineOrder[a.ID] < m.outlineOrder[b.ID]
 		}
 		return ap != "" && (bp == "" || ap < bp)

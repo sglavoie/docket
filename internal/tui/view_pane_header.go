@@ -281,6 +281,8 @@ func (m *Model) emptyText() string {
 		return "Nothing picked for today. `t` picks a row; `/suggest` lists what could be."
 	case m.at.list == kindToday:
 		return "Nothing picked for today. Press `t` on a row to pick it."
+	case focusList(m.at.list):
+		return "Nothing in focus " + pickWords(m.at.list) + ". `" + map[string]string{kindWeek: "gw", kindMonth: "gm"}[m.at.list] + "` on a row puts it here."
 	case m.at.list == kindWaiting:
 		return "Nothing is waiting. Stamp a row `$waiting` to list it here."
 	case m.at.list == kindUnlocked:

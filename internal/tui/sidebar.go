@@ -27,6 +27,8 @@ func hiddenTop(id string) bool { return id == inboxID || id == filtersID }
 const (
 	kindInbox    = "inbox"
 	kindToday    = "today"
+	kindWeek     = "week"  // the rows in focus this week
+	kindMonth    = "month" // and this month
 	kindWaiting  = "waiting"
 	kindUnlocked = "unlocked"
 	kindStale    = "stale"
@@ -61,8 +63,8 @@ type place struct {
 	list       string
 	rows       []string
 	kept       map[string]bool // closed rows still shown because they closed here
-	carried    map[string]bool // in Today, the picks carried from an earlier day when it was opened
-	sunk       map[string]bool // in Today, the rows closed when it was opened, drawn last
+	carried    map[string]bool // in a picked list, the picks carried from an earlier span when it was opened
+	sunk       map[string]bool // in a picked list, the rows closed when it was opened, drawn last
 	nextToday  string          // the next ready pick after a completion here
 	unlockScan scanKey         // the scan an open Unlocked list has read
 	returnRow  string          // row to seek in the previous place when Esc leaves this zoom
@@ -217,7 +219,7 @@ type entry struct {
 	age             int    // projects: whole days since anything inside changed
 	due             int    // projects: 1 a deadline within a week, 2 one overdue
 	idle            bool   // projects: no task left to do
-	done            bool   // Today: every pick is closed
+	done            bool   // picked lists: every pick is closed
 }
 
 func (e entry) same(o entry) bool { return e.kind == o.kind && e.id == o.id }
@@ -301,8 +303,9 @@ type scanKey struct {
 type scanning struct {
 	*Model
 	asOf         time.Time
-	millis       int64  // the moment the pass reads
-	day, nearDay string // today, and the last day a delivery is near
+	millis       int64             // the moment the pass reads
+	day, nearDay string            // today, and the last day a delivery is near
+	focusDay     map[string]string // the first day of each focus list's span
 
 	listed     map[string][]string // the computed lists
 	tagged     map[string]int
@@ -362,6 +365,10 @@ func (m *Model) startScan(now int64) *scanning {
 		firstFound: map[string]bool{},
 		waits:      map[string][]string{},
 		doable:     map[string]bool{},
+		focusDay:   map[string]string{},
+	}
+	for _, list := range focusLists {
+		s.focusDay[list] = m.pickDay(list)
 	}
 	// The usual day is read from the days before today that finished
 	// anything, by the day each row's changed names.

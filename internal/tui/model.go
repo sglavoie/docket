@@ -272,7 +272,7 @@ type Model struct {
 	msgSeen      string    // the message last drawn, and when it was first drawn
 	msgSince     int64
 	motion       motion // what moves while the pane settles after a key
-	carriedRule  string // in Today, the day every carried pick shares when the rule names it; "" when it does not
+	carriedRule  string // in a picked list, the day every carried pick shares when the rule names it; "" when it does not
 }
 
 func newModel(tree *outline.Tree, backend Backend, folds map[string]bool, now func() int64) *Model {

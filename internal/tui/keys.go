@@ -199,7 +199,7 @@ func (m *Model) act(k string, count int) {
 	tree, gen := m.tree, m.tree.Gen()
 	defer func() {
 		switch k {
-		case "x", "!", "^", "t", "J", "K", "p", "P", "gp", "gP", "ctrl+a", "ctrl+x":
+		case "x", "!", "^", "t", "gw", "gm", "J", "K", "p", "P", "gp", "gP", "ctrl+a", "ctrl+x":
 			if m.tree == tree && m.tree.Gen() != gen {
 				m.repeat = repeatAct{key: k, count: count}
 			}
@@ -207,7 +207,7 @@ func (m *Model) act(k string, count int) {
 	}()
 	if count > 0 {
 		switch k {
-		case "x", "!", "^", "t", "m", "L", ".", "#", "@", "$", "*", "-", "~", "v", "zc", "zo":
+		case "x", "!", "^", "t", "gw", "gm", "m", "L", ".", "#", "@", "$", "*", "-", "~", "v", "zc", "zo":
 			if len(m.picked) > 0 {
 				m.msg = keysIn("a count cannot act on a selection: act without one, or `Esc` clears the selection")
 				return

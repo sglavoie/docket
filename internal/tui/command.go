@@ -3,7 +3,6 @@ package tui
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -287,11 +286,8 @@ func (m *Model) reread() {
 		m.at.unlockScan = scanKey{} // rebuild reads the list again
 	default:
 		m.at.rows = slices.Clone(m.lists[m.at.list])
-		if m.at.list == kindToday {
-			m.at.carried = maps.Clone(m.missed)
-			m.at.sunk = m.closedOf(m.at.rows)
-			m.at.nextToday = ""
-		}
+		m.holdPicks()
+		m.at.nextToday = ""
 	}
 	m.at.kept = nil
 	if m.at.query != "" {

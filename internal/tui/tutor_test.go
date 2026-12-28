@@ -144,6 +144,38 @@ func TestTutorStepsHold(t *testing.T) {
 			t.Fatal("u and Ctrl+O did not restore the outline and return")
 		}
 	})
+	t.Run("focus on an outcome", func(t *testing.T) {
+		h := step(t, "Press gw on this outcome")
+		row := h.m.current()
+		h.press("g", "w", "j", "x", "f", `"This week"`, "enter")
+		if h.m.at.list != kindWeek || h.m.current() != row || !strings.Contains(h.rows(), "1/2") {
+			t.Fatalf("This week does not show the outcome half done:\n%s", h.rows())
+		}
+		h.press("ctrl+o")
+		if h.m.at.list != "" {
+			t.Fatal("Ctrl+O did not return to the tutorial")
+		}
+		h.press("f", `"This week"`, "enter", "a", `"Learn to sail"`, "enter", "esc")
+		if !strings.Contains(h.rows(), "Learn to sail") || h.field("Learn to sail", fieldWeek) == "" {
+			t.Fatalf("the captured outcome is not in focus:\n%s", h.rows())
+		}
+		h = step(t, "Press gm on this row, then Tab")
+		row = h.m.current()
+		h.press("g", "m", "tab")
+		for range 20 {
+			if h.m.at.list == kindMonth {
+				break
+			}
+			h.press("k")
+		}
+		if h.m.at.list != kindMonth {
+			t.Fatalf("k did not reach This month:\n%s", h.side())
+		}
+		h.press("enter", "ctrl+o", "g", "m")
+		if h.m.current() != row || h.m.tree.Row(row).Fields[fieldMonth] != "" || strings.Contains(h.side(), "This month") {
+			t.Fatal("Ctrl+O and gm did not put the row back as it was")
+		}
+	})
 	t.Run("sidebar travel", func(t *testing.T) {
 		h := step(t, "Press Tab to focus the sidebar")
 		welcome, row := h.m.at.root, h.m.current()

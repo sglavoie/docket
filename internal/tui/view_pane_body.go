@@ -91,7 +91,7 @@ func (d *paneDraw) drawRow(i int) bool {
 	if d.dayRuled(i) {
 		d.add(d.colors().dim + d.dayRule(d.w, i, d.changedDay) + sgrReset)
 	} else if d.carriedRuled(i) {
-		d.add(d.colors().dim + d.todayRule(d.w) + sgrReset)
+		d.add(d.colors().dim + d.carryRule(d.w) + sgrReset)
 	}
 	row, resume := d.rowLines(i)
 	if resume != "" {
@@ -344,11 +344,12 @@ func (m *Model) drawEmpty(lines []string, start, w int, all bool) {
 	}
 }
 
-// carriedDay is the day every carried pick in Today was made, when they
+// carriedDay is the day every carried pick in the list was made, when they
 // share one and the rule above them is drawn, so the rule says it once and
 // the rows below it need not; "" otherwise.
 func (m *Model) carriedDay(ruled func(int) bool) string {
-	if m.at.list != kindToday || m.at.query != "" {
+	field := pickField(m.at.list)
+	if field == "" || m.at.query != "" {
 		return ""
 	}
 	day, shown := "", false
@@ -357,7 +358,7 @@ func (m *Model) carriedDay(ruled func(int) bool) string {
 			continue
 		}
 		shown = shown || ruled(i)
-		pick := m.tree.Row(v.id).Fields[sigil.FieldToday]
+		pick := m.tree.Row(v.id).Fields[field]
 		switch {
 		case pick == "":
 		case day == "":
@@ -372,14 +373,14 @@ func (m *Model) carriedDay(ruled func(int) bool) string {
 	return day
 }
 
-// todayRule is the line between the day's own rows and the picks carried
-// from an earlier day, naming that day when they share one.
-func (m *Model) todayRule(w int) string {
+// carryRule is the line between the span's own rows and the picks carried
+// from an earlier one, naming it when they share one.
+func (m *Model) carryRule(w int) string {
 	rule := max(w-4, 1)
 	if m.carriedRule == "" {
 		return "  " + strings.Repeat("─", rule)
 	}
-	label := " carried from " + dayWords(m.carriedRule, m.today()) + " "
+	label := " carried from " + m.spanWords(m.at.list, m.carriedRule) + " "
 	if ansi.StringWidth(label)+4 > rule {
 		return "  " + strings.Repeat("─", rule)
 	}

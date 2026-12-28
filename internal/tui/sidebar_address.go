@@ -244,25 +244,25 @@ func PreviewCapture(tree *outline.Tree, line string, now func() int64) CapturePr
 	}
 }
 
-// capture files a typed line where route says. Opened from Today, the line
-// is a pick for the day as well, placed after the day's own picks, since
-// the place it was typed in says what it is for.
+// capture files a typed line where route says. Opened from Today or a focus
+// list, the line is a pick for it as well, placed in Today after the day's
+// own picks, since the place it was typed in says what it is for.
 func (m *Model) capture(line string) {
 	target, words, _ := m.route(line)
 	if len(words) == 0 {
 		return
 	}
 	var extra map[string]string
+	if field := pickField(m.at.list); field != "" {
+		extra = map[string]string{field: m.pickDay(m.at.list)}
+	}
 	if m.at.list == kindToday {
 		m.scan()
 		last := ""
 		for _, id := range m.lists[kindToday] {
 			last = max(last, m.tree.Row(id).Fields[fieldTodayPos])
 		}
-		extra = map[string]string{
-			sigil.FieldToday: m.today().Format("2006-01-02"),
-			fieldTodayPos:    outline.Between(last, ""),
-		}
+		extra[fieldTodayPos] = outline.Between(last, "")
 	}
 	id := m.create(target.rowID(), strings.Join(words, " "), extra)
 	if id == "" {
@@ -272,7 +272,7 @@ func (m *Model) capture(line string) {
 	m.typedRow = id
 	if extra != nil {
 		m.at.rows = append(m.at.rows, id)
-		m.msg += " · picked for Today"
+		m.msg += " · picked for " + pickWords(m.at.list)
 	}
 }
 

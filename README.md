@@ -76,6 +76,10 @@ The same sigils filter the outline with `/`, as `/#home $next`, `/@week` or
 filter by name, among them the built-in `/now`: what you are doing, with the
 steps still open under it.
 
+`t` picks a row for Today. `gw` and `gm` put one in focus this week or this
+month: This week and This month list what is in focus with the progress of its
+steps, and what is not finished carries over.
+
 Completing a prerequisite names the work it unlocks. Open Unlocked from the
 sidebar or with `F` and `unlocked`. Use `:ack` on a row or selection to clear
 its cue and leave the tasks open.

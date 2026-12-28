@@ -159,7 +159,7 @@ const metaLookedBack = "looked-back"
 // that finished nothing says nothing, and nothing counts weeks in a row.
 func (m *Model) lookBack() string {
 	today := m.today()
-	monday := today.AddDate(0, 0, -((int(today.Weekday()) + 6) % 7))
+	monday := mondayOf(today)
 	week := monday.Format("2006-01-02")
 	if m.lookedBack == week {
 		return ""

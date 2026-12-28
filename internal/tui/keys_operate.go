@@ -287,7 +287,11 @@ func (m *Model) rowAct(k, cur string, count int) {
 	case "t":
 		// Today is a pick that lapses by itself: the field holds the day it
 		// was made, and tomorrow that is no longer today.
-		m.pick(ids)
+		m.pick(ids, kindToday)
+	case "gw":
+		m.pick(ids, kindWeek)
+	case "gm":
+		m.pick(ids, kindMonth)
 	case "m":
 		m.ask = &prompt{kind: askMove, rows: ids}
 	case "L":
